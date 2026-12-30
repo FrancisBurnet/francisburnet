@@ -92,3 +92,37 @@ function createDemoSampleFeedback(grid, status) {
         }
     };
 }
+
+function renderDemoSampleGallery(grid, group, samples, onSelect) {
+    for (const sample of samples) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'sample-card secondary';
+        button.setAttribute('aria-pressed', 'false');
+        button.dataset.src = sample.src;
+        button.addEventListener('click', () => onSelect(sample));
+
+        const image = document.createElement('img');
+        image.alt = '';
+        image.loading = 'lazy';
+        image.decoding = 'async';
+        image.addEventListener('error', () => { image.style.visibility = 'hidden'; }, { once: true });
+        image.src = '../images/demo-samples/' + group + '-' + sample.id + '.webp';
+
+        const body = document.createElement('span');
+        body.className = 'sample-card-body';
+        const title = document.createElement('span');
+        title.className = 'sample-card-title';
+        title.textContent = sample.label;
+        const note = document.createElement('span');
+        note.className = 'sample-card-note';
+        note.textContent = sample.note;
+        body.append(title, ' ', note);
+        button.append(image, body);
+
+        const choice = document.createElement('div');
+        choice.className = 'sample-choice';
+        choice.append(button);
+        grid.append(choice);
+    }
+}

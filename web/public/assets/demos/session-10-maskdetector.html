@@ -293,51 +293,60 @@
 <script src="../js/demo-camera.js?v=2"></script>
 <script src="../js/demo-input.js"></script>
 <script src="../js/demo-runtime.js"></script>
-<script src="../js/demo-sample-feedback.js?v=1"></script>
+<script src="../js/demo-sample-feedback.js?v=2"></script>
 <script src="../js/demo-model-cache.js"></script>
 <script>
     const sampleImages = [
         {
+            id: 'with_mask_1132',
             label: 'With Mask Sample A',
             note: 'Generated test image',
             src: '/artifact.php?path=Incremental%20Capstones%2FDeep%20Learning%20Specialization%2FCapstone%20Session%2010%2Foutputs%2Fgenerated_split%2Ftest%2Fwith_mask%2Fwith_mask_1132.jpg'
         },
         {
+            id: 'with_mask_1762',
             label: 'With Mask Sample B',
             note: 'Generated test image',
             src: '/artifact.php?path=Incremental%20Capstones%2FDeep%20Learning%20Specialization%2FCapstone%20Session%2010%2Foutputs%2Fgenerated_split%2Ftest%2Fwith_mask%2Fwith_mask_1762.jpg'
         },
         {
+            id: 'with_mask_3333',
             label: 'With Mask Sample C',
             note: 'Generated test image',
             src: '/artifact.php?path=Incremental%20Capstones%2FDeep%20Learning%20Specialization%2FCapstone%20Session%2010%2Foutputs%2Fgenerated_split%2Ftest%2Fwith_mask%2Fwith_mask_3333.jpg'
         },
         {
+            id: 'without_mask_1060',
             label: 'Without Mask Sample A',
             note: 'Generated test image',
             src: '/artifact.php?path=Incremental%20Capstones%2FDeep%20Learning%20Specialization%2FCapstone%20Session%2010%2Foutputs%2Fgenerated_split%2Ftest%2Fwithout_mask%2Fwithout_mask_1060.jpg'
         },
         {
+            id: 'without_mask_1659',
             label: 'Without Mask Sample B',
             note: 'Generated test image',
             src: '/artifact.php?path=Incremental%20Capstones%2FDeep%20Learning%20Specialization%2FCapstone%20Session%2010%2Foutputs%2Fgenerated_split%2Ftest%2Fwithout_mask%2Fwithout_mask_1659.jpg'
         },
         {
+            id: 'without_mask_3228',
             label: 'Without Mask Sample C',
             note: 'Generated test image',
             src: '/artifact.php?path=Incremental%20Capstones%2FDeep%20Learning%20Specialization%2FCapstone%20Session%2010%2Foutputs%2Fgenerated_split%2Ftest%2Fwithout_mask%2Fwithout_mask_3228.jpg'
         },
         {
+            id: '1004',
             label: 'Mask Worn Incorrectly Sample A',
             note: 'Generated test image',
             src: '/artifact.php?path=Incremental%20Capstones%2FDeep%20Learning%20Specialization%2FCapstone%20Session%2010%2Foutputs%2Fgenerated_split%2Ftest%2Fmask_worn_incorrect%2F1004.png'
         },
         {
+            id: '1010',
             label: 'Mask Worn Incorrectly Sample B',
             note: 'Generated test image',
             src: '/artifact.php?path=Incremental%20Capstones%2FDeep%20Learning%20Specialization%2FCapstone%20Session%2010%2Foutputs%2Fgenerated_split%2Ftest%2Fmask_worn_incorrect%2F1010.png'
         },
         {
+            id: '1138',
             label: 'Mask Worn Incorrectly Sample C',
             note: 'Generated test image',
             src: '/artifact.php?path=Incremental%20Capstones%2FDeep%20Learning%20Specialization%2FCapstone%20Session%2010%2Foutputs%2Fgenerated_split%2Ftest%2Fmask_worn_incorrect%2F1138.png'
@@ -619,22 +628,6 @@
         window.requestAnimationFrame(loop);
     }
 
-    function renderSampleGallery() {
-        sampleGrid.innerHTML = '';
-        sampleImages.forEach((sample) => {
-            const button = document.createElement('button');
-            button.type = 'button';
-            button.className = 'sample-card secondary';
-            button.setAttribute('aria-pressed', 'false');
-            button.setAttribute('data-src', sample.src);
-            button.innerHTML = '<img src="' + sample.src + '" alt=""><span class="sample-card-body"><span class="sample-card-title">' + sample.label + '</span><span class="sample-card-note">' + sample.note + '</span></span>';
-            button.addEventListener('click', () => predictFromSample(sample.src, sample.label));
-            const choice = document.createElement('div');
-            choice.className = 'sample-choice';
-            choice.append(button);
-            sampleGrid.append(choice);
-        });
-    }
 
     uploadBtn.addEventListener('click', () => imageInput.click());
     imageInput.addEventListener('change', () => {
@@ -653,7 +646,7 @@
     });
 
     applyFrameConfig();
-    renderSampleGallery();
+    renderDemoSampleGallery(sampleGrid, 'mask', sampleImages, ({ src, label }) => predictFromSample(src, label));
 </script>
 </body>
 </html>

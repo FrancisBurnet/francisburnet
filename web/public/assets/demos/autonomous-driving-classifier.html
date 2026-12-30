@@ -399,7 +399,7 @@
 <script src="../js/demo-camera.js?v=2"></script>
 <script src="../js/demo-input.js?v=2"></script>
 <script src="../js/demo-runtime.js"></script>
-<script src="../js/demo-sample-feedback.js?v=1"></script>
+<script src="../js/demo-sample-feedback.js?v=2"></script>
 <script>
     const params = new URLSearchParams(window.location.search);
     const frameId = params.get('frameId') || '';
@@ -854,23 +854,6 @@
         }
     }
 
-    function renderSampleGallery() {
-        sampleGrid.innerHTML = '';
-        sampleImages.forEach((sample) => {
-            const button = document.createElement('button');
-            button.type = 'button';
-            button.className = 'sample-card secondary';
-            button.setAttribute('aria-pressed', 'false');
-            button.setAttribute('data-src', sample.src);
-            button.innerHTML = '<img src="' + sample.src + '" alt=""><span class="sample-card-title">' + sample.label + '</span><span class="sample-card-note">' + sample.note + '</span>';
-            button.addEventListener('click', () => predictFromSample(sample));
-            const choice = document.createElement('div');
-            choice.className = 'sample-choice';
-            choice.append(button);
-            sampleGrid.append(choice);
-        });
-        notifyParentHeight();
-    }
 
     document.getElementById('eyebrow').textContent = params.get('eyebrow') || 'Live Demo';
     document.getElementById('demoTitle').textContent = params.get('title') || 'Autonomous Driving Vehicle Classifier';
@@ -900,7 +883,8 @@
     });
 
     renderWaiting('Waiting for a sample, upload, or live frame.');
-    renderSampleGallery();
+    renderDemoSampleGallery(sampleGrid, 'driving', sampleImages, predictFromSample);
+    notifyParentHeight();
 
     if ('ResizeObserver' in window) {
         const resizeObserver = new ResizeObserver(() => notifyParentHeight());

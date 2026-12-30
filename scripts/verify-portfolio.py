@@ -533,7 +533,7 @@ def verify_demo_recovery(browser, origin):
             page.unroute(manifest, fail_model)
             sample.press("Enter")
             expect(status).to_have_text(RESULT, timeout=60_000)
-            preview = page.request.get(urljoin(page.url, sample.locator("img").get_attribute("src")))
+            preview = page.request.get(urljoin(page.url, sample.get_attribute("data-src")))
             assert preview.ok and preview.headers["content-type"].startswith("image/"), preview.url
             image = page.locator("#imageInput")
             image.set_input_files({"name": "broken.png", "mimeType": "image/png", "buffer": b"not a PNG"})
@@ -697,10 +697,13 @@ def verify_video_uploads(browser, origin):
 def verify_demos(page, origin):
     for path in DEMO_PATHS:
         runtime_requests = []
+        original_requests = []
 
         def watch_runtime(request):
             if "/demo-runtime.php?" in request.url or "/assets/models/" in request.url:
                 runtime_requests.append(request.url)
+            elif request.resource_type == "image" and urlsplit(request.url).path in {"/artifact.php", "/vessel-sample.php"}:
+                original_requests.append(request.url)
 
         page.on("request", watch_runtime)
         page.goto(origin + path, wait_until="load")
@@ -717,7 +720,27 @@ def verify_demos(page, origin):
         result_section = demo.locator("#demo-predictions")
         expect(feedback).to_be_hidden()
         expect(first).to_have_attribute("aria-pressed", "false")
-        assert not runtime_requests, (path, runtime_requests)
+        cards = demo.locator(".sample-card")
+        expect(cards).to_have_count(6 if path == "/autonomous-driving-demo.php" else 9)
+        thumbnail_total = 0
+        limit = {
+            "/autonomous-driving-demo.php": 80_000,
+            "/face-mask-demo.php": 45_000,
+            "/vessel-demo.php": 110_000,
+        }[path]
+        thumbnail_urls = set()
+        for card in cards.all():
+            thumb = card.locator("img")
+            expect(thumb).to_have_attribute("loading", "lazy")
+            href = thumb.evaluate("(image) => image.src")
+            assert href.startswith(origin + "/assets/images/demo-samples/") and href.endswith(".webp"), href
+            response = page.request.head(href)
+            assert response.ok and response.headers["content-type"] == "image/webp", href
+            thumbnail_total += int(response.headers["content-length"])
+            thumbnail_urls.add(href)
+        assert 0 < thumbnail_total <= limit and len(thumbnail_urls) == cards.count(), (path, thumbnail_total)
+        assert not runtime_requests and not original_requests, (path, runtime_requests, original_requests)
+        original = urljoin(origin + "/", first.get_attribute("data-src"))
         if path == "/face-mask-demo.php":
             expect(demo.get_by_role("heading", level=1)).to_have_text("ResNet50 Mask Classifier")
             assert urlsplit(page.get_by_role("link", name="Try Lightweight Benchmark").get_attribute("href")).query == "engine=tm"
@@ -731,6 +754,8 @@ def verify_demos(page, origin):
         expect(status).to_have_text(RESULT, timeout=60_000)
         expect(first.locator("+ #sampleFeedback p")).to_have_text(status.inner_text())
         assert any("/demo-runtime.php?" in url for url in runtime_requests)
+        assert original_requests == [original], (path, original_requests)
+        expect(demo.locator("#viewer img")).to_have_attribute("src", first.get_attribute("data-src"))
         page.remove_listener("request", watch_runtime)
         expect(first).to_have_attribute("aria-pressed", "true")
         label = first.locator(".sample-card-title").inner_text()
@@ -785,6 +810,24 @@ def verify_demos(page, origin):
         demo.get_by_role("button", name="Back to selected sample").tap()
         expect(first).to_be_in_viewport()
         print(f"PASS {path}: mobile reflow, inline sample feedback, keyboard and touch prediction round trips")
+
+
+def verify_sample_thumbnail_failure(browser, origin):
+    page = browser.new_page(viewport={"width": 390, "height": 844})
+    try:
+        preview = re.compile(r"/assets/images/demo-samples/vessel-v01\.webp$")
+        page.route(preview, lambda route: route.abort())
+        assert page.goto(origin + "/assets/demos/automating-port-operations-detector.html").ok
+        sample = page.locator(".sample-card").first
+        sample.scroll_into_view_if_needed()
+        expect(sample.locator("img")).to_be_hidden()
+        expect(sample).to_have_accessible_name("Reference Sample 01 Built-in vessel image")
+        sample.press("Enter")
+        expect(page.get_by_role("status")).to_have_text(RESULT, timeout=60_000)
+        expect(page.locator("#viewer img")).to_have_attribute("src", sample.get_attribute("data-src"))
+    finally:
+        page.close()
+    print("PASS unavailable sample thumbnail preserves keyboard selection and original-image inference")
 
 
 def verify_case_studies(page, origin):
@@ -1267,6 +1310,7 @@ def main():
         verify_runtime_delivery(page, origin)
         verify_demos(page, origin)
         if args.comparison:
+            verify_sample_thumbnail_failure(browser, origin)
             verify_driving_input_switch(page, origin)
             verify_mask_comparison(page, origin)
         if args.media:
