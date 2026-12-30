@@ -14,49 +14,19 @@ document.addEventListener('DOMContentLoaded', () => {
         mainContent.setAttribute('tabindex', '-1');
     }
 
-    const chartCanvas = document.getElementById('demoChart');
+    const navigation = document.querySelector('.nav-shell.sticky-top');
+    if (navigation) {
+        document.addEventListener('focusin', ({ target }) => {
+            if (!target.matches(':focus-visible') || !target.closest('main, footer')) return;
 
-    if (!chartCanvas || typeof Chart === 'undefined') {
-        return;
+            // The browser may scroll after dispatching focus. Measure the final position.
+            requestAnimationFrame(() => {
+                if (document.activeElement !== target || getComputedStyle(navigation).position !== 'sticky') return;
+                const nav = navigation.getBoundingClientRect();
+                const item = target.getBoundingClientRect();
+                if (nav.top > 1 || nav.bottom >= window.innerHeight || item.top >= nav.bottom + 6) return;
+                window.scrollBy({ top: item.top - nav.bottom - 6, behavior: 'instant' });
+            });
+        });
     }
-
-    // Demo chart while API integration is wired for each capstone.
-    const labels = ['Baseline', 'Model A', 'Model B', 'Best'];
-    const maeData = [1230, 980, 865, 810];
-
-    new Chart(chartCanvas, {
-        type: 'bar',
-        data: {
-            labels,
-            datasets: [
-                {
-                    label: 'MAE (USD)',
-                    data: maeData,
-                    backgroundColor: ['#0b3c5d', '#328cc1', '#d9b310', '#16a34a'],
-                    borderRadius: 8,
-                },
-            ],
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-                legend: {
-                    display: false,
-                },
-                title: {
-                    display: true,
-                    text: 'Sample Capstone Metrics Preview',
-                },
-            },
-            scales: {
-                y: {
-                    title: {
-                        display: true,
-                        text: 'MAE (USD)',
-                    },
-                },
-            },
-        },
-    });
 });

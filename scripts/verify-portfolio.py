@@ -188,6 +188,46 @@ def verify_datasets_and_profile(page, origin):
     print("PASS dataset links, keyboard preview return, contact links, and profile structured data")
 
 
+def verify_navigation_and_prototypes(page, origin):
+    for width, height, position in ((320, 256, "static"), (1280, 400, "static"), (1440, 880, "sticky")):
+        page.set_viewport_size({"width": width, "height": height})
+        assert page.goto(origin + "/", wait_until="load").ok
+        nav = page.get_by_role("navigation", name="Primary")
+        assert nav.evaluate("el => getComputedStyle(el).position") == position
+        # Start at the dataset list and move backward across the viewport boundary.
+        page.get_by_role("link", name="Browse Capstones on GitHub").focus()
+        for _ in range(23):
+            page.keyboard.press("Shift+Tab")
+            hidden = page.evaluate(
+                """() => new Promise(resolve => requestAnimationFrame(() => {
+                    const nav = document.querySelector('nav.sticky-top').getBoundingClientRect();
+                    const focused = document.activeElement;
+                    const r = focused.getBoundingClientRect();
+                    resolve(Boolean(focused.closest('main') && nav.top < 1 &&
+                        r.bottom > 0 && r.bottom <= nav.bottom && nav.bottom < innerHeight));
+                }))"""
+            )
+            assert not hidden, (width, height)
+
+    page.set_viewport_size({"width": 320, "height": 256})
+    assert page.goto(origin + "/incremental-capstone.php").ok
+    tracks = page.get_by_role("region", name="Capstone Tracks")
+    expect(tracks.get_by_role("link")).to_have_count(3)
+    tracks.get_by_role("link", name="Deep Learning").press("Enter")
+    expect(page).to_have_url(origin + "/incremental-capstone.php#deep-learning")
+    assert page.locator('script[src*="chart.js"], #demoChart').count() == 0
+    alias = page.request.get(origin + "/landsc8pe/", max_redirects=0)
+    assert alias.status == 301 and alias.headers["location"] == origin + "/landsc8pe.php"
+    assert page.goto(origin + "/landsc8pe.php").ok
+    page.get_by_role("link", name="View launch pricing concept").press("Enter")
+    expect(page).to_have_url(origin + "/landsc8pe.php#launch-offer")
+    expect(page.locator("#launch-offer")).to_contain_text("not a redeemable offer")
+    assert page.evaluate("document.documentElement.scrollWidth === 320")
+    page.get_by_role("link", name="Discuss the project").press("Enter")
+    expect(page).to_have_url(origin + "/contact.php")
+    print("PASS keyboard focus visibility, capstone tracks, and Landsc8pe concept links")
+
+
 def verify_mask_comparison(page, origin):
     page.set_viewport_size({"width": 320, "height": 844})
     response = page.goto(origin + "/session-10-mask-test.php", wait_until="domcontentloaded")
@@ -234,6 +274,7 @@ def main():
         verify_case_studies(page, origin)
         verify_project_banners(page, origin)
         verify_datasets_and_profile(page, origin)
+        verify_navigation_and_prototypes(page, origin)
         verify_demos(page, origin)
         if args.comparison:
             verify_mask_comparison(page, origin)

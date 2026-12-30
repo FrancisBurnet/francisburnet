@@ -8,7 +8,9 @@ $contactLinkedInUrl = $contactLinkedInUrl ?? 'https://linkedin.com';
 $contactLinkedInLabel = $contactLinkedInLabel ?? 'linkedin.com';
 $contactMailingAddress = $contactMailingAddress ?? 'Mailing address unavailable';
 $pageScripts = $pageScripts ?? '';
-$loadChartJs = (bool) ($loadChartJs ?? false);
+$mainJsPath = __DIR__ . (is_file(__DIR__ . '/../public/assets/js/main.js')
+    ? '/../public/assets/js/main.js' : '/../httpdocs/assets/js/main.js');
+$mainJsVersion = is_file($mainJsPath) ? (string) filemtime($mainJsPath) : '1';
 ?>
 <footer class="footer-shell mt-5">
     <div class="container py-4">
@@ -33,10 +35,7 @@ $loadChartJs = (bool) ($loadChartJs ?? false);
     </div>
 </footer>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" defer></script>
-<?php if ($loadChartJs): ?>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js" defer></script>
-<?php endif; ?>
-<script src="assets/js/main.js" defer></script>
+<script src="assets/js/main.js?v=<?php echo rawurlencode($mainJsVersion); ?>" defer></script>
 <?php echo $pageScripts; ?>
 </body>
 </html>

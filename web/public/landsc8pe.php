@@ -93,9 +93,9 @@ $headExtras = <<<'HTML'
     }
 
     .quote-row {
-        display: flex;
-        justify-content: space-between;
-        gap: 1rem;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 0.75rem;
         padding: 0.8rem 0;
         border-bottom: 1px solid rgba(16, 27, 24, 0.08);
         color: #304138;
@@ -103,6 +103,12 @@ $headExtras = <<<'HTML'
 
     .quote-row:last-of-type {
         border-bottom: 0;
+    }
+
+    .quote-row dd {
+        margin: 0;
+        font-weight: 700;
+        overflow-wrap: anywhere;
     }
 
     .price-pill {
@@ -220,8 +226,8 @@ require_once __DIR__ . '/../includes/nav.php';
                 <h1 class="display-5 fw-bold mb-3">Landsc8pe</h1>
                 <p class="lead mb-4">A product concept for turning a yard photo into a lawn-care estimate, quote, and booking. This prototype uses sample data and does not accept bookings.</p>
                 <div class="d-flex flex-wrap gap-2">
-                    <a class="btn btn-success btn-lg" href="/landsc8pe.php#launch-offer">View launch pricing concept</a>
-                    <a class="btn btn-outline-dark btn-lg" href="/landsc8pe.php#how-it-works">See how it works</a>
+                    <a class="btn btn-success btn-lg" href="#launch-offer">View launch pricing concept</a>
+                    <a class="btn btn-outline-dark btn-lg" href="#how-it-works">See how it works</a>
                 </div>
                 <p class="hero-note mt-3 mb-0">This one-page concept adapts the course demo about generating a product launch campaign with ChatGPT, then swaps the sample product for a lawn-care booking experience.</p>
             </div>
@@ -231,10 +237,12 @@ require_once __DIR__ . '/../includes/nav.php';
                         <span class="quote-chip">Sample Quote</span>
                         <span class="micro-note">Photo + measurement + booking</span>
                     </div>
-                    <div class="quote-row"><span>Detected yard size</span><strong>1,950 sq ft</strong></div>
-                    <div class="quote-row"><span>Recommended service</span><strong>Weekly mow + edge</strong></div>
-                    <div class="quote-row"><span>Earliest opening</span><strong>Tomorrow, 4:30 PM</strong></div>
-                    <div class="quote-row"><span>Return customer note</span><strong>Save layout for repeat cuts</strong></div>
+                    <dl class="mb-0">
+                        <div class="quote-row"><dt>Estimated area</dt><dd>1,950 sq ft</dd></div>
+                        <div class="quote-row"><dt>Service</dt><dd>Weekly mow and edge</dd></div>
+                        <div class="quote-row"><dt>Example time</dt><dd>Tomorrow at 4:30 p.m.</dd></div>
+                        <div class="quote-row"><dt>Repeat visits</dt><dd>Saved yard layout</dd></div>
+                    </dl>
                     <div class="price-pill">
                         $49
                         <small>first cut with launch pricing</small>
@@ -312,9 +320,8 @@ require_once __DIR__ . '/../includes/nav.php';
         <div class="row g-3 align-items-stretch">
             <div class="col-lg-7">
                 <div class="offer-panel h-100">
-                    <span class="launch-chip mb-3">Call to Action</span>
-                    <h2 class="section-title h2 mb-3">Launch with a first-cut offer that gets homeowners to move now.</h2>
-                    <p class="mb-4">The original course demo asked for a discount-led pre-order message. For Landsc8pe, that becomes a first-service incentive: 10% off when the customer books the first mow inside the next 48 hours.</p>
+                    <h2 class="section-title h2 mb-3">Sample Launch Offer</h2>
+                    <p class="mb-4">The campaign concept offers 10% off a first mow booked within 48 hours. This is sample campaign copy, not a redeemable offer.</p>
                     <ul class="offer-list mb-4">
                         <li>Immediate pricing removes uncertainty.</li>
                         <li>Fast scheduling converts interest into revenue.</li>
