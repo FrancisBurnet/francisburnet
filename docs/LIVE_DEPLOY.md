@@ -1,45 +1,31 @@
 # Live Deploy
 
-Use `scripts/deploy-live.ps1` from the repository root (`X:\Dev\FrancisBurnetCom` on this machine) to publish the public site to `francisburnet.com`.
-
-## Standard Deploy
-
-Run:
-
-```powershell
-Set-Location 'X:\Dev\FrancisBurnetCom'
-.\scripts\deploy-live.ps1
-```
-
-What it deploys:
-
-- `web\public` to `/httpdocs`
-- `web\includes` to `/includes`
-- `Incremental Capstones` to `/Incremental Capstones`
-- `Projects` to `/Projects`
+Use PowerShell 7 and `scripts/deploy-live.ps1` from the repository root (`X:\Dev\FrancisBurnetCom` on this machine) to publish to `francisburnet.com`. The script does not upload a whole checkout.
 
 ## Reviewed File Release
 
-For a focused fix, pass the exact reviewed repository-relative paths under `web/public` or `web/includes`. First run with `-PackageOnly` and inspect the archive with `tar.exe -tf`. Run with the same list and without `-PackageOnly` to deploy.
+After testing, package only the reviewed repository-relative files under `web/public` or `web/includes`. Choose an unused local ZIP path. Inspect the contents and keep the SHA-256 printed by the packaging step:
 
 ```powershell
-.\scripts\deploy-live.ps1 -ReviewedFile @('web/public/example.php') -PackageOnly
+$zip = Join-Path $env:TEMP ('francisburnet-reviewed-' + [guid]::NewGuid().ToString('N') + '.zip')
+.\scripts\deploy-live.ps1 -PackageOnly -ReviewedFile @('web/public/robots.txt') -ArchivePath $zip
+tar.exe -tf $zip
+tar.exe -xOf $zip httpdocs/robots.txt
 ```
 
-The reviewed mode uses the site account, locks against another reviewed release, and backs up only the listed files before replacing them. The command prints the backup directory. For a post-deploy rollback, verify the backup and current live files, then restore the matching paths from `original` and remove only files that this release added. Confirm the same public checks after recovery.
+Publish the same ZIP using the checksum from that review, not by rebuilding it:
+
+```powershell
+.\scripts\deploy-live.ps1 -ArchivePath $zip -ExpectedSha256 '<printed SHA-256>'
+```
+
+The publisher rejects mismatched checksums and destinations outside the site's web files. It verifies the uploaded bytes over SFTP before extraction, uses the assigned site account and release lock, and backs up the listed files before replacing them. Keep the local archive and the printed remote backup path with the release record. For rollback, first compare each current live file against the `incoming` copy for that release. Restore matching paths from `original` and remove only matching files that the release added. Do not replace a newer deployment. Rerun the public checks after recovery.
 
 The `release/portfolio-remediation-2026-12-30` Git branch is a reviewed source checkpoint for the December 30 live changes. Its scope is the checked release files and tooling, not a full artifact mirror or a snapshot of all uncommitted course and model work. Use Plesk's existing project artifacts with a reviewed-file release; do not ship the entire working tree from a partial checkout.
 
 ## First Credentialed Run
 
-If the encrypted local credential file does not exist yet, run:
-
-```powershell
-Set-Location 'X:\Dev\FrancisBurnetCom'
-.\scripts\deploy-live.ps1 -SaveCredential
-```
-
-This stores an encrypted credential at:
+If the encrypted local credential file does not exist yet, append `-SaveCredential` to the reviewed publish command above. It prompts for the assigned site account and saves the encrypted credential at:
 
 ```text
 C:\Users\franc\.francisburnet-live.credential.clixml
@@ -47,14 +33,9 @@ C:\Users\franc\.francisburnet-live.credential.clixml
 
 That file is machine- and user-scoped through PowerShell credential export. Later deploys can reuse it without prompting again.
 
-## Package Only
+## Local Release Checks
 
-To build the archive without uploading it:
-
-```powershell
-Set-Location 'X:\Dev\FrancisBurnetCom'
-.\scripts\deploy-live.ps1 -PackageOnly
-```
+Run `pwsh -NoProfile -File scripts/test-deploy-live.ps1` to check local archive creation, entry validation, checksum rejection, and preservation of an existing archive. It does not connect to Plesk.
 
 ## Expected Success Output
 
@@ -62,8 +43,10 @@ Successful runs end with output like:
 
 ```text
 Created deployment archive: ...
+SHA-256: ...
 Using saved credential from ...
 Uploaded archive to /tmp/...
+Backup: /tmp/francisburnet-release-.../original
 Live deployment completed successfully.
 ```
 
@@ -89,5 +72,4 @@ Also confirm:
 ## Known Failure Modes
 
 - `Permission denied (password)` means the wrong SSH password was entered for `fb123@plesk.bententerprise.com`.
-- `File already exists on remote host` was caused by reusing a fixed archive filename; the script now generates a unique archive name per deploy.
-- `Specified path is not a directory` was caused by uploading to a file path with `Set-SFTPItem`; the script now uploads into the remote directory and extracts the uploaded archive by name.
+- `Archive SHA-256 does not match` means the ZIP is not the one that was reviewed. Inspect the intended ZIP and checksum instead of rebuilding during publish.
