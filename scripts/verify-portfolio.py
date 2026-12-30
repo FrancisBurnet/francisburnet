@@ -97,6 +97,57 @@ def verify_index_boundaries(page, origin, robots):
     print("PASS discoverable noindex directives on artifact, sample, and embed routes")
 
 
+def verify_share_metadata(page, origin, robots):
+    routes = {
+        "/": "portfolio", "/about.php": "portfolio", "/projects.php": "portfolio",
+        "/who-is-francis-burnet.php": "francis-burnet", "/certificates.php": "certificates",
+        "/incremental-capstone.php": "capstones", "/autonomous-driving-capstone.php": "road-scene",
+        "/autonomous-driving-demo.php": "vehicle-classifier", "/automating-port-operations.php": "vessel",
+        "/vessel-demo.php": "vessel", "/capstone-session-10.php": "face-mask",
+        "/face-mask-demo.php": "face-mask", "/landsc8pe.php": "landsc8pe", "/privacy.php": None,
+    }
+    images = set()
+    schemas = {}
+    for path, expected in routes.items():
+        url = origin + path
+        response = page.request.get(url, max_redirects=0)
+        assert response.ok, url
+        og, twitter, schema = page.evaluate("""html => {
+            const doc = new DOMParser().parseFromString(html, 'text/html');
+            const tags = (attribute, prefix) => Object.fromEntries([...doc.querySelectorAll(`meta[${attribute}^="${prefix}:"]`)]
+                .map(tag => [tag.getAttribute(attribute).slice(prefix.length + 1), tag.content]));
+            return [tags('property', 'og'), tags('name', 'twitter'),
+                [...doc.querySelectorAll('script[type="application/ld+json"]')].map(el => JSON.parse(el.textContent))];
+        }""", response.text())
+        image = origin + (f"/assets/images/share/{expected}.jpg" if expected else "/assets/images/fb-monogram.png")
+        size = (600, 600) if expected == "francis-burnet" else (1200, 627) if expected else (1000, 1000)
+        card = "summary" if size[0] == size[1] else "summary_large_image"
+        assert og["url"] == url and og["site_name"] == "Francis Burnet", url
+        assert og["image"] == twitter["image"] == image and og["image:alt"] == twitter["image:alt"], url
+        assert og["image:alt"] and (int(og["image:width"]), int(og["image:height"])) == size and twitter["card"] == card, url
+        assert all(og[key] == twitter[key] for key in ("title", "description")), url
+        assert robots.can_fetch("Googlebot", image) and robots.can_fetch("Twitterbot", image), image
+        schemas[path] = schema
+        if image not in images:
+            head = page.request.head(image, max_redirects=0)
+            assert head.ok and head.headers["content-type"] == og["image:type"], image
+            assert 0 < int(head.headers["content-length"]) < 300_000, image
+            assert page.evaluate("""async url => {
+                const image = new Image();
+                image.src = url;
+                await image.decode();
+                return [image.naturalWidth, image.naturalHeight];
+            }""", image) == list(size), image
+            images.add(image)
+    website, = schemas["/"]
+    profile, = schemas["/who-is-francis-burnet.php"]
+    assert website["@type"] == "WebSite" and website["@id"] == origin + "/#website"
+    assert website["url"] == origin + "/" and website["name"] == "Francis Burnet"
+    assert profile["@type"] == "ProfilePage" and profile["isPartOf"]["@id"] == website["@id"]
+    assert website["publisher"]["@id"] == profile["mainEntity"]["@id"]
+    print(f"PASS {len(routes)} share previews, {len(images)} public images, and linked site/profile metadata")
+
+
 def verify_capstone_evidence(page, origin):
     manifest = "/assets/models/session-10-tm/model.json"
     page.goto(origin + "/capstone-session-10.php", wait_until="domcontentloaded")
@@ -527,6 +578,7 @@ def main():
         page = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
         robots = verify_pages(page, origin)
         verify_index_boundaries(page, origin, robots)
+        verify_share_metadata(page, origin, robots)
         verify_capstone_evidence(page, origin)
         verify_playground_handoff(page, origin)
         verify_infographics(page, origin)

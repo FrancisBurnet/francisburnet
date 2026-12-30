@@ -14,9 +14,6 @@ $headerHeadshotPath = $headerHeadshotPath ?? null;
 $headerHeadshotAlt = $headerHeadshotAlt ?? 'Site headshot';
 $pageRobots = trim((string) ($pageRobots ?? ''));
 $themeColor = $themeColor ?? '#050d1a';
-$socialImagePath = ltrim((string) ($socialImagePath ?? 'assets/images/fb-monogram.png'), '/');
-$socialImageUrl = $socialImageUrl ?? $siteBaseUrl . '/' . $socialImagePath;
-$socialImageAlt = $socialImageAlt ?? 'Francis Burnet monogram';
 $headExtras = $headExtras ?? '';
 $baseHref = $baseHref ?? '';
 $stylesPathCandidates = [
@@ -51,6 +48,11 @@ $pageTitle = $pageTitle ?? ($canonicalPath === '/' ? $siteName . ' | ' . $pageLa
 $pageDescription = trim((string) ($pageDescription ?? $metadata[1] ?? $siteTagline));
 $pageDescription = preg_replace('/\s+/', ' ', $pageDescription) ?? $pageDescription;
 $canonicalUrl = $canonicalUrl ?? ($siteBaseUrl . (str_starts_with((string) $canonicalPath, '/') ? $canonicalPath : '/' . $canonicalPath));
+$shareCard = $portfolioShareRoutes[$canonicalPath] ?? null;
+[$socialImageAlt, $socialImageWidth, $socialImageHeight] = $portfolioShareCards[$shareCard ?? ''] ?? ['Francis Burnet monogram', 1000, 1000];
+$socialImageUrl = $siteBaseUrl . ($shareCard !== null ? '/assets/images/share/' . $shareCard . '.jpg' : '/assets/images/fb-monogram.png');
+$socialImageType = $shareCard !== null ? 'image/jpeg' : 'image/png';
+$twitterCard = $socialImageWidth > $socialImageHeight ? 'summary_large_image' : 'summary';
 $scriptName = basename((string) ($_SERVER['SCRIPT_NAME'] ?? ''));
 $defaultNoIndexScripts = [
     'artifact.php',
@@ -104,8 +106,11 @@ if (!headers_sent()) {
     <meta property="og:type" content="website">
     <meta property="og:url" content="<?php echo htmlspecialchars($canonicalUrl, ENT_QUOTES, 'UTF-8'); ?>">
     <meta property="og:image" content="<?php echo htmlspecialchars($socialImageUrl, ENT_QUOTES, 'UTF-8'); ?>">
+    <meta property="og:image:type" content="<?php echo $socialImageType; ?>">
+    <meta property="og:image:width" content="<?php echo $socialImageWidth; ?>">
+    <meta property="og:image:height" content="<?php echo $socialImageHeight; ?>">
     <meta property="og:image:alt" content="<?php echo htmlspecialchars($socialImageAlt, ENT_QUOTES, 'UTF-8'); ?>">
-    <meta name="twitter:card" content="summary">
+    <meta name="twitter:card" content="<?php echo $twitterCard; ?>">
     <meta name="twitter:title" content="<?php echo htmlspecialchars($pageTitle, ENT_QUOTES, 'UTF-8'); ?>">
     <meta name="twitter:description" content="<?php echo htmlspecialchars($pageDescription, ENT_QUOTES, 'UTF-8'); ?>">
     <meta name="twitter:image" content="<?php echo htmlspecialchars($socialImageUrl, ENT_QUOTES, 'UTF-8'); ?>">

@@ -14,6 +14,16 @@ $portfolioDatasets = [
     ['Grammar and Product Reviews', 'Text classification', 'capstone-session-11.php', 'Deep Learning Specialization/Capstone Session 11/outputs/GrammarandProductReviews_converted.csv'],
 ];
 $currentPage = 'Home';
+$homeUrl = rtrim($siteBaseUrl, '/') . '/';
+$headExtras = '<script type="application/ld+json">' . json_encode([
+    '@context' => 'https://schema.org',
+    '@type' => 'WebSite',
+    '@id' => $homeUrl . '#website',
+    'url' => $homeUrl,
+    'name' => $siteName,
+    'alternateName' => 'Francis Burnet AI Engineering Portfolio',
+    'publisher' => ['@id' => $homeUrl . 'who-is-francis-burnet.php#francis-burnet'],
+], JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_THROW_ON_ERROR) . '</script>';
 require_once __DIR__ . '/../includes/header.php';
 require_once __DIR__ . '/../includes/nav.php';
 ?>

@@ -8,6 +8,7 @@ $profileSchema = [
     '@context' => 'https://schema.org',
     '@type' => 'ProfilePage',
     'url' => $profileUrl,
+    'isPartOf' => ['@id' => rtrim($siteBaseUrl, '/') . '/#website'],
     'mainEntity' => [
         '@type' => 'Person',
         '@id' => $profileUrl . '#francis-burnet',
@@ -17,8 +18,6 @@ $profileSchema = [
         'sameAs' => [$contactGitHubUrl],
     ],
 ];
-$socialImageUrl = $profileImageUrl;
-$socialImageAlt = $headerHeadshotAlt;
 $headExtras = '<script type="application/ld+json">' . json_encode(
     $profileSchema,
     JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_THROW_ON_ERROR

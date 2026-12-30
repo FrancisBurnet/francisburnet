@@ -33,3 +33,31 @@ $portfolioPages = [
     '/disclaimer.php' => ['Disclaimer', 'Scope and limitations of Francis Burnet’s educational portfolio, technical demos, and model outputs.'],
     '/copyright.php' => ['Copyright and Attribution', 'Copyright and attribution information for the portfolio and its third-party materials.'],
 ];
+
+$portfolioShareCards = [
+    'portfolio' => ['Road-scene detection, vessel classification, and face-mask results from the portfolio.', 1200, 627],
+    'road-scene' => ['Road-camera frames with YOLOv8n vehicle detections marked by bounding boxes.', 1200, 627],
+    'vehicle-classifier' => ['Built-in car and bus sample images for the browser vehicle classifier.', 1200, 627],
+    'vessel' => ['Vessel classifier showing a buoy image and ranked classification results.', 1200, 627],
+    'face-mask' => ['Face-mask project test images labeled with predicted mask classes.', 1200, 627],
+    'capstones' => ['Illustration of the portfolio capstone tracks in data science, machine learning, and deep learning.', 1200, 627],
+    'certificates' => ['Microsoft and Simplilearn AI Engineer Program completion certificate for Francis Burnet.', 1200, 627],
+    'landsc8pe' => ['Landsc8pe lawn-service prototype logo.', 1200, 627],
+    'francis-burnet' => ['Francis Burnet headshot.', 600, 600],
+];
+
+$portfolioShareRoutes = [
+    '/' => 'portfolio',
+    '/about.php' => 'portfolio',
+    '/projects.php' => 'portfolio',
+    '/who-is-francis-burnet.php' => 'francis-burnet',
+    '/certificates.php' => 'certificates',
+    '/incremental-capstone.php' => 'capstones',
+    '/autonomous-driving-capstone.php' => 'road-scene',
+    '/autonomous-driving-demo.php' => 'vehicle-classifier',
+    '/automating-port-operations.php' => 'vessel',
+    '/vessel-demo.php' => 'vessel',
+    '/capstone-session-10.php' => 'face-mask',
+    '/face-mask-demo.php' => 'face-mask',
+    '/landsc8pe.php' => 'landsc8pe',
+];
