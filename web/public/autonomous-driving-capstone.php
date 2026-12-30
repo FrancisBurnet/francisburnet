@@ -1,13 +1,26 @@
 <?php
 require_once __DIR__ . '/../includes/config.php';
-require_once __DIR__ . '/../includes/artifact-helpers.php';
+require_once __DIR__ . '/../includes/portfolio-model-results.php';
 
 $currentPage = 'Projects';
 $currentSubPage = 'Autonomous Driving Capstone';
 require_once __DIR__ . '/../includes/header.php';
 require_once __DIR__ . '/../includes/nav.php';
 
-$projectRoot = 'Projects/Deep Learning Specialization/Autonomous Driving Capstone';
+$projectRoot = DRIVING_CAPSTONE_ROOT;
+$yoloResults = driving_yolo_results();
+$yoloLabels = [
+    'test_map50' => 'mAP@50',
+    'test_map50_95' => 'mAP@50&ndash;95',
+    'test_precision' => 'precision',
+    'test_recall' => 'recall',
+];
+$yoloMetrics = [];
+foreach ($yoloLabels as $key => $label) {
+    if (isset($yoloResults[$key])) {
+        $yoloMetrics[] = $label . ' ' . number_format($yoloResults[$key], 4);
+    }
+}
 $notebookUrl = project_artifact_absolute_url($projectRoot . '/notebooks/autonomous_driving_capstone_ordered_by_requirement.ipynb', true, false);
 $pdfUrl = project_artifact_absolute_url($projectRoot . '/1739779188_capstone1problemstatement.pdf', true, false);
 $requirementsUrl = project_artifact_absolute_url($projectRoot . '/requirements/autonomous_driving_capstone_requirements.md', false, true);
@@ -15,7 +28,7 @@ $rulesUrl = project_artifact_absolute_url($projectRoot . '/requirements/autonomo
 $writeupPdfUrl = project_artifact_absolute_url($projectRoot . '/writeup/Autonomous_Driving_Writeup.pdf', false, true);
 $datasetSetupUrl = project_artifact_absolute_url($projectRoot . '/requirements/Dataset_Setup_Instructions.txt', false, true);
 $modelTrialsUrl = project_artifact_absolute_url($projectRoot . '/outputs/tables/part1_model_trials_comparison.csv', false, true);
-$yoloMetricsUrl = project_artifact_absolute_url($projectRoot . '/outputs/tables/2c_yolo_model_metrics.csv', false, true);
+$yoloMetricsUrl = project_artifact_absolute_url(DRIVING_YOLO_RESULTS, false, true);
 $annotationMetricsUrl = project_artifact_absolute_url($projectRoot . '/outputs/tables/2c_complete_annotation_model_metrics.csv', false, true);
 $yoloGridUrl = project_artifact_absolute_url($projectRoot . '/outputs/figures/2d_yolo_prediction_grid.png', false, false);
 $baselineGridUrl = project_artifact_absolute_url($projectRoot . '/outputs/figures/2d_sample_inference_grid.png', false, false);
@@ -41,8 +54,9 @@ $heroSummaryHtml = '<p class="mb-0">Vehicle detection model trials, YOLO-based f
     <section class="content-card p-4 p-lg-5 mb-4">
         <h2 class="section-title">Project at a glance</h2>
         <p>This published project combines two complementary lanes of work. The first lane is a vehicle object-detection workflow that compares several modeling strategies before selecting YOLOv8n as the final detector. The second lane is a Tesla autopilot fatality analysis that cleans and explores the crash dataset to surface yearly, geographic, and outcome patterns.</p>
+        <p>The live demo uses a separate vehicle image classifier. It predicts a vehicle category without drawing bounding boxes and does not run YOLOv8n.</p>
         <div class="d-flex flex-wrap gap-2">
-            <a class="btn btn-primary" href="<?php echo htmlspecialchars((string) $demoUrl, ENT_QUOTES, 'UTF-8'); ?>">Open Live Demo</a>
+            <a class="btn btn-primary" href="<?php echo htmlspecialchars((string) $demoUrl, ENT_QUOTES, 'UTF-8'); ?>">Try Browser Vehicle Classifier</a>
             <a class="btn btn-outline-dark" href="<?php echo htmlspecialchars((string) $notebookUrl, ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noreferrer">View Notebook</a>
             <a class="btn btn-outline-dark" href="#project-writeup">Read Writeup</a>
             <a class="btn btn-outline-dark" href="<?php echo htmlspecialchars((string) $writeupPdfUrl, ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noreferrer">Download Writeup (PDF)</a>
@@ -229,7 +243,7 @@ $heroSummaryHtml = '<p class="mb-0">Vehicle detection model trials, YOLO-based f
             <li><strong>Custom CNN:</strong> classification accuracy 0.5946 and mean intersection over union (IoU) 0.0910. Its boxes tended to cluster near the center of the image.</li>
             <li><strong>MobileNetV2 transfer detector:</strong> classification accuracy 0.5179 and mean IoU 0.0174. It performed worse than the simpler baseline on the blind split.</li>
             <li><strong>Annotation-only benchmark:</strong> accuracy 0.7836. It used bounding-box annotations rather than image pixels, so it was not a candidate for the final image detector.</li>
-            <li><strong>YOLOv8n:</strong> mAP@50 0.4407, mAP@50–95 0.3123, precision 0.6055, and recall 0.3973. I selected it because it detects and localizes vehicles from images. These are blind-test results, not evidence of readiness for use in a vehicle.</li>
+            <li><strong>YOLOv8n:</strong> I selected it because it detects and localizes vehicles from images.<?php if ($yoloMetrics !== []): ?> Blind-test results: <?php echo implode(', ', $yoloMetrics); ?>.<?php endif; ?> This coursework does not establish readiness for use in a vehicle.</li>
         </ul>
 
         <h3 class="h5">Crash-record analysis</h3>

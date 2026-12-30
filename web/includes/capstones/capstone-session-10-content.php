@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../artifact-helpers.php';
+require_once __DIR__ . '/../portfolio-model-results.php';
 
-$capstoneRoot = 'Incremental Capstones/Deep Learning Specialization/Capstone Session 10';
+$capstoneRoot = MASK_CAPSTONE_ROOT;
 $projectPdfPath = $capstoneRoot . '/Capstone_Session_10.pdf';
 $requirementsPath = $capstoneRoot . '/requirements/capstone_session_10_requirements.md';
 $notebookPath = $capstoneRoot . '/capstone_session_10.ipynb';
-$summaryPath = $capstoneRoot . '/outputs/session_10_summary.json';
-$summaryData = json_decode((string) file_get_contents(project_artifact_fs_path($summaryPath)), true) ?: [];
+$summaryPath = MASK_CAPSTONE_SUMMARY;
+$summaryData = mask_capstone_summary();
 $bestModel = (string) ($summaryData['best_model']['model'] ?? 'Best model');
-$courseAccuracy = $summaryData['best_model']['test_accuracy'] ?? null;
+$courseAccuracy = mask_capstone_accuracy($summaryData);
 
 $heroImagePath = 'assets/images/face-mask-detection-hero.png';
 $heroEyebrow = 'Deep Learning';
@@ -75,7 +75,7 @@ $walkthrough = [
 $extraAssetLinks = [
     ['label' => 'Split Manifest JSON', 'path' => $capstoneRoot . '/outputs/session_10_split_manifest.json', 'summary' => 'Exported generated train/test split counts and source totals.'],
     ['label' => 'Model Comparison CSV', 'path' => $capstoneRoot . '/outputs/session_10_model_comparison.csv', 'summary' => 'Exported test-loss and test-accuracy comparison for EfficientNetB0 and ResNet50.'],
-    ['label' => 'Summary JSON', 'path' => $capstoneRoot . '/outputs/session_10_summary.json', 'summary' => 'Structured summary of source mismatch notes, model results, and best-model prediction examples.'],
+    ['label' => 'Summary JSON', 'path' => $summaryPath, 'summary' => 'Structured summary of source mismatch notes, model results, and best-model prediction examples.'],
 ];
 
 $verificationFlow = [
@@ -99,7 +99,7 @@ $keyOutputs = [
 ];
 
 $keyFindings = [
-    'The current best transfer-learning result is ' . $bestModel . ' with accuracy ' . (string) round((float) ($summaryData['best_model']['test_accuracy'] ?? 0.0), 4) . '.',
+    $courseAccuracy !== null ? 'ResNet50 reached ' . $courseAccuracy . ' accuracy on the original course test split.' : 'The saved model comparison records the original course results.',
     'The page now surfaces the train/test-folder and class-count mismatches explicitly rather than guessing away the copied-source differences.',
     'TensorFlow Playground remains optional concept support; the notebook and saved outputs are the actual evidence layer.',
 ];
@@ -151,7 +151,7 @@ $capstoneDemoEmbedUrl = $teachableMachineDemoUrl . '?' . http_build_query([
             <div class="artifact-card p-3 mt-3">
                 <span class="artifact-label mb-2">Our Model</span>
                 <h3 class="h5"><?php echo htmlspecialchars($bestModel, ENT_QUOTES, 'UTF-8'); ?> Browser Export</h3>
-                <p class="mb-3">The browser runs the Session 10 ResNet50 with packed weights.<?php if ($bestModel === 'ResNet50' && is_numeric($courseAccuracy)): ?> The original course evaluation recorded <?php echo number_format((float) $courseAccuracy * 100, 2); ?>% test accuracy.<?php endif; ?> Compare both classifiers using the same inputs on this page.</p>
+                <p class="mb-3">The browser runs the Session 10 ResNet50 with packed weights.<?php if ($courseAccuracy !== null): ?> The original course evaluation recorded <?php echo $courseAccuracy; ?> test accuracy.<?php endif; ?> Compare both classifiers using the same inputs on this page.</p>
                 <div class="artifact-actions">
                     <a class="btn btn-outline-dark" href="<?php echo htmlspecialchars(project_artifact_absolute_url($notebookPath, false, true), ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noreferrer">Open Notebook</a>
                     <a class="btn btn-outline-dark" href="<?php echo htmlspecialchars(project_artifact_absolute_url($summaryPath, false, true), ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noreferrer">Open Saved Metrics</a>

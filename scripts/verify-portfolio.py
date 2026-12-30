@@ -1,6 +1,7 @@
 """Run read-only browser smoke checks against the live site or local PHP preview."""
 
 import argparse
+from csv import DictReader
 import json
 from math import isclose
 import re
@@ -433,8 +434,40 @@ def verify_case_studies(page, origin):
     assert page.goto(origin + "/").ok
     home_card = page.get_by_role("article").filter(has_text="Vessel classification for port operations")
     expect(home_card).to_contain_text(f"{transfer} test accuracy for MobileNetV2 versus {baseline} for the baseline")
+    mask_card = page.get_by_role("article").filter(has_text="Three-class face mask detection")
+    mask_course = urljoin(origin + "/", mask_card.get_by_role("link", name="Mask case study").get_attribute("href"))
+    driving_card = page.get_by_role("article").filter(has_text="Road-scene vehicle detection")
+    driving_url = urljoin(origin + "/", driving_card.get_by_role("link", name="Driving case study").get_attribute("href"))
 
-    driving_url = origin + "/autonomous-driving-capstone.php"
+    assert page.goto(mask_course).ok
+    summary_link = page.get_by_role("link", name="Open Summary JSON", exact=True).first
+    mask_evidence = page.request.get(urljoin(mask_course, summary_link.get_attribute("href")))
+    assert mask_evidence.ok
+    mask_summary = mask_evidence.json()
+    assert mask_summary["best_model"]["model"] == "ResNet50"
+    accuracy = f"{mask_summary['best_model']['test_accuracy']:.2%}"
+    train, test = (sum(group[split] for group in mask_summary["generated_counts"].values()) for split in ("train", "test"))
+    expect(page.get_by_text("The browser runs the Session 10 ResNet50", exact=False)).to_contain_text(
+        f"original course evaluation recorded {accuracy} test accuracy"
+    )
+
+    assert page.goto(driving_url).ok
+    yolo_link = page.get_by_role("link", name=re.compile("Final detector results"))
+    yolo_evidence = page.request.get(urljoin(driving_url, yolo_link.get_attribute("href")))
+    assert yolo_evidence.ok
+    yolo = {row["metric"]: float(row["value"]) for row in DictReader(yolo_evidence.text().splitlines())}
+    yolo_result = page.locator("#project-writeup").get_by_role("listitem").filter(has_text="YOLOv8n:")
+    for label, key in (("mAP@50", "test_map50"), ("mAP@50\u201395", "test_map50_95"), ("precision", "test_precision"), ("recall", "test_recall")):
+        expect(yolo_result).to_contain_text(f"{label} {yolo[key]:.4f}")
+    expect(page.get_by_text("The live demo uses a separate vehicle image classifier", exact=False)).to_contain_text("does not run YOLOv8n")
+    expect(page.get_by_role("link", name="Try Browser Vehicle Classifier")).to_have_attribute("href", "autonomous-driving-demo.php")
+
+    assert page.goto(origin + "/").ok
+    expect(mask_card).to_contain_text(f"{accuracy} accuracy on the original course test split")
+    expect(driving_card).to_contain_text(f"{yolo['test_map50']:.4f} mAP@50 on the blind test")
+    mask_tile = page.locator(".highlight-tile").filter(has_text="3-Class Face Mask Detector")
+    expect(mask_tile).to_contain_text(f"{train:,} training images and {test:,} held-out test images")
+    expect(mask_tile).to_contain_text("a separate Teachable Machine classifier")
     assert page.goto(driving_url).ok
     charts = page.locator("#crash-record-charts")
     for position, value in enumerate(("2022", "California", "22 deaths")):
