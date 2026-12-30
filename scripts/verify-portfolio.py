@@ -987,6 +987,49 @@ def verify_driving_input_switch(page, origin):
     print("PASS driving model serializes inference and discards a superseded input")
 
 
+def verify_portfolio_descriptions(page, origin):
+    page.set_viewport_size({"width": 320, "height": 844})
+    assert page.goto(origin + "/about.php", wait_until="load").ok
+    main = page.get_by_role("main")
+    expect(main.get_by_role("heading", name="From notebook to browser")).to_be_visible()
+    expect(main).to_contain_text("ONNX Runtime Web")
+    expect(main).to_contain_text("TensorFlow.js")
+    expect(main).not_to_contain_text(re.compile(r"Python API|Chart\.js|MVC-style"))
+    expect(main.get_by_role("link", name="View portfolio source on GitHub")).to_have_attribute(
+        "href", "https://github.com/FrancisBurnet/francisburnet"
+    )
+    assert page.evaluate("async () => { await document.fonts.ready; return document.documentElement.scrollWidth === 320; }")
+    main.get_by_role("link", name="Try live demos").press("Enter")
+    expect(page).to_have_url(origin + "/#live-demos")
+
+    for session, title, model_count, columns, metrics in (
+        (5, "Bike Rental Demand Estimation", 3, {"rmse", "mae", "r2"}, ("RMSE", "MAE", "R\u00b2")),
+        (6, "Adult Census Income Classifier", 6, {"accuracy", "f1_score"}, ("accuracy", "F1")),
+    ):
+        card = page.locator(".highlight-tile").filter(has=page.get_by_role("heading", name=title, exact=True))
+        href = card.get_by_role("link", name="View Capstone").get_attribute("href")
+        assert href == f"capstone-session-{session}.php"
+        source = f"Incremental Capstones/Machine Learning Using Python/Capstone Session {session}/outputs/session_{session}_model_metrics.csv"
+        export = page.request.get(origin + "/artifact.php?" + urlencode({"path": source}))
+        assert export.ok
+        reader = DictReader(export.text().splitlines())
+        rows = list(reader)
+        assert set(reader.fieldnames) == {"model"} | columns and len(rows) == model_count
+        for metric in metrics:
+            expect(card).to_contain_text(metric)
+        if session == 5:
+            for row in rows:
+                expect(card).to_contain_text(row["model"].split()[0])
+        else:
+            expect(card).to_contain_text("compared six classifiers")
+            expect(card).not_to_contain_text("ROC-AUC")
+
+    expect(page.locator(".highlight-tile").filter(has_text="Landsc8pe Instant Lawn Quote Concept")).to_contain_text("does not process photos")
+    assert page.goto(origin + "/projects.php#projects-live-class-project", wait_until="load").ok
+    expect(page.locator("#projects-live-class-project")).to_contain_text("not a working service")
+    print("PASS architecture links and source-backed homepage model and prototype descriptions")
+
+
 def verify_navigation_and_prototypes(page, origin):
     for width, height, position in ((320, 256, "static"), (1280, 400, "static"), (1440, 880, "sticky")):
         page.set_viewport_size({"width": width, "height": height})
@@ -1083,6 +1126,7 @@ def main():
         verify_project_banners(page, origin)
         verify_datasets_and_profile(page, origin)
         verify_certificates(page, origin)
+        verify_portfolio_descriptions(page, origin)
         verify_navigation_and_prototypes(page, origin)
         verify_navigation_without_cdn(browser, origin)
         verify_runtime_delivery(page, origin)

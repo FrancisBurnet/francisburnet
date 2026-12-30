@@ -115,9 +115,9 @@ require_once __DIR__ . '/../includes/nav.php';
                     <div class="stack-tile-icon">⚙️</div>
                     <h3 class="h6 fw-bold mt-2 mb-1">Back-End</h3>
                     <ul class="stack-list mb-0">
-                        <li>PHP — custom MVC-style routing</li>
-                        <li>JSON-driven result feeds</li>
-                        <li>Dynamic includes architecture</li>
+                        <li>PHP pages with shared templates</li>
+                        <li>Saved JSON and CSV results</li>
+                        <li>First-party artifact previews</li>
                         <li>Per-capstone content modules</li>
                     </ul>
                 </div>
@@ -142,7 +142,7 @@ require_once __DIR__ . '/../includes/nav.php';
                     <h3 class="h6 fw-bold mt-2 mb-1">AI &amp; ML Layer</h3>
                     <ul class="stack-list mb-0">
                         <li>Python / TensorFlow / Keras</li>
-                        <li>TensorFlow.js (in-browser inference)</li>
+                        <li>TensorFlow.js and ONNX Runtime Web</li>
                         <li>Teachable Machine integration</li>
                         <li>Jupyter notebooks (Colab-ready)</li>
                     </ul>
@@ -167,10 +167,10 @@ require_once __DIR__ . '/../includes/nav.php';
                     <div class="stack-tile-icon">🚀</div>
                     <h3 class="h6 fw-bold mt-2 mb-1">Deploy &amp; DevOps</h3>
                     <ul class="stack-list mb-0">
-                        <li>PowerShell build + zip pipeline</li>
-                        <li>Posh-SSH SFTP upload</li>
-                        <li>SSH unzip-to-docroot on server</li>
-                        <li>Git versioned every release</li>
+                        <li>Reviewed files packaged with PowerShell</li>
+                        <li>Checksum verification before release</li>
+                        <li>Site-scoped deployment and backups</li>
+                        <li>Public browser verification</li>
                     </ul>
                 </div>
             </div>
@@ -202,6 +202,7 @@ require_once __DIR__ . '/../includes/nav.php';
             </div>
 
         </div>
+        <p class="mt-3 mb-0"><a href="about.php">Read how the portfolio is built</a></p>
     </details>
 
     <!-- ── Training Highlights ─────────────────────────────────────────────── -->
@@ -239,7 +240,7 @@ require_once __DIR__ . '/../includes/nav.php';
                 <div class="highlight-tile h-100 p-3 rounded-3">
                     <span class="highlight-badge">Live Class Project</span>
                     <h3 class="h6 fw-bold mt-2 mb-1">Landsc8pe Instant Lawn Quote Concept</h3>
-                    <p class="small mb-2">Standalone live-class concept page that turns a yard photo into a lawn-service quote, launch promotion, and booking flow with a more product-style presentation than the capstone pages.</p>
+                    <p class="small mb-2">A class mockup of a lawn-care quote and booking flow. It uses sample data and does not process photos, issue quotes, or accept bookings.</p>
                     <div class="d-flex flex-wrap gap-1 mt-auto">
                         <a class="btn btn-sm btn-primary" href="landsc8pe.php">View Project</a>
                     </div>
@@ -261,8 +262,8 @@ require_once __DIR__ . '/../includes/nav.php';
             <div class="col-md-6 col-lg-4">
                 <div class="highlight-tile h-100 p-3 rounded-3">
                     <span class="highlight-badge">Machine Learning · Session 5</span>
-                    <h3 class="h6 fw-bold mt-2 mb-1">Bike Rental Demand Forecasting</h3>
-                    <p class="small mb-2">Regression pipeline on UCI Bike Sharing dataset: feature engineering on weather/season/time variables, Random Forest + Linear Regression comparison, RMSE and R² evaluation.</p>
+                    <h3 class="h6 fw-bold mt-2 mb-1">Bike Rental Demand Estimation</h3>
+                    <p class="small mb-2">I used weather and calendar features to estimate bike rentals. I compared Linear, Lasso, and Ridge regression using RMSE, MAE, and R².</p>
                     <div class="d-flex flex-wrap gap-1 mt-auto">
                         <a class="btn btn-sm btn-primary" href="capstone-session-5.php">View Capstone</a>
                     </div>
@@ -273,7 +274,7 @@ require_once __DIR__ . '/../includes/nav.php';
                 <div class="highlight-tile h-100 p-3 rounded-3">
                     <span class="highlight-badge">Machine Learning · Session 6</span>
                     <h3 class="h6 fw-bold mt-2 mb-1">Adult Census Income Classifier</h3>
-                    <p class="small mb-2">Binary classification on the UCI Adult Census dataset: encode + scale, train Decision Tree / Logistic Regression / Random Forest, ROC-AUC comparison, confusion matrix analysis.</p>
+                    <p class="small mb-2">I cleaned and encoded the Adult Census data, addressed class imbalance, and compared six classifiers using accuracy and F1.</p>
                     <div class="d-flex flex-wrap gap-1 mt-auto">
                         <a class="btn btn-sm btn-primary" href="capstone-session-6.php">View Capstone</a>
                     </div>
@@ -405,7 +406,7 @@ require_once __DIR__ . '/../includes/nav.php';
             <div class="col-md-4">
                 <div class="p-3 border rounded-3 h-100">
                     <h3 class="h5">Explain</h3>
-                    <p class="mb-0">Each page explains objective, source data, and requirement coverage in grading-first structure.</p>
+                    <p class="mb-0">Case studies explain the problem, the data, and what the results support.</p>
                 </div>
             </div>
             <div class="col-md-4">

@@ -15,7 +15,7 @@ Source and local tools for the [Francis Burnet AI engineering portfolio](https:/
 - `Incremental Capstones` - copied source notebooks, datasets, and artifacts grouped by program
 - `scripts` - local helper scripts
 - `docs` - setup and deployment notes
-- `requirements.txt` - Python dependencies for future execution hooks
+- `requirements.txt` - Python dependencies for local notebook and artifact workflows
 
 ## Local URL
 
@@ -42,6 +42,7 @@ See [Herd setup](docs/HERD_SETUP.md) for linking the relocated checkout and rest
 ## Notes
 
 - The PHP site serves the capstone portfolio, notebooks, and browser demos from `web/public`.
+- Analysis and training run in Python notebooks. The public demos use ONNX Runtime Web or TensorFlow.js in the browser and do not require a Python service on Plesk.
 - The canonical repository is `https://github.com/FrancisBurnet/francisburnet`. A Git push does not publish to Plesk.
 - Capstone 1 Colab launch defaults are wired in source control and point at the public GitHub notebook path on the `main` branch.
 - Public-facing notebook and site copy are written as Francis Burnet presenting the work directly.
