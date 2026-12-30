@@ -22,6 +22,10 @@ $baselineGridUrl = project_artifact_absolute_url($projectRoot . '/outputs/figure
 $eventsByYearUrl = project_artifact_absolute_url($projectRoot . '/outputs/figures/4a_events_by_date_and_year.png', false, false);
 $eventsByLocationUrl = project_artifact_absolute_url($projectRoot . '/outputs/figures/4b_events_by_location.png', false, false);
 $autopilotDeathsUrl = project_artifact_absolute_url($projectRoot . '/outputs/figures/4j_verified_autopilot_deaths_distribution.png', false, false);
+$safetyReturn = anchored_return_path('crash-record-charts');
+$eventsByYearDataUrl = project_artifact_url($projectRoot . '/outputs/tables/4a_events_by_year.csv', true, false, $safetyReturn);
+$eventsByCountryDataUrl = project_artifact_url($projectRoot . '/outputs/tables/4b_events_by_country.csv', true, false, $safetyReturn);
+$autopilotDeathsDataUrl = project_artifact_url($projectRoot . '/outputs/tables/4j_verified_autopilot_deaths_distribution.csv', true, false, $safetyReturn);
 $demoUrl = 'autonomous-driving-demo.php';
 
 $heroImagePath = 'assets/images/autonomous-driving-capstone-hero-tech.png';
@@ -118,36 +122,61 @@ $heroSummaryHtml = '<p class="mb-0">Vehicle detection model trials, YOLO-based f
         <p>The baseline detector output is useful because it shows the earlier limitations, while the YOLO grid shows the stronger final object-detection behavior.</p>
         <div class="row row-cols-1 row-cols-lg-2 g-4">
             <div class="col">
-                <div class="artifact-card p-3 h-100">
+                <figure class="artifact-card p-3 h-100 mb-0">
                     <span class="artifact-label d-inline-block mb-2">Baseline comparison</span>
                     <h3 class="h5 mb-2">Single-box regressor output</h3>
-                    <img class="img-fluid rounded border mb-3" src="<?php echo htmlspecialchars((string) $baselineGridUrl, ENT_QUOTES, 'UTF-8'); ?>" alt="Baseline detector sample predictions">
-                    <p class="mb-0 small text-secondary">Green boxes represent the labeled bounding boxes, while red boxes represent the baseline model predictions.</p>
-                </div>
+                    <img class="img-fluid rounded border mb-3" src="<?php echo htmlspecialchars((string) $baselineGridUrl, ENT_QUOTES, 'UTF-8'); ?>" width="2520" height="2520" loading="lazy" decoding="async" alt="Nine road-camera images comparing labeled and predicted vehicle boxes">
+                    <figcaption class="small text-secondary">The red prediction boxes can miss the green reference boxes even when the class is right. For example, the baseline correctly labels the articulated truck but puts its box above the truck. It labels the bus as a generic motorized vehicle and puts its box on empty road.</figcaption>
+                </figure>
             </div>
             <div class="col">
-                <div class="artifact-card p-3 h-100">
+                <figure class="artifact-card p-3 h-100 mb-0">
                     <span class="artifact-label d-inline-block mb-2">Final detector evidence</span>
                     <h3 class="h5 mb-2">YOLOv8n prediction grid</h3>
-                    <img class="img-fluid rounded border mb-3" src="<?php echo htmlspecialchars((string) $yoloGridUrl, ENT_QUOTES, 'UTF-8'); ?>" alt="YOLO prediction grid">
-                    <p class="mb-0 small text-secondary">The final detector is presented as a separate saved grid so visitors can compare the stronger detection behavior directly.</p>
-                </div>
+                    <img class="img-fluid rounded border mb-3" src="<?php echo htmlspecialchars((string) $yoloGridUrl, ENT_QUOTES, 'UTF-8'); ?>" width="1080" height="720" loading="lazy" decoding="async" alt="Nine road-camera images with YOLOv8n detections, class labels, and confidence scores">
+                    <figcaption class="small text-secondary">On the same articulated-truck image, YOLOv8n places a box around the truck and rates the detection 0.98 confidence. A nighttime frame shows three separate car detections. These examples illustrate localization and multi-object output; they do not measure accuracy.</figcaption>
+                </figure>
             </div>
         </div>
     </section>
 
-    <section class="content-card p-4 p-lg-5 mb-4">
-        <h2 class="section-title">Tesla Safety Analysis Highlights</h2>
-        <p>The second half of the project focuses on data cleaning and exploratory analysis rather than predictive modeling. It explains where fatal events occur, how they change over time, and how often verified autopilot deaths appear in the cleaned records.</p>
+    <section id="crash-record-charts" class="content-card p-4 p-lg-5 mb-4">
+        <h2 class="section-title">Tesla Crash-Record Analysis</h2>
+        <p>The course dataset contains 303 cleaned fatal-event records. These charts report counts in those records, not crash rates, an independent verification of Autopilot use, or evidence of causation.</p>
         <div class="row row-cols-1 row-cols-lg-3 g-3">
             <div class="col">
-                <img class="img-fluid rounded border" src="<?php echo htmlspecialchars((string) $eventsByYearUrl, ENT_QUOTES, 'UTF-8'); ?>" alt="Events by date and year">
+                <figure class="mb-0">
+                    <img class="img-fluid rounded border" src="<?php echo htmlspecialchars((string) $eventsByYearUrl, ENT_QUOTES, 'UTF-8'); ?>" width="2700" height="900" loading="lazy" decoding="async" alt="Line chart of counts by date and bar chart of counts by year">
+                    <figcaption class="mt-2">
+                        <h3 class="h5">When events were recorded</h3>
+                        <p>Among the 294 records with usable dates, the highest annual count was 93 in 2022, up from 58 in 2021. Individual dates had one to three recorded events. The dataset contains three records dated 2023; the counts alone do not establish comparable coverage across years.</p>
+                        <a href="<?php echo htmlspecialchars($eventsByYearDataUrl, ENT_QUOTES, 'UTF-8'); ?>">View yearly event counts (CSV)</a>
+                    </figcaption>
+                </figure>
             </div>
             <div class="col">
-                <img class="img-fluid rounded border" src="<?php echo htmlspecialchars((string) $eventsByLocationUrl, ENT_QUOTES, 'UTF-8'); ?>" alt="Events by location">
+                <figure class="mb-0">
+                    <img class="img-fluid rounded border" src="<?php echo htmlspecialchars((string) $eventsByLocationUrl, ENT_QUOTES, 'UTF-8'); ?>" width="2520" height="1080" loading="lazy" decoding="async" alt="Two bar charts of countries and states with the most recorded events">
+                    <figcaption class="mt-2">
+                        <h3 class="h5">Where events were recorded</h3>
+                        <p>The United States had the most records (215), followed by China (16) and Germany (11). California led the named states (91), followed by Florida (32). The state field was unknown in 88 records.</p>
+                        <details class="mb-2">
+                            <summary>All state categories shown</summary>
+                            <p class="mt-2">California 91; unknown 88; Florida 32; Georgia 9; Arizona 8; Pennsylvania 7; New York and Ohio 6 each; Utah 5; Nevada, Virginia, Missouri, and Texas 4 each; Illinois and Washington 3 each.</p>
+                        </details>
+                        <a href="<?php echo htmlspecialchars($eventsByCountryDataUrl, ENT_QUOTES, 'UTF-8'); ?>">View country event counts (CSV)</a>
+                    </figcaption>
+                </figure>
             </div>
             <div class="col">
-                <img class="img-fluid rounded border" src="<?php echo htmlspecialchars((string) $autopilotDeathsUrl, ENT_QUOTES, 'UTF-8'); ?>" alt="Verified autopilot deaths distribution">
+                <figure class="mb-0">
+                    <img class="img-fluid rounded border" src="<?php echo htmlspecialchars((string) $autopilotDeathsUrl, ENT_QUOTES, 'UTF-8'); ?>" width="1620" height="900" loading="lazy" decoding="async" alt="Bar chart grouping fatal events by the number of deaths marked as verified Autopilot in the dataset">
+                    <figcaption class="mt-2">
+                        <h3 class="h5">Deaths recorded with verified Autopilot use</h3>
+                        <p>Of 303 events, the dataset marked no deaths as verified Autopilot in 286 events, one death in 13, two deaths in three, and three deaths in one. That is 22 deaths across the 17 events with a nonzero count.</p>
+                        <a href="<?php echo htmlspecialchars($autopilotDeathsDataUrl, ENT_QUOTES, 'UTF-8'); ?>">View Autopilot death distribution (CSV)</a>
+                    </figcaption>
+                </figure>
             </div>
         </div>
     </section>

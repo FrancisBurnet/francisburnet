@@ -3,6 +3,7 @@
 import argparse
 from math import isclose
 import re
+from urllib.parse import parse_qs, urlencode, urlsplit
 from xml.etree import ElementTree
 
 from playwright.sync_api import expect, sync_playwright
@@ -73,6 +74,52 @@ def verify_demos(page, origin):
         print(f"PASS {path}: mobile reflow, keyboard samples, accessible result")
 
 
+def verify_case_studies(page, origin):
+    page.set_viewport_size({"width": 320, "height": 844})
+    vessel_url = origin + "/automating-port-operations.php"
+    assert page.goto(vessel_url).ok
+    results = page.locator("#model-results")
+    metrics_link = results.get_by_role("link", name="View model comparison JSON")
+    params = parse_qs(urlsplit(metrics_link.get_attribute("href")).query)
+    raw_metrics = page.request.get(origin + "/artifact.php?" + urlencode({"path": params["path"][0]}))
+    assert raw_metrics.ok
+    metrics = raw_metrics.json()
+    baseline = f"{metrics['custom_cnn']['accuracy']:.2%}"
+    transfer = f"{metrics['transfer_learning']['accuracy']:.2%}"
+    expect(results.get_by_role("row", name=re.compile("Custom CNN baseline"))).to_contain_text(baseline)
+    expect(results.get_by_role("row", name=re.compile("MobileNetV2 transfer learning"))).to_contain_text(transfer)
+    metadata_link = results.get_by_role("link", name=re.compile("browser export"))
+    metadata = page.request.get(origin + "/" + metadata_link.get_attribute("href"))
+    assert metadata.ok
+    expect(results).to_contain_text(f"{metadata.json()['testAccuracy']:.2%} test accuracy for its source model")
+    assert page.evaluate("document.documentElement.scrollWidth === 320")
+    metrics_link.click()
+    expect(page.get_by_role("heading", level=1)).to_contain_text("model_comparison_summary.json")
+    page.get_by_role("link", name=re.compile(r"^Back to .*Port Operations")).click()
+    expect(page).to_have_url(vessel_url + "#model-results")
+
+    assert page.goto(origin + "/").ok
+    home_card = page.get_by_role("article").filter(has_text="Vessel classification for port operations")
+    expect(home_card).to_contain_text(f"{transfer} test accuracy for MobileNetV2 versus {baseline} for the baseline")
+
+    driving_url = origin + "/autonomous-driving-capstone.php"
+    assert page.goto(driving_url).ok
+    charts = page.locator("#crash-record-charts")
+    for position, value in enumerate(("2022", "California", "22 deaths")):
+        expect(charts.locator("figure").nth(position).locator("figcaption")).to_contain_text(value)
+    state_summary = charts.locator("summary")
+    state_summary.focus()
+    page.keyboard.press("Enter")
+    expect(charts.get_by_text(re.compile("^California 91;"))).to_be_visible()
+    assert page.evaluate("document.documentElement.scrollWidth === 320")
+    for label in ("yearly event counts", "country event counts", "Autopilot death distribution"):
+        charts.get_by_role("link", name=re.compile(label)).click()
+        expect(page.get_by_role("table", name=re.compile("CSV preview"))).to_be_visible()
+        page.get_by_role("link", name=re.compile("Back to Autonomous Driving")).click()
+        expect(page).to_have_url(driving_url + "#crash-record-charts")
+    print("PASS case studies: source-backed metrics, keyboard chart data, and mobile reflow")
+
+
 def verify_mask_comparison(page, origin):
     page.set_viewport_size({"width": 320, "height": 844})
     response = page.goto(origin + "/session-10-mask-test.php", wait_until="domcontentloaded")
@@ -114,6 +161,7 @@ def main():
         browser = playwright.chromium.launch(channel="chrome")
         page = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
         verify_pages(page, origin)
+        verify_case_studies(page, origin)
         verify_demos(page, origin)
         if args.comparison:
             verify_mask_comparison(page, origin)

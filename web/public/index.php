@@ -1,5 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/config.php';
+require_once __DIR__ . '/../includes/port-operations-results.php';
+$vesselComparison = port_operations_comparison();
 $currentPage = 'Home';
 require_once __DIR__ . '/../includes/header.php';
 require_once __DIR__ . '/../includes/nav.php';
@@ -38,7 +40,7 @@ require_once __DIR__ . '/../includes/nav.php';
                     <img src="assets/images/portfolio-vessel.webp" width="720" height="360" alt="Vessel demo screenshot showing a reference photo and its ranked result, Buoy." loading="lazy" decoding="async">
                     <div class="p-3">
                         <h3 class="h5">Vessel classification for port operations</h3>
-                        <p>I compared a custom CNN with transfer learning. In the published evaluation, transfer learning reached 84.33% held-out accuracy versus 44.30% for the baseline.</p>
+                        <p>I compared a custom CNN with MobileNetV2 transfer learning.<?php if ($vesselComparison !== null): ?> The saved evaluation recorded <?php echo $vesselComparison['transfer']; ?> test accuracy for MobileNetV2 versus <?php echo $vesselComparison['baseline']; ?> for the baseline.<?php endif; ?></p>
                         <div class="d-flex flex-wrap gap-2">
                             <a class="btn btn-sm btn-primary" href="automating-port-operations.php">Vessel case study</a>
                             <a class="btn btn-sm btn-outline-dark" href="vessel-demo.php">Try vessel classifier</a>
