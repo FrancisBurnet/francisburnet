@@ -12,7 +12,6 @@ $colabConfig = $colabVerificationConfig['capstone-4'] ?? [];
 $requirementsPath = $capstoneRoot . '/requirements/capstone_4_requirements.md';
 $projectPdfPath = $capstoneRoot . '/Capstone_Session_4.pdf';
 $notebookPath = $capstoneRoot . '/capstone_4.ipynb';
-$infographicPath = $capstoneRoot . '/infographic_capstone_4.png';
 $referenceDatasetPath = $capstoneRoot . '/NSMES1988.csv';
 $inputDatasetPath = 'Incremental Capstones/Applied Data Science with Python/Capstone 2/outputs/NSMES1988updated.csv';
 
@@ -28,7 +27,6 @@ $plotArtifacts = [
 
 $colabLaunchReady = !empty($colabConfig['launchUrl']);
 $notebookAvailable = project_artifact_exists($notebookPath);
-$infographicAvailable = project_artifact_exists($infographicPath);
 $inputDatasetAvailable = project_artifact_exists($inputDatasetPath);
 $previewNotebookHtml = $notebookAvailable ? project_render_notebook_html($notebookPath) : null;
 
@@ -72,6 +70,7 @@ $heroSubtitle = 'Visualization, correlation review, and healthcare trend reporti
 $heroImageAlt = 'Modern AI engineering workspace hero image for Capstone 4';
 require __DIR__ . '/../page-hero.php';
 require __DIR__ . '/page-outline.php';
+require __DIR__ . '/project-overview.php';
 
 $assetLinks = [
     [
@@ -106,22 +105,6 @@ if ($inputDatasetAvailable) {
         'viewHref' => project_artifact_url($inputDatasetPath, true, false, $artifactSectionReturnPath),
         'downloadHref' => project_artifact_url($inputDatasetPath, false, true),
     ];
-}
-if ($infographicAvailable) {
-    $assetLinks[] = [
-        'label' => 'Project Infographic',
-        'summary' => 'Open the user-supplied Capstone 4 infographic asset.',
-        'viewHref' => project_artifact_url($infographicPath, true, false, $artifactSectionReturnPath),
-        'downloadHref' => project_artifact_url($infographicPath, false, true),
-    ];
-}
-if ($infographicAvailable) {
-    echo project_render_infographic_section(
-        $infographicPath,
-        'Capstone 4 Infographic',
-        'This infographic provides the quick visual version of the plotting and reporting workflow before the page moves into the saved charts, observations, and notebook evidence.',
-        $artifactSectionReturnPath
-    );
 }
 foreach ($plotArtifacts as $plotFile => $label) {
     $plotPath = $capstoneRoot . '/outputs/plots/' . $plotFile;

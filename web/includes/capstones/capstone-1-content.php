@@ -14,7 +14,6 @@ $originalNotebookPath = $capstoneRoot . '/capstone_1.ipynb';
 $originalDatasetPath = $capstoneRoot . '/NSMES1988.csv';
 $cleanedDatasetPath = $capstoneRoot . '/outputs/NSMES1988new.csv';
 $jsonExportPath = $capstoneRoot . '/outputs/NSMES1988.json';
-$infographicPath = $capstoneRoot . '/infographic_capstone_1.png';
 $publicDatasetRepoNote = 'I can also publish a lightweight public dataset mirror under the FrancisBurnet account when that makes the Colab workflow cleaner, while the live site continues to host the project artifacts.';
 $colabLaunchReady = !empty($colabConfig['launchUrl']);
 $verificationNotebookAvailable = project_artifact_exists($verificationNotebookPath);
@@ -74,7 +73,6 @@ $screenshotsAvailable = $screenshotArtifacts !== [];
 $screenshotManifestPath = project_screenshot_manifest_path($capstoneRoot);
 $plotArtifacts = project_collect_relative_paths($capstoneRoot . '/outputs/plots', ['*.png', '*.jpg', '*.jpeg', '*.webp', '*.gif', '*.svg']);
 $plotsAvailable = $plotArtifacts !== [];
-$infographicAvailable = project_artifact_exists($infographicPath);
 
 $heroImagePath = 'assets/images/hero-capstone-default.png';
 $heroEyebrow = 'Applied Data Science';
@@ -84,6 +82,7 @@ $heroImageAlt = 'Modern AI engineering workspace hero image for Capstone 1';
 require __DIR__ . '/../page-hero.php';
 $outlinePdfPath = $capstoneRoot . '/Capstone_Session_1.pdf';
 require __DIR__ . '/page-outline.php';
+require __DIR__ . '/project-overview.php';
 
 $assetLinks = [
     [
@@ -123,15 +122,6 @@ $assetLinks = [
         'downloadHref' => project_artifact_url($capstoneRoot . '/outputs/NSMES1988new.csv', false, true),
     ],
 ];
-
-if ($infographicAvailable) {
-    $assetLinks[] = [
-        'label' => 'Project Infographic',
-        'summary' => 'Open the Capstone 1 infographic that summarizes the workflow, dataset, and outputs.',
-        'viewHref' => project_artifact_url($infographicPath, true, false, $artifactSectionReturnPath),
-        'downloadHref' => project_artifact_url($infographicPath, false, true),
-    ];
-}
 
 if ($screenshotsAvailable) {
     foreach ($screenshotArtifacts as $index => $screenshotArtifact) {
@@ -409,15 +399,6 @@ PY,
         </div>
     </div>
 </section>
-
-<?php if ($infographicAvailable): ?>
-    <?php echo project_render_infographic_section(
-        $infographicPath,
-        'Capstone 1 Infographic',
-        'This infographic gives a quick visual overview of the first healthcare-data capstone before the page moves into the full requirement-by-requirement walkthrough.',
-        $artifactSectionReturnPath
-    ); ?>
-<?php endif; ?>
 
 <?php echo project_render_embedded_pdf_section($outlinePdfPath); ?>
 

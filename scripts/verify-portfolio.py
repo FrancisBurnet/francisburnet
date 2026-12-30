@@ -365,31 +365,37 @@ def verify_playground_handoff(page, origin):
     print("PASS four Playground presets and first-party keyboard notebook handoffs on capstones 9-12")
 
 
-def verify_infographics(page, origin):
-    for session in range(1, 13):
-        prefix = "capstone" if session < 5 else "capstone-session"
-        url = f"{origin}/{prefix}-{session}.php"
-        response = page.request.get(url)
-        assert response.ok, url
-        preview, view, download = page.evaluate(
-            """html => {
-                const doc = new DOMParser().parseFromString(html, 'text/html');
-                const img = doc.querySelector('img[src*="/capstone-infographics/"]');
-                const section = img?.closest('section');
-                const links = [...(section?.querySelectorAll('a') ?? [])];
-                return [img?.getAttribute('src'), ...links.map(a => a.getAttribute('href'))];
-            }""",
-            response.text(),
-        )
-        assert preview == f"assets/images/capstone-infographics/infographic_capstone_{session}-960.webp", url
-        image = page.request.head(urljoin(url, preview))
-        assert image.ok and image.headers["content-type"] == "image/webp", image.url
-        assert 0 < int(image.headers["content-length"]) < 120_000, image.url
-        original = page.request.head(urljoin(url, download))
-        assert original.ok and original.headers["content-type"] == "image/png", original.url
-        assert original.headers["content-disposition"].startswith("attachment"), original.url
-        assert parse_qs(urlsplit(view).query)["path"] == parse_qs(urlsplit(download).query)["path"], url
-    print("PASS 12 lightweight infographic previews and unchanged original download links")
+def verify_capstone_overviews(browser, origin):
+    page = browser.new_page(viewport={"width": 320, "height": 720}, java_script_enabled=False)
+    findings = (
+        ("Prepare healthcare data for analysis", "NSMES1988new.csv"),
+        ("Restore meaningful units to the healthcare data", "median of 4"),
+        ("Compare healthcare use and income across groups", "6.01 visits"),
+        ("Visualize healthcare use without confusing correlation and causation", "correlation of 0.476"),
+        ("Estimate hourly demand for rental bikes", "ranks Lasso first"),
+        ("Compare six classifiers on Adult Census income", "Random forest led"),
+        ("Segment credit card customers using PCA and K-means", "five clusters"),
+        ("Recommend movies from rating patterns", "SVD beat NMF"),
+        ("Predict bank customer churn", "157 of 407 customers"),
+        ("Compare transfer-learning models for three mask classes", "ResNet50 led"),
+        ("Classify product reviews with a CNN-LSTM", "92% of the full dataset"),
+        ("Reconstruct dental images after adding synthetic noise", "does not establish clinical usefulness"),
+    )
+    try:
+        for session, (title, finding) in enumerate(findings, start=1):
+            prefix = "capstone" if session < 5 else "capstone-session"
+            url = f"{origin}/{prefix}-{session}.php"
+            response = page.goto(url, wait_until="domcontentloaded")
+            assert response.ok, url
+            overview = page.get_by_role("region", name=title, exact=True)
+            expect(overview.get_by_role("heading", level=2, name=title)).to_be_visible()
+            expect(overview).to_contain_text(finding)
+            box = overview.bounding_box()
+            assert box and 0 <= box["x"] and box["x"] + box["width"] <= 321, url
+            assert not re.search(r"infographic_capstone_\d+", response.text(), re.IGNORECASE), url
+    finally:
+        page.close()
+    print("PASS 12 evidence-based capstone overviews at 320px without JavaScript or superseded artwork")
 
 
 def verify_text_spacing(page, origin):
@@ -1215,7 +1221,7 @@ def main():
         verify_capstone_evidence(page, origin)
         verify_capstone_outline(browser, origin)
         verify_playground_handoff(page, origin)
-        verify_infographics(page, origin)
+        verify_capstone_overviews(browser, origin)
         verify_text_spacing(page, origin)
         verify_case_studies(page, origin)
         verify_project_banners(page, origin)

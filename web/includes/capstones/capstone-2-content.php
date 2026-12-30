@@ -12,7 +12,6 @@ $colabConfig = $colabVerificationConfig['capstone-2'] ?? [];
 $requirementsPath = $capstoneRoot . '/requirements/capstone_2_requirements.md';
 $projectPdfPath = $capstoneRoot . '/Capstone_Session_2.pdf';
 $notebookPath = $capstoneRoot . '/capstone_2.ipynb';
-$infographicPath = $capstoneRoot . '/infographic_capstone_2.png';
 $inputDatasetPath = $capstoneRoot . '/NSMES1988new.csv';
 $referenceDatasetPath = $capstoneRoot . '/NSMES1988.csv';
 $updatedDatasetPath = $capstoneRoot . '/outputs/NSMES1988updated.csv';
@@ -20,7 +19,6 @@ $optionalOptimizedDatasetPath = $capstoneRoot . '/outputs/NSMES1988optimized_opt
 
 $colabLaunchReady = !empty($colabConfig['launchUrl']);
 $notebookAvailable = project_artifact_exists($notebookPath);
-$infographicAvailable = project_artifact_exists($infographicPath);
 $optionalOptimizedDatasetAvailable = project_artifact_exists($optionalOptimizedDatasetPath);
 
 $previewNotebookViewUrl = $notebookAvailable ? project_artifact_url($notebookPath, true) : null;
@@ -75,14 +73,6 @@ if (!empty($colabConfig['publicNotebookSourceUrl'])) {
     ];
 }
 
-if ($infographicAvailable) {
-    $verificationInputs[] = [
-        'label' => 'Project Infographic',
-        'url' => project_artifact_absolute_url($infographicPath, false, true),
-        'note' => 'Portfolio-ready visual summary for the Capstone 2 workflow and staged deliverables.',
-    ];
-}
-
 $screenshotArtifacts = project_collect_screenshot_artifacts($capstoneRoot);
 $screenshotsAvailable = $screenshotArtifacts !== [];
 $screenshotManifestPath = project_screenshot_manifest_path($capstoneRoot);
@@ -94,6 +84,7 @@ $heroSubtitle = 'Feature scaling, memory review, exploratory statistics, and the
 $heroImageAlt = 'Modern AI engineering workspace hero image for Capstone 2';
 require __DIR__ . '/../page-hero.php';
 require __DIR__ . '/page-outline.php';
+require __DIR__ . '/project-overview.php';
 
 $assetLinks = [
     [
@@ -133,15 +124,6 @@ $assetLinks = [
         'downloadHref' => project_artifact_url($updatedDatasetPath, false, true),
     ],
 ];
-
-if ($infographicAvailable) {
-    $assetLinks[] = [
-        'label' => 'Project Infographic',
-        'summary' => 'Open the Capstone 2 infographic kept on the page as supporting portfolio summary artwork.',
-        'viewHref' => project_artifact_url($infographicPath, true, false, $artifactSectionReturnPath),
-        'downloadHref' => project_artifact_url($infographicPath, false, true),
-    ];
-}
 
 if ($screenshotsAvailable) {
     foreach ($screenshotArtifacts as $index => $screenshotArtifact) {
@@ -407,15 +389,6 @@ TXT,
     ],
 ];
 ?>
-
-<?php if ($infographicAvailable): ?>
-    <?php echo project_render_infographic_section(
-        $infographicPath,
-        'Capstone 2 Infographic',
-        'This infographic stays on the page as a quick visual summary of the Capstone 2 workflow, while the new hero image keeps the top of the page visually consistent with the rest of the site.',
-        $artifactSectionReturnPath
-    ); ?>
-<?php endif; ?>
 
 <section class="content-card p-4 p-lg-5 mb-4">
     <div class="d-flex flex-column flex-lg-row justify-content-between gap-4">
