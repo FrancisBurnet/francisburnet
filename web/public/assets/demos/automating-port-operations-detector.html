@@ -369,7 +369,8 @@
         </div>
 
         <button class="demo-jump" id="sampleJump" type="button">Try a built-in sample</button>
-        <div id="status" class="status" role="status" aria-atomic="true">Choose a sample, upload a file, or use the camera.</div>
+        <button class="demo-jump" type="button" data-cancel-model hidden>Cancel model load</button>
+        <div id="status" class="status" role="status" aria-atomic="true" tabindex="-1">Choose a sample, upload a file, or use the camera.</div>
         <div class="disclosure"><strong>Inference note:</strong> this demo uses only the pixels from the selected sample, uploaded image, or live frame. The neutral sample IDs are not passed into the model.</div>
 
         <div class="stage">
@@ -401,16 +402,17 @@
             <div class="sample-feedback" id="sampleFeedback" hidden>
                 <p class="sample-feedback-message" aria-hidden="true"></p>
                 <button class="demo-jump" type="button">View full predictions</button>
+                <button class="demo-jump" type="button" data-cancel-model hidden>Cancel model load</button>
             </div>
         </section>
     </div>
 </main>
 
 <script src="../js/demo-camera.js?v=2"></script>
-<script src="../js/demo-input.js?v=2"></script>
-<script src="../js/demo-runtime.js"></script>
+<script src="../js/demo-input.js?v=3"></script>
+<script src="../js/demo-runtime.js?v=2"></script>
 <script src="../js/demo-sample-feedback.js?v=2"></script>
-<script src="../js/demo-model-cache.js"></script>
+<script src="../js/demo-model-cache.js?v=2"></script>
 <script>
     const params = new URLSearchParams(window.location.search);
     const frameId = params.get('frameId') || '';
@@ -532,20 +534,26 @@
         notifyParentHeight();
     }
 
-    const ensureModelLoaded = retryableDemoLoader(async () => {
+    const ensureModelLoaded = retryableDemoLoader(async (signal) => {
         renderWaiting('Loading the published vessel model...');
 
-        await loadDemoRuntime('tfjs-4-22-0', () => typeof globalThis.tf?.loadLayersModel === 'function');
+        await loadDemoRuntime('tfjs-4-22-0', () => typeof globalThis.tf?.loadLayersModel === 'function', signal);
         const metadataUrl = modelBaseUrl + 'metadata.json';
         const modelUrl = modelBaseUrl + 'model.json?v=' + modelRevision;
-        const metadataResponse = await fetch(metadataUrl);
+        const metadataResponse = await fetch(metadataUrl, { signal });
         if (!metadataResponse.ok) {
             throw new Error('The vessel model metadata could not be loaded.');
         }
 
-        modelMetadata = await metadataResponse.json();
-        const weights = cachedDemoWeights(modelBaseUrl, modelRevision);
-        model = await tf.loadLayersModel(modelUrl, weights.options);
+        const metadata = await metadataResponse.json();
+        const weights = cachedDemoWeights(modelBaseUrl, modelRevision, signal);
+        const loaded = await tf.loadLayersModel(modelUrl, weights.options);
+        if (signal.aborted) {
+            loaded.dispose();
+            throw signal.reason;
+        }
+        modelMetadata = metadata;
+        model = loaded;
         weights.pruneOldVersions().catch(() => {});
         renderWaiting('Model ready. Choose a sample, upload an image, or start the webcam.');
     });
@@ -566,6 +574,7 @@
 
     async function predictElement(element) {
         await ensureModelLoaded();
+        if (activeElement !== element) return null;
         const probabilities = tf.tidy(() => {
             const inputBatch = buildMultiViewInputTensor(element);
             const outputBatch = model.predict(inputBatch);
@@ -581,7 +590,7 @@
 
     async function predictAndRender(element, statusMessage) {
         const prediction = await predictElement(element);
-        if (activeElement !== element) return;
+        if (prediction === null || activeElement !== element) return;
         renderPredictions(prediction);
         statusEl.textContent = statusMessage + ' ' + laneStatusEl.textContent;
     }
@@ -676,7 +685,7 @@
         loopBusy = true;
         try {
             const prediction = await predictElement(videoElement);
-            if (!isRunning || activeElement !== videoElement) return;
+            if (prediction === null || !isRunning || activeElement !== videoElement) return;
             renderPredictions(prediction);
         } catch (error) {
             if (activeElement !== videoElement) return;
@@ -733,7 +742,7 @@
             stopLiveInput();
             clearViewer();
             const message = cameraOpened
-                ? 'The camera connected, but the model could not load. Try the camera again or choose a sample to retry.'
+                ? 'The camera connected, but the model could not load. ' + error.message + ' Try the camera again or choose a sample to retry.'
                 : demoCameraErrorMessage(error);
             renderError(message);
             statusEl.textContent = message;
@@ -831,6 +840,7 @@
     stopBtn.addEventListener('click', () => {
         const wasVideoUpload = Boolean(videoUpload);
         stopLiveInput();
+        ensureModelLoaded.cancel();
         clearViewer();
         (wasVideoUpload ? videoBtn : startBtn).focus();
         statusEl.textContent = 'Live input stopped. Choose a built-in sample, upload an image, upload a video, or restart the webcam.';

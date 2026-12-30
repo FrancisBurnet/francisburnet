@@ -265,7 +265,8 @@
         </div>
 
         <button class="demo-jump" id="sampleJump" type="button">Try a built-in sample</button>
-        <div id="status" class="status" role="status" aria-atomic="true">Choose a sample, upload an image, or start the camera.</div>
+        <button class="demo-jump" type="button" data-cancel-model hidden>Cancel model load</button>
+        <div id="status" class="status" role="status" aria-atomic="true" tabindex="-1">Choose a sample, upload an image, or start the camera.</div>
 
         <div class="stage">
             <div class="viewer-panel">
@@ -285,16 +286,17 @@
             <div class="sample-feedback" id="sampleFeedback" hidden>
                 <p class="sample-feedback-message" aria-hidden="true"></p>
                 <button class="demo-jump" type="button">View full predictions</button>
+                <button class="demo-jump" type="button" data-cancel-model hidden>Cancel model load</button>
             </div>
         </section>
     </div>
 </main>
 
 <script src="../js/demo-camera.js?v=2"></script>
-<script src="../js/demo-input.js"></script>
-<script src="../js/demo-runtime.js"></script>
+<script src="../js/demo-input.js?v=3"></script>
+<script src="../js/demo-runtime.js?v=2"></script>
 <script src="../js/demo-sample-feedback.js?v=2"></script>
-<script src="../js/demo-model-cache.js"></script>
+<script src="../js/demo-model-cache.js?v=2"></script>
 <script>
     const sampleImages = [
         {
@@ -424,35 +426,40 @@
         }));
     }
 
-    const ensureModelLoaded = retryableDemoLoader(async () => {
-        await loadDemoRuntime('tfjs-4-22-0', () => typeof globalThis.tf?.loadLayersModel === 'function');
+    const ensureModelLoaded = retryableDemoLoader(async (signal) => {
+        await loadDemoRuntime('tfjs-4-22-0', () => typeof globalThis.tf?.loadLayersModel === 'function', signal);
         if (modelEngine === 'tm') {
-            await loadDemoRuntime('teachable-machine-0-8-5', () => typeof globalThis.tmImage?.load === 'function');
+            await loadDemoRuntime('teachable-machine-0-8-5', () => typeof globalThis.tmImage?.CustomMobileNet === 'function', signal);
         }
 
         const baseUrl = '/assets/models/' + modelConfig.folder + '/';
         const modelURL = baseUrl + 'model.json' + (modelConfig.revision ? '?v=' + modelConfig.revision : '');
         const metadataURL = baseUrl + 'metadata.json';
 
+        const metadataResponse = await fetch(metadataURL, { signal });
+        if (!metadataResponse.ok) {
+            throw new Error('Could not load model metadata.');
+        }
+        const metadata = await metadataResponse.json();
         if (modelEngine !== 'tm') {
-            const metadataResponse = await fetch(metadataURL);
-            if (!metadataResponse.ok) {
-                throw new Error('Could not load capstone metadata.');
-            }
-            modelMetadata = await metadataResponse.json();
-            const { imageSize, labels, outputOrder = labels, preprocessing } = modelMetadata;
+            const { imageSize, labels, outputOrder = labels, preprocessing } = metadata;
             if (!Array.isArray(imageSize) || imageSize.length !== 2 || !imageSize.every((size) => Number.isInteger(size) && size > 0)
                 || !Array.isArray(labels) || labels.length !== 3 || !Array.isArray(outputOrder)
                 || outputOrder.length !== labels.length || !labels.every((label) => outputOrder.includes(label))
                 || !['resnet50_caffe', 'mobilenet_v2_neg1_to_1'].includes(preprocessing)) {
                 throw new Error('The published model metadata is incomplete or unsupported.');
             }
-            const weights = cachedDemoWeights(baseUrl, modelConfig.revision);
-            model = await tf.loadLayersModel(modelURL, weights.options);
-            weights.pruneOldVersions().catch(() => {});
-        } else {
-            model = await tmImage.load(modelURL, metadataURL);
         }
+        const weights = modelConfig.revision ? cachedDemoWeights(baseUrl, modelConfig.revision, signal) : null;
+        const loaded = await tf.loadLayersModel(modelURL, weights?.options ?? { requestInit: { signal } });
+        if (signal.aborted) {
+            loaded.dispose();
+            throw signal.reason;
+        }
+        // The benchmark uses the pinned library's original preprocessing and predictor.
+        model = modelEngine === 'tm' ? new tmImage.CustomMobileNet(loaded, metadata) : loaded;
+        modelMetadata = metadata;
+        weights?.pruneOldVersions().catch(() => {});
         modelReady = true;
     });
 
@@ -591,7 +598,7 @@
             clearViewer();
             labelContainer.textContent = 'No live prediction.';
             statusEl.textContent = cameraOpened
-                ? 'The camera connected, but the model could not load. Try the camera again or choose a sample to retry.'
+                ? 'The camera connected, but the model could not load. ' + error.message + ' Try the camera again or choose a sample to retry.'
                 : demoCameraErrorMessage(error);
             if (document.activeElement === document.body) startBtn.focus();
         }
@@ -639,6 +646,7 @@
     window.addEventListener('pagehide', stopWebcam);
     stopBtn.addEventListener('click', () => {
         stopWebcam();
+        ensureModelLoaded.cancel();
         clearViewer();
         labelContainer.textContent = 'Waiting for an image or camera frame.';
         startBtn.focus();
