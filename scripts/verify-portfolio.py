@@ -609,6 +609,125 @@ def verify_demo_recovery(browser, origin):
             ctx.close()
 
 
+def verify_model_load_cancellation(browser, origin):
+    paths = (
+        ("autonomous-driving-classifier.html", r"/assets/models/[^/]+/model\.onnx\?"),
+        ("automating-port-operations-detector.html", r"/assets/models/[^/]+/group1-shard1of1\.bin\?"),
+        ("session-10-maskdetector.html?engine=tm", r"/assets/models/session-10-tm/[^/]+\.bin"),
+        ("session-10-maskdetector.html?engine=capstone", r"/assets/models/session-10-capstone-resnet50-fp16/metadata\.json"),
+    )
+    for path, asset in paths:
+        page = browser.new_page(viewport={"width": 390, "height": 844})
+        try:
+            stalled = re.compile(asset)
+            page.add_init_script(f"""(() => {{
+                const fetch = window.fetch;
+                const target = new RegExp({json.dumps(asset)});
+                const check = window.modelLoadCheck = {{ waiting: false, aborted: false }};
+                window.fetch = (resource, options) => {{
+                    if (!check.waiting && target.test(String(resource))) {{
+                        check.waiting = true;
+                        return new Promise((resolve, reject) => {{
+                            options?.signal?.addEventListener('abort', () => {{
+                                check.aborted = true;
+                                reject(options.signal.reason);
+                            }}, {{ once: true }});
+                        }});
+                    }}
+                    return fetch(resource, options);
+                }};
+            }})()""")
+            assert page.goto(origin + "/assets/demos/" + path).ok
+            sample = page.locator(".sample-card").first
+            cancel = page.locator("#sampleFeedback").get_by_role("button", name="Cancel model load")
+            sample.press("Enter")
+            page.wait_for_function("modelLoadCheck.waiting")
+            expect(cancel).to_be_visible()
+            cancel.focus()
+            expect(cancel).to_be_focused()
+            page.keyboard.press("Enter")
+            expect(page.get_by_role("status")).to_contain_text("Model loading was canceled.")
+            expect(page.locator("#sampleFeedback p")).to_contain_text("Choose the input again to retry")
+            expect(sample).to_be_focused()
+            expect(cancel).to_be_hidden()
+            assert page.evaluate("modelLoadCheck.aborted"), path
+            # Serve a genuine response on retry; the held request must not satisfy it.
+            with page.expect_response(stalled) as retry:
+                sample.press("Enter")
+            assert retry.value.ok
+            expect(page.get_by_role("status")).to_have_text(RESULT, timeout=60_000)
+            print(f"PASS {path}: cancel stalled model load, restore focus, and retry")
+        finally:
+            page.close()
+
+    page = browser.new_page()
+    try:
+        # Shorten only the model deadline while leaving the production code path intact.
+        page.add_init_script("""(() => {
+            const schedule = window.setTimeout;
+            window.setTimeout = (fn, delay, ...args) => schedule(fn, delay === 120000 ? 1000 : delay, ...args);
+            const insert = Node.prototype.appendChild;
+            Node.prototype.appendChild = function (node) {
+                if (node instanceof HTMLScriptElement && node.src.includes('asset=tfjs-4-22-0')) {
+                    node.type = 'application/octet-stream';
+                }
+                return insert.call(this, node);
+            };
+        })()""")
+        assert page.goto(origin + "/assets/demos/automating-port-operations-detector.html").ok
+        page.locator(".sample-card").first.press("Enter")
+        expect(page.get_by_role("status")).to_contain_text("Model loading timed out. Check your connection.")
+        expect(page.locator("[data-cancel-model]:not([hidden])")).to_have_count(0)
+        expect(page.locator("#sampleFeedback p")).to_contain_text("Choose the input again to retry")
+        assert page.locator('script[src*="asset=tfjs-4-22-0"]').count() == 0
+    finally:
+        page.close()
+    print("PASS a stuck inference runtime reaches the model timeout and clears its loading state")
+
+
+def verify_camera_stop_cancels_model(browser, origin):
+    page = browser.new_page()
+    try:
+        page.add_init_script("""(() => {
+            const check = window.cameraStopCheck = { pending: false, aborted: false };
+            navigator.mediaDevices.getUserMedia = async () => {
+                const canvas = document.createElement('canvas');
+                canvas.width = canvas.height = 96;
+                canvas.getContext('2d').fillRect(0, 0, 96, 96);
+                const stream = canvas.captureStream();
+                check.track = stream.getVideoTracks()[0];
+                return stream;
+            };
+            const fetch = window.fetch;
+            window.fetch = (resource, options) => {
+                if (!check.pending && String(resource).endsWith('/session-10-tm/metadata.json')) {
+                    check.pending = true;
+                    return new Promise((resolve, reject) => {
+                        options?.signal?.addEventListener('abort', () => {
+                            check.aborted = true;
+                            reject(options.signal.reason);
+                        }, { once: true });
+                    });
+                }
+                return fetch(resource, options);
+            };
+        })()""")
+        url = origin + "/assets/demos/session-10-maskdetector.html?engine=tm"
+        assert page.goto(url).ok
+        page.locator("#startBtn").press("Enter")
+        page.wait_for_function("cameraStopCheck.pending")
+        page.locator("#stopBtn").press("Enter")
+        expect(page.get_by_role("status")).to_contain_text("Webcam stopped.")
+        expect(page.locator("#startBtn")).to_be_focused()
+        expect(page.locator("[data-cancel-model]:not([hidden])")).to_have_count(0)
+        assert page.evaluate("cameraStopCheck.aborted && cameraStopCheck.track.readyState === 'ended'")
+        page.locator(".sample-card").first.press("Enter")
+        expect(page.get_by_role("status")).to_have_text(RESULT, timeout=60_000)
+    finally:
+        page.close()
+    print("PASS camera Stop releases its stream, aborts a pending model load, and leaves samples usable")
+
+
 def verify_video_uploads(browser, origin):
     make_clip = """async (mimeType) => {
         const canvas = document.createElement('canvas');
@@ -1218,12 +1337,14 @@ def verify_driving_input_switch(page, origin):
             } finally { busy = false; }
         };
     """
-    anchor = "        try {\n            session = await ort.InferenceSession.create"
+    anchor = "                const loaded = await ort.InferenceSession.create"
 
     def inject_regression_hook(route):
         reply = route.fetch()
         html = reply.text()
-        assert anchor in html
+        if anchor not in html:
+            route.abort()
+            raise AssertionError("Could not install the driving session test hook")
         # Insert into the existing inline script, after the ONNX runtime was loaded.
         html = html.replace(anchor, hook + anchor, 1)
         route.fulfill(response=reply, body=html)
@@ -1400,6 +1521,8 @@ def main():
             verify_driving_input_switch(page, origin)
             verify_mask_comparison(page, origin)
         if args.media:
+            verify_model_load_cancellation(browser, origin)
+            verify_camera_stop_cancels_model(browser, origin)
             verify_demo_recovery(browser, origin)
             verify_video_uploads(browser, origin)
         browser.close()

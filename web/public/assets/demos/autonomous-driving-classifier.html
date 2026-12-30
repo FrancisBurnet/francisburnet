@@ -359,7 +359,8 @@
         </div>
 
         <button class="demo-jump" id="sampleJump" type="button">Try a built-in sample</button>
-        <div id="status" class="status" role="status" aria-atomic="true">Choose a sample, upload a file, or use the camera.</div>
+        <button class="demo-jump" type="button" data-cancel-model hidden>Cancel model load</button>
+        <div id="status" class="status" role="status" aria-atomic="true" tabindex="-1">Choose a sample, upload a file, or use the camera.</div>
         <div class="disclosure"><strong>Important note:</strong> this browser demo is a probability-based vehicle classifier derived from the published image-backed capstone model. It does not draw YOLO bounding boxes in real time. The true detection evidence still lives on the project page and notebook.</div>
 
         <div class="stage">
@@ -391,14 +392,15 @@
             <div class="sample-feedback" id="sampleFeedback" hidden>
                 <p class="sample-feedback-message" aria-hidden="true"></p>
                 <button class="demo-jump" type="button">View full predictions</button>
+                <button class="demo-jump" type="button" data-cancel-model hidden>Cancel model load</button>
             </div>
         </section>
     </div>
 </main>
 
 <script src="../js/demo-camera.js?v=2"></script>
-<script src="../js/demo-input.js?v=2"></script>
-<script src="../js/demo-runtime.js"></script>
+<script src="../js/demo-input.js?v=3"></script>
+<script src="../js/demo-runtime.js?v=2"></script>
 <script src="../js/demo-sample-feedback.js?v=2"></script>
 <script>
     const params = new URLSearchParams(window.location.search);
@@ -540,13 +542,13 @@
         return new ort.Tensor('float32', floatData, [1, canvas.height, canvas.width, 3]);
     }
 
-    async function fetchDrivingModel(url) {
+    async function fetchDrivingModel(url, signal) {
         // Keep one versioned model in the browser even when static responses have no cache lifetime.
         const cache = await window.caches?.open(modelCacheName).catch(() => null);
         const cached = await cache?.match(url).catch(() => null);
         if (cached) return cached.arrayBuffer();
 
-        const response = await fetch(url);
+        const response = await fetch(url, { signal });
         if (!response.ok) throw new Error('The autonomous-driving model could not be downloaded.');
         if (!cache) return response.arrayBuffer();
 
@@ -560,47 +562,57 @@
 
     let ort;
     let ortImportAttempts = 0;
-    let ortInitialized = false;
-    const ensureModelLoaded = retryableDemoLoader(async () => {
+    let sessionInitialization = Promise.resolve();
+    const ensureModelLoaded = retryableDemoLoader(async (signal) => {
         renderWaiting('Loading the published autonomous-driving model...');
         const metadataUrl = modelBaseUrl + 'metadata.json';
         const modelUrl = modelBaseUrl + 'model.onnx?v=' + modelRevision;
 
-        const metadataResponse = await fetch(metadataUrl);
+        const metadataResponse = await fetch(metadataUrl, { signal });
         if (!metadataResponse.ok) {
             throw new Error('The autonomous-driving model metadata could not be loaded.');
         }
 
-        modelMetadata = await metadataResponse.json();
-        inputName = modelMetadata.inputName || 'input_image';
-        outputName = modelMetadata.outputName || null;
-        if (!ortInitialized) {
-            // Fetch bytes before initializing ONNX so a network failure does not poison the backend.
-            const wasmResponse = await fetch(demoRuntimeUrl('ort-1-31-1-wasm'));
-            if (!wasmResponse.ok) throw new Error('The browser inference library did not load.');
-            const wasm = await wasmResponse.arrayBuffer();
+        const metadata = await metadataResponse.json();
+        // Fetch bytes before initializing ONNX so a network failure does not poison the backend.
+        const wasmResponse = await fetch(demoRuntimeUrl('ort-1-31-1-wasm'), { signal });
+        if (!wasmResponse.ok) throw new Error('The browser inference library did not load.');
+        const wasm = await wasmResponse.arrayBuffer();
+        if (!ort) {
             try {
                 if (!ort) {
                     // A rejected module URL stays in the browser module map for this page.
                     const attempt = ortImportAttempts++;
                     const moduleUrl = demoRuntimeUrl('ort-1-31-1-bundle');
-                    ort = await import(attempt === 0 ? moduleUrl : moduleUrl + '&retry=' + attempt);
+                    const runtime = await import(attempt === 0 ? moduleUrl : moduleUrl + '&retry=' + attempt);
+                    if (signal.aborted) throw signal.reason;
+                    ort = runtime;
                 }
             } catch (error) {
                 throw new Error('The browser inference library did not load.', { cause: error });
             }
+        }
+        const bytes = await fetchDrivingModel(modelUrl, signal);
+        // ONNX initialization is not abortable; serialize it and release a canceled result.
+        const initialize = sessionInitialization.then(async () => {
+            if (signal.aborted) throw signal.reason;
             ort.env.wasm.wasmBinary = wasm;
-        }
-        try {
-            session = await ort.InferenceSession.create(await fetchDrivingModel(modelUrl), { executionProviders: ['wasm'] });
-        } finally {
-            ort.env.wasm.wasmBinary = undefined;
-        }
-        ortInitialized = true;
-        if (!outputName) {
-            outputName = session.outputNames[0];
-        }
-        renderWaiting('Model ready. Choose a sample, upload an image or video, or start the phone camera.');
+            try {
+                const loaded = await ort.InferenceSession.create(bytes, { executionProviders: ['wasm'] });
+                if (signal.aborted) {
+                    await loaded.release();
+                    throw signal.reason;
+                }
+                session = loaded;
+                modelMetadata = metadata;
+                inputName = metadata.inputName || 'input_image';
+                outputName = metadata.outputName || loaded.outputNames[0];
+            } finally {
+                ort.env.wasm.wasmBinary = undefined;
+            }
+        });
+        sessionInitialization = initialize.catch(() => {});
+        await initialize;
     });
 
     let inferenceQueue = Promise.resolve();
@@ -846,7 +858,7 @@
             stopLiveInput();
             clearViewer();
             const message = cameraOpened
-                ? 'The camera connected, but the model could not load. Try the camera again or choose a sample to retry.'
+                ? 'The camera connected, but the model could not load. ' + error.message + ' Try the camera again or choose a sample to retry.'
                 : demoCameraErrorMessage(error);
             renderError(message);
             statusEl.textContent = message;
@@ -876,6 +888,7 @@
     stopBtn.addEventListener('click', () => {
         const wasVideoUpload = Boolean(videoUpload);
         stopLiveInput();
+        ensureModelLoaded.cancel();
         clearViewer();
         (wasVideoUpload ? videoBtn : startBtn).focus();
         statusEl.textContent = 'Live input stopped. Choose a built-in sample, upload an image, upload a video, or restart the camera.';

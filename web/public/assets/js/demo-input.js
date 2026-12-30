@@ -1,9 +1,57 @@
-// Share one in-flight model load and allow the next action to retry a failure.
+const demoModelDeadlineMs = 120_000;
+
+// Share one in-flight load. A timeout or explicit cancellation clears it for retry.
 function retryableDemoLoader(load) {
-    let pending;
-    return () => pending ??= load().catch((error) => {
-        pending = undefined;
-        throw error;
+    let active;
+    let ready;
+    const cancelButtons = [...document.querySelectorAll('[data-cancel-model]')];
+    const showCancel = (visible) => {
+        cancelButtons.forEach((button) => {
+            if (!visible && document.activeElement === button) {
+                const selected = document.querySelector('.sample-card[aria-pressed="true"]');
+                (selected ?? document.getElementById('status')).focus({ preventScroll: true });
+            }
+            button.hidden = !visible;
+        });
+    };
+    const cancel = () => active?.abort(new Error('Model loading was canceled.'));
+    cancelButtons.forEach((button) => button.addEventListener('click', cancel));
+    window.addEventListener('pagehide', cancel);
+
+    function start() {
+        if (ready) return ready;
+        if (active) return active.pending;
+
+        const controller = new AbortController();
+        const { signal } = controller;
+        active = controller;
+        showCancel(true);
+        const timer = setTimeout(() => controller.abort(
+            new Error('Model loading timed out. Check your connection.')
+        ), demoModelDeadlineMs);
+        const work = Promise.resolve().then(() => {
+            if (signal.aborted) throw signal.reason;
+            return load(signal);
+        });
+        active.pending = waitForDemoLoad(work, signal).then(() => {
+            ready = Promise.resolve();
+        }).finally(() => {
+            clearTimeout(timer);
+            active = undefined;
+            showCancel(false);
+        });
+        return active.pending;
+    }
+    start.cancel = cancel;
+    return start;
+}
+
+function waitForDemoLoad(work, signal) {
+    return new Promise((resolve, reject) => {
+        const abort = () => reject(signal.reason);
+        if (signal.aborted) abort();
+        else signal.addEventListener('abort', abort, { once: true });
+        work.then(resolve, reject).finally(() => signal.removeEventListener('abort', abort));
     });
 }
 

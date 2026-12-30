@@ -1,10 +1,11 @@
 // Cache only versioned, same-origin model weight files, never visitor input.
-function cachedDemoWeights(basePath, revision) {
+function cachedDemoWeights(basePath, revision, signal) {
     const base = new URL(basePath, location.origin);
     const prefix = 'francisburnet-weights-' + base.pathname.split('/').at(-2) + '-';
     const cacheName = prefix + revision;
     const cache = window.caches?.open(cacheName).catch(() => null);
     const writes = [];
+    const fetchWeights = (input, options) => fetch(input, signal ? { ...options, signal } : options);
 
     return {
         options: {
@@ -18,14 +19,15 @@ function cachedDemoWeights(basePath, revision) {
                 if (url.origin !== location.origin || !url.pathname.startsWith(base.pathname)
                     || !url.pathname.endsWith('.bin') || url.searchParams.get('v') !== revision
                     || (options?.method && options.method !== 'GET')) {
-                    return fetch(input, options);
+                    return fetchWeights(input, options);
                 }
 
                 const storage = await cache;
                 const hit = await storage?.match(url.href).catch(() => null);
+                if (signal?.aborted) throw signal.reason;
                 if (hit) return hit;
 
-                const response = await fetch(input, options);
+                const response = await fetchWeights(input, options);
                 if (storage && response.status === 200 && !response.redirected) {
                     writes.push(storage.put(url.href, response.clone()).catch(() => {}));
                 }
