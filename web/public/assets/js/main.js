@@ -31,6 +31,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const navigation = document.querySelector('.nav-shell.sticky-top');
     if (navigation) {
+        const fallback = navigation.querySelector('[data-nav-fallback]');
+        if (fallback && !fallback.open && !fallback.contains(document.activeElement)
+            && typeof window.bootstrap?.Collapse === 'function' && typeof window.bootstrap?.Dropdown === 'function') {
+            fallback.hidden = true;
+            navigation.querySelectorAll('[data-nav-enhanced]').forEach((item) => { item.hidden = false; });
+        }
         document.addEventListener('focusin', ({ target }) => {
             if (!target.matches(':focus-visible') || !target.closest('main, footer')) return;
 

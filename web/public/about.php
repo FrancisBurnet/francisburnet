@@ -47,5 +47,13 @@ require_once __DIR__ . '/../includes/nav.php';
             <a class="btn btn-outline-dark" href="https://github.com/FrancisBurnet/francisburnet">View portfolio source on GitHub</a>
         </div>
     </section>
+
+    <section class="content-card p-4 p-lg-5" aria-labelledby="portfolio-author-heading">
+        <h2 class="section-title" id="portfolio-author-heading">About Francis Burnet</h2>
+        <ul class="mb-0">
+            <li><a href="who-is-francis-burnet.php">Professional profile</a></li>
+            <li><a href="certificates.php">Certificates and training</a></li>
+        </ul>
+    </section>
 </main>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

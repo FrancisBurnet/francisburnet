@@ -10,8 +10,9 @@ if ($navPath === '/index.php') {
     $navPath = '/';
 }
 $markedCurrentLink = false;
-$isCurrentLink = static function (string $href) use ($navPath, &$markedCurrentLink): bool {
-    if ($markedCurrentLink || str_contains($href, '#') || $navPath !== '/' . ltrim($href, '/')) {
+$matchesCurrentPath = static fn(string $href): bool => !str_contains($href, '#') && $navPath === '/' . ltrim($href, '/');
+$isCurrentLink = static function (string $href) use ($matchesCurrentPath, &$markedCurrentLink): bool {
+    if ($markedCurrentLink || !$matchesCurrentPath($href)) {
         return false;
     }
     return $markedCurrentLink = true;
@@ -22,10 +23,25 @@ $isCurrentLink = static function (string $href) use ($navPath, &$markedCurrentLi
         <a class="navbar-brand me-3" href="/">
             <img src="assets/images/fb-nav-mark.webp" width="96" height="96" alt="Francis Burnet home" class="nav-brand-logo" decoding="async">
         </a>
-        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
+        <details class="nav-fallback" data-nav-fallback>
+            <summary class="navbar-toggler nav-fallback-toggle">
+                <span class="navbar-toggler-icon" aria-hidden="true"></span>
+                <span class="visually-hidden">Site navigation</span>
+            </summary>
+            <ul class="navbar-nav gap-1" role="list">
+                <?php foreach ($navItems as $item): ?>
+                    <li class="nav-item">
+                        <a class="nav-link" href="<?php echo htmlspecialchars($item['href'], ENT_QUOTES, 'UTF-8'); ?>" <?php echo $matchesCurrentPath($item['href']) ? 'aria-current="page"' : ''; ?>>
+                            <?php echo htmlspecialchars($item['label'], ENT_QUOTES, 'UTF-8'); ?>
+                        </a>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
+        </details>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation" data-nav-enhanced hidden>
             <span class="navbar-toggler-icon"></span>
         </button>
-        <div class="collapse navbar-collapse" id="mainNav">
+        <div class="collapse navbar-collapse" id="mainNav" data-nav-enhanced hidden>
             <ul class="navbar-nav ms-auto mb-2 mb-lg-0">
                 <?php foreach ($navItems as $itemIndex => $item): ?>
                     <?php
