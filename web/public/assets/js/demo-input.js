@@ -14,3 +14,28 @@ function loadDemoImage(image, src) {
         image.src = src;
     });
 }
+
+function prepareDemoVideo(video, src, signal) {
+    return new Promise((resolve, reject) => {
+        const listeners = new AbortController();
+        const settle = (callback, value) => {
+            listeners.abort();
+            signal.removeEventListener('abort', cancel);
+            callback(value);
+        };
+        const cancel = () => settle(reject, signal.reason);
+        if (signal.aborted) return cancel();
+
+        const options = { once: true, signal: listeners.signal };
+        const ready = () => settle(resolve);
+        video.addEventListener('loadeddata', ready, options);
+        video.addEventListener('canplay', ready, options);
+        video.addEventListener('error', () => settle(reject, new Error(
+            'The video could not be decoded. Try an MP4 or WebM file supported by your browser.'
+        )), options);
+        signal.addEventListener('abort', cancel, { once: true });
+        video.preload = 'auto';
+        video.src = src;
+        video.load();
+    });
+}

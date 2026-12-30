@@ -400,7 +400,7 @@
 </main>
 
 <script src="../js/demo-camera.js?v=2"></script>
-<script src="../js/demo-input.js"></script>
+<script src="../js/demo-input.js?v=2"></script>
 <script src="../js/demo-runtime.js"></script>
 <script src="../js/demo-model-cache.js"></script>
 <script>
@@ -425,9 +425,10 @@
     let modelMetadata = null;
     let cameraRequest = null;
     let activeElement = null;
-    let activeVideoUrl = null;
+    let videoUpload = null;
     let isRunning = false;
     let loopBusy = false;
+    let videoFrameRequest = 0;
 
     const viewer = document.getElementById('viewer');
     const sampleGrid = document.getElementById('sampleGrid');
@@ -588,6 +589,7 @@
         cameraRequest?.abort();
         cameraRequest = null;
         isRunning = false;
+        cancelAnimationFrame(videoFrameRequest);
         startBtn.disabled = false;
         stopBtn.disabled = true;
         loopBusy = false;
@@ -599,9 +601,10 @@
             activeElement.load();
         }
 
-        if (activeVideoUrl) {
-            URL.revokeObjectURL(activeVideoUrl);
-            activeVideoUrl = null;
+        if (videoUpload) {
+            videoUpload.controller.abort();
+            URL.revokeObjectURL(videoUpload.url);
+            videoUpload = null;
         }
 
         activeElement = null;
@@ -653,13 +656,18 @@
         }
     }
 
+    function scheduleVideoPrediction(video) {
+        cancelAnimationFrame(videoFrameRequest);
+        videoFrameRequest = requestAnimationFrame(() => loopVideoPredictions(video));
+    }
+
     async function loopVideoPredictions(videoElement) {
         if (!isRunning || activeElement !== videoElement) {
             return;
         }
 
         if (loopBusy || videoElement.paused || videoElement.ended || videoElement.readyState < 2) {
-            window.requestAnimationFrame(() => loopVideoPredictions(videoElement));
+            if (!videoElement.paused && !videoElement.ended) scheduleVideoPrediction(videoElement);
             return;
         }
 
@@ -673,11 +681,12 @@
             renderError(error && error.message ? error.message : String(error));
             statusEl.textContent = 'Video inference stopped: ' + laneStatusEl.textContent;
             stopLiveInput();
+            clearViewer();
         } finally {
             if (activeElement === videoElement) loopBusy = false;
         }
 
-        window.requestAnimationFrame(() => loopVideoPredictions(videoElement));
+        if (isRunning && activeElement === videoElement && !videoElement.paused) scheduleVideoPrediction(videoElement);
     }
 
     async function startWebcam() {
@@ -716,7 +725,7 @@
             isRunning = true;
             statusEl.textContent = 'Live webcam inference running.';
             notifyParentHeight();
-            window.requestAnimationFrame(() => loopVideoPredictions(video));
+            scheduleVideoPrediction(video);
         } catch (error) {
             if (request.signal.aborted) return;
             stopLiveInput();
@@ -740,37 +749,61 @@
         clearViewer();
 
         const video = document.createElement('video');
+        const upload = { controller: new AbortController(), url: URL.createObjectURL(file) };
+        videoUpload = upload;
         activeElement = video;
         startBtn.disabled = true;
         stopBtn.disabled = false;
+        video.muted = true;
+        video.defaultMuted = true;
+        video.playsInline = true;
+        video.setAttribute('aria-label', 'Uploaded video preview');
+        viewer.appendChild(video);
+        renderWaiting('Waiting for the first video frame.');
         statusEl.textContent = 'Preparing uploaded video...';
-        try {
-            await ensureModelLoaded();
-            if (activeElement !== video) return;
-            activeVideoUrl = URL.createObjectURL(file);
-            video.controls = true;
-            video.muted = true;
-            video.playsInline = true;
-            video.src = activeVideoUrl;
-            viewer.appendChild(video);
-            await video.play();
-            if (activeElement !== video) return;
-            isRunning = true;
-            statusEl.textContent = 'Uploaded video inference running.';
-            notifyParentHeight();
-            window.requestAnimationFrame(() => loopVideoPredictions(video));
-
-            video.addEventListener('ended', () => {
-                if (activeElement !== video) return;
-                stopLiveInput();
-                statusEl.textContent = 'Uploaded video finished. ' + laneStatusEl.textContent;
-            }, { once: true });
-        } catch (error) {
+        const fail = (error) => {
             if (activeElement !== video) return;
             stopLiveInput();
-            const errorText = error && error.message ? error.message : String(error);
-            renderError('Could not run uploaded video inference: ' + errorText);
-            statusEl.textContent = 'Could not run uploaded video inference: ' + errorText;
+            clearViewer();
+            const message = 'Could not run uploaded video inference: ' + error.message;
+            renderError(message);
+            statusEl.textContent = message;
+            if (document.activeElement === document.body) videoBtn.focus();
+        };
+        try {
+            await prepareDemoVideo(video, upload.url, upload.controller.signal);
+            if (activeElement !== video) return;
+            statusEl.textContent = 'Classifying the first video frame...';
+            await predictAndRender(video, 'First frame classified.');
+            if (activeElement !== video) return;
+            video.controls = true;
+            video.addEventListener('playing', () => {
+                if (activeElement !== video) return;
+                isRunning = true;
+                statusEl.textContent = 'Uploaded video inference running.';
+                scheduleVideoPrediction(video);
+            });
+            video.addEventListener('pause', () => {
+                if (activeElement !== video || video.ended) return;
+                isRunning = false;
+                cancelAnimationFrame(videoFrameRequest);
+                statusEl.textContent = 'Uploaded video paused. ' + laneStatusEl.textContent;
+            });
+            video.addEventListener('ended', () => {
+                if (activeElement !== video) return;
+                isRunning = false;
+                cancelAnimationFrame(videoFrameRequest);
+                statusEl.textContent = 'Uploaded video finished. ' + laneStatusEl.textContent;
+            });
+            video.addEventListener('error', () => fail(new Error('The video could not continue playing. Try another file.')));
+            await video.play();
+        } catch (error) {
+            if (activeElement !== video) return;
+            if (error.name === 'NotAllowedError' && video.controls) {
+                statusEl.textContent = 'Press Play in the video preview. ' + laneStatusEl.textContent;
+                return;
+            }
+            fail(error);
         }
     }
 
@@ -808,8 +841,9 @@
     startBtn.addEventListener('click', startWebcam);
     window.addEventListener('pagehide', stopLiveInput);
     stopBtn.addEventListener('click', () => {
-        const wasVideoUpload = Boolean(activeVideoUrl);
+        const wasVideoUpload = Boolean(videoUpload);
         stopLiveInput();
+        clearViewer();
         (wasVideoUpload ? videoBtn : startBtn).focus();
         statusEl.textContent = 'Live input stopped. Choose a built-in sample, upload an image, upload a video, or restart the webcam.';
         renderWaiting('Waiting for a sample, upload, or live frame.');
