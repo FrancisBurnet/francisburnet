@@ -265,6 +265,42 @@ def verify_datasets_and_profile(page, origin):
     print("PASS dataset links, keyboard preview return, contact links, and profile structured data")
 
 
+def verify_certificates(page, origin):
+    url = origin + "/certificates.php"
+    for width in (320, 1440):
+        page.set_viewport_size({"width": width, "height": 900})
+        assert page.goto(url, wait_until="load").ok
+        carousel = page.get_by_role("region", name="Featured certificates")
+        carousel.get_by_role("button", name="Next certificate").press("Enter")
+        carousel.get_by_role("link", name="Read Certificate Record: Microsoft Azure AI Fundamentals (AI-900)").press("Enter")
+        expect(page).to_have_url(url + "#certificate-ai-900")
+        record = page.get_by_role("article", name="Microsoft Azure AI Fundamentals (AI-900)")
+        expect(record).to_be_focused()
+        expect(record).to_contain_text("course completion, not a Microsoft exam result")
+        assert record.evaluate("el => el.getBoundingClientRect().top >= Math.max(0, document.querySelector('nav').getBoundingClientRect().bottom)")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert page.locator("footer .policy-list a").evaluate_all(
+            "links => links.length > 0 && links.every(link => { const r = link.getBoundingClientRect(); return r.width >= 24 && r.height >= 24; })"
+        )
+
+    gallery = page.get_by_role("region", name="All Certificate Records")
+    expect(gallery.get_by_role("article")).to_have_count(8)
+    assert gallery.locator("time").evaluate_all("items => items.map(el => el.dateTime)") == [
+        "2026-04-16", "2026-05-28", "2026-05-26", "2026-03-16",
+        "2026-04-17", "2026-02-03", "2026-01-27", "2026-02-04",
+    ]
+    assert gallery.get_by_text("Francis Burnet", exact=True).count() == 8
+    assert gallery.get_by_text("Certificate code", exact=True).count() == 6
+    flagship = gallery.get_by_role("article", name="Microsoft AI Engineer Program")
+    expect(flagship.get_by_text("Microsoft and Simplilearn", exact=True)).to_be_visible()
+    original_files = gallery.get_by_role("link", name=re.compile(r"^Open (?:PDF|Image): "))
+    expect(original_files).to_have_count(16)
+    for link in original_files.all():
+        response = page.request.head(origin + "/" + link.get_attribute("href"))
+        assert response.ok and response.headers["content-type"].split(";")[0] in ("image/jpeg", "application/pdf"), response.url
+    print("PASS eight HTML certificate records, keyboard navigation, mobile reflow, and original files")
+
+
 def verify_driving_input_switch(page, origin):
     # Hold the default prediction in flight, then activate two newer inputs.
     hook = """
@@ -405,6 +441,7 @@ def main():
         verify_case_studies(page, origin)
         verify_project_banners(page, origin)
         verify_datasets_and_profile(page, origin)
+        verify_certificates(page, origin)
         verify_navigation_and_prototypes(page, origin)
         verify_demos(page, origin)
         if args.comparison:

@@ -93,7 +93,7 @@ require_once __DIR__ . '/../includes/nav.php';
             <div class="resume-entry">
                 <h3 class="h5">Microsoft AI Learning Path</h3>
                 <p class="text-muted mb-2">Training foundation</p>
-                <p class="mb-0">My recent work is anchored in Microsoft certifications, applied AI coursework, and capstone-driven implementation across data science, machine learning, and deep learning.</p>
+                <p class="mb-0">I completed the Microsoft AI Engineer Program with Simplilearn and applied the training in capstones across data science, machine learning, and deep learning.</p>
             </div>
             <div class="resume-entry">
                 <h3 class="h5">Portfolio-Ready Project Work</h3>

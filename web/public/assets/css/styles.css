@@ -173,7 +173,7 @@ summary:focus-visible,
     border-radius: 0.45rem 0.45rem 0 0;
 }
 
-main[id], main section[id] {
+main[id], main section[id], .credential-thumb-card[id] {
     scroll-margin-top: 5rem;
 }
 
@@ -182,7 +182,7 @@ main[id], main section[id] {
         position: static;
     }
 
-    main[id], main section[id] {
+    main[id], main section[id], .credential-thumb-card[id] {
         scroll-margin-top: 1rem;
     }
 }
@@ -479,7 +479,7 @@ main[id], main section[id] {
 .credential-thumb-card img {
     width: 100%;
     aspect-ratio: 4 / 3;
-    object-fit: cover;
+    object-fit: contain;
     border-radius: 0.8rem;
     border: 1px solid #d7dee8;
     background: #fff;
@@ -678,6 +678,13 @@ main[id], main section[id] {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.4rem;
+}
+
+.policy-list a {
+    display: inline-flex;
+    align-items: center;
+    min-width: 24px;
+    min-height: 24px;
 }
 
 @media (max-width: 991.98px) {
