@@ -60,7 +60,7 @@ $hostName = 'plesk.bententerprise.com'
 $userName = 'fb123'
 $remoteArchivePath = "/tmp/francisburnet-live-$releaseId.zip"
 $filePattern = '([a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+'
-$entryPattern = "\A(httpdocs|includes)/$filePattern\z"
+$entryPattern = "\A(?:(?:httpdocs|includes)/$filePattern|error_docs/not_found\.html)\z"
 
 if ($PackageOnly) {
     if (!$ReviewedFile.Count -or $ExpectedSha256 -or $SaveCredential) {
@@ -72,11 +72,14 @@ if ($PackageOnly) {
 
     $seen = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
     $payloads = @(foreach ($file in $ReviewedFile) {
-        if ($file -cnotmatch "\Aweb/(public|includes)/($filePattern)\z") {
+        if ($file -ceq 'web/error_docs/not_found.html') {
+            $target = 'error_docs/not_found.html'
+        } elseif ($file -cmatch "\Aweb/(public|includes)/($filePattern)\z") {
+            $targetRoot = if ($Matches[1] -eq 'public') { 'httpdocs' } else { 'includes' }
+            $target = "$targetRoot/$($Matches[2])"
+        } else {
             throw "Invalid reviewed release path: $file"
         }
-        $targetRoot = if ($Matches[1] -eq 'public') { 'httpdocs' } else { 'includes' }
-        $target = "$targetRoot/$($Matches[2])"
         if (!$seen.Add($target)) { throw "Duplicate reviewed path: $file" }
         $source = Join-Path $repoRoot $file
         if (!(Test-Path -LiteralPath $source -PathType Leaf)) {
@@ -221,7 +224,7 @@ for file do
     cp "$release/incoming/$file" "$stage"
     if ! test -f "$release/original/$file"; then
         case "$file" in
-            httpdocs/*) chmod 0644 "$stage" ;;
+            httpdocs/*|error_docs/not_found.html) chmod 0644 "$stage" ;;
         esac
     fi
     mv -f "$stage" "/$file"

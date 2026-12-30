@@ -36,16 +36,20 @@ try {
         & $deploy -PackageOnly -ReviewedFile 'web/public/../includes/config.php'
     } '*Invalid reviewed release path*'
     Assert-Rejected {
+        & $deploy -PackageOnly -ReviewedFile 'web/error_docs/internal_server_error.html'
+    } '*Invalid reviewed release path*'
+    Assert-Rejected {
         & $deploy -PackageOnly -ReviewedFile @('web/public/robots.txt', 'web/public/robots.txt')
     } '*Duplicate reviewed path*'
 
-    & $deploy -PackageOnly -ReviewedFile @('web/public/robots.txt', 'web/includes/page-metadata.php') -ArchivePath $package
+    & $deploy -PackageOnly -ReviewedFile @('web/public/robots.txt', 'web/includes/page-metadata.php', 'web/error_docs/not_found.html') -ArchivePath $package
     $archiveHash = (Get-FileHash -LiteralPath $package).Hash
     $zip = [IO.Compression.ZipFile]::OpenRead($package)
     try {
         $sourcePaths = @{
             'httpdocs/robots.txt' = 'web/public/robots.txt'
             'includes/page-metadata.php' = 'web/includes/page-metadata.php'
+            'error_docs/not_found.html' = 'web/error_docs/not_found.html'
         }
         if ($zip.Entries.Count -ne $sourcePaths.Count) { throw 'Archive entry count did not match review.' }
         foreach ($entry in $zip.Entries) {
@@ -67,6 +71,7 @@ try {
 
     Test-ZipRejected @('httpdocs/../escape.php')
     Test-ZipRejected @('Projects/example.php')
+    Test-ZipRejected @('error_docs/internal_server_error.html')
     Test-ZipRejected @('httpdocs/test.php', 'httpdocs/TEST.php')
     Write-Host 'PASS reviewed archive contents, input validation, checksum rejection, and no overwrite.'
 } finally {
