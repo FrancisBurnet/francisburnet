@@ -1,9 +1,6 @@
 User-agent: *
 Allow: /
 
-Disallow: /artifact.php
-Disallow: /session-10-sample.php
-Disallow: /vessel-sample.php
 Disallow: /TEMP_live_verify/
 
 Sitemap: https://francisburnet.com/sitemap.php

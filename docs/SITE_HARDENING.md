@@ -16,7 +16,6 @@ Keep accessibility, SEO, security headers, and responsive safeguards in the site
   - Primary navigation labeling
   - `aria-current` support for active items
 - `web/includes/footer.php`
-  - Conditional Chart.js loading
   - Safer external-link rel attributes
 - `web/includes/page-hero.php`
   - Shared hero heading level control for correct `h1` structure
@@ -29,7 +28,7 @@ Keep accessibility, SEO, security headers, and responsive safeguards in the site
   - External-link rel hardening
   - Main-content focus fallback
 - `web/public/robots.txt`
-  - Search crawler guidance
+  - Search crawler guidance; artifact and demo sample routes can be crawled so engines can read their `noindex` directives
 - `web/public/sitemap.php`
   - XML sitemap generated from the indexable route registry; standalone demo embeds stay out of search
 
@@ -62,6 +61,10 @@ Check for:
 - redirect from HTTPS `www` and `/index.php` to the apex homepage, preserving query strings
 - no first-party project thumbnails missing and no third-party iframe on the homepage
 - `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, and `X-Robots-Tag` headers
+
+The public crawler check confirms all sitemap pages are crawlable and that artifact previews (embedded and standalone), raw files, downloads, and demo sample endpoints return `X-Robots-Tag: noindex, nofollow`. Standalone browser demos carry a robots meta directive instead. `noindex` controls indexing, not access to public resources. Actual Google indexing and sitemap submission require the authenticated Search Console property; the anonymous property URL redirected to the public sign-in page.
+
+On December 30, 2026, verified TLS for the apex and `www`: both names serve the same trusted Let's Encrypt certificate through March 25, 2027 at 16:08 UTC. The active certificate matched Plesk's domain certificate record, and the SSL It! renewal task was scheduled hourly. The older, expired standalone Certbot copy was not the certificate being served. No forced issuance, renewal, DNS change, or shared-server configuration change was made. Both HTTP variants redirected to the canonical HTTPS site and preserved the query string.
 
 ## Demo Release Check
 

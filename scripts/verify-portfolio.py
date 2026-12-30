@@ -5,6 +5,7 @@ import json
 from math import isclose
 import re
 from urllib.parse import parse_qs, urlencode, urlsplit
+from urllib.robotparser import RobotFileParser
 from xml.etree import ElementTree
 
 from playwright.sync_api import expect, sync_playwright
@@ -25,9 +26,16 @@ def verify_pages(page, origin):
     urls = [entry.text for entry in ElementTree.fromstring(sitemap.body()).iter(SITEMAP_NS + "loc")]
     assert urls and len(urls) == len(set(urls))
     assert origin + "/who-is-francis-burnet.php" in urls
+    robots_response = page.request.get(origin + "/robots.txt")
+    assert robots_response.ok
+    robots = RobotFileParser()
+    robots.parse(robots_response.text().splitlines())
+    expected_sitemap = (origin if origin.startswith("https://") else "https://francisburnet.com") + "/sitemap.php"
+    assert expected_sitemap in (robots.site_maps() or []), expected_sitemap
     seen_titles = set()
+    seen_descriptions = set()
     for url in urls:
-        assert url.startswith(origin + "/"), url
+        assert url.startswith(origin + "/") and robots.can_fetch("Googlebot", url), url
         reply = page.request.get(url, max_redirects=0)
         assert reply.status == 200, (url, reply.status)
         title, canonical, description, headings = page.evaluate(
@@ -39,8 +47,54 @@ def verify_pages(page, origin):
             reply.text(),
         )
         assert title and title not in seen_titles and canonical == url and description and headings == 1, url
+        assert description not in seen_descriptions and "noindex" not in reply.headers.get("x-robots-tag", ""), url
         seen_titles.add(title)
+        seen_descriptions.add(description)
     print(f"PASS {len(urls)} canonical sitemap pages")
+    return robots
+
+
+def verify_index_boundaries(page, origin, robots):
+    artifact = "/artifact.php?" + urlencode(
+        {"path": "Incremental Capstones/Machine Learning Using Python/Capstone Session 8/ratings.csv"}
+    )
+    for path, status, content_type in (
+        (artifact, 200, "text/csv"),
+        (artifact + "&download=1", 200, "text/csv"),
+        (artifact + "&mode=view", 200, "text/html"),
+        (artifact + "&mode=view&embed=1", 200, "text/html"),
+        ("/session-10-sample.php?id=s01", 200, "image/"),
+        ("/vessel-sample.php?id=v01", 200, "image/"),
+        ("/artifact.php", 400, None),
+        ("/session-10-sample.php?id=invalid", 404, None),
+        ("/vessel-sample.php?id=invalid", 404, None),
+        ("/session-10-mask-test.php", 200, "text/html"),
+    ):
+        url = origin + path
+        assert robots.can_fetch("Googlebot", url), path
+        reply = page.request.head(url)
+        assert reply.status == status and "noindex" in reply.headers.get("x-robots-tag", ""), (path, reply.status)
+        if content_type:
+            assert reply.headers.get("content-type", "").startswith(content_type), (path, reply.headers)
+        if "&download=1" in path:
+            assert reply.headers.get("content-disposition", "").startswith("attachment"), path
+
+    for path in (
+        "/assets/demos/autonomous-driving-classifier.html",
+        "/assets/demos/automating-port-operations-detector.html",
+        "/assets/demos/session-10-maskdetector.html",
+    ):
+        url = origin + path
+        assert robots.can_fetch("Googlebot", url)
+        reply = page.request.get(url)
+        assert reply.ok
+        rule = page.evaluate(
+            """html => new DOMParser().parseFromString(html, 'text/html')
+                .querySelector('meta[name=robots]')?.content""",
+            reply.text(),
+        )
+        assert rule and "noindex" in rule, path
+    print("PASS discoverable noindex directives on artifact, sample, and embed routes")
 
 
 def verify_demos(page, origin):
@@ -270,7 +324,8 @@ def main():
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(channel="chrome")
         page = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
-        verify_pages(page, origin)
+        robots = verify_pages(page, origin)
+        verify_index_boundaries(page, origin, robots)
         verify_case_studies(page, origin)
         verify_project_banners(page, origin)
         verify_datasets_and_profile(page, origin)

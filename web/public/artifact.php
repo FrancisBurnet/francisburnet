@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+header('X-Robots-Tag: noindex, nofollow');
+
 function normalized_return_target(string $candidate): ?string
 {
     if ($candidate === '') {
