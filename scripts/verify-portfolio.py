@@ -214,6 +214,51 @@ def verify_pdf_preview(browser, origin):
     print("PASS first-party PDF rendering, keyboard pagination and text, original file and outage fallback")
 
 
+def verify_notebook_reader(browser, origin):
+    page = browser.new_page(viewport={"width": 320, "height": 800}, java_script_enabled=False)
+    try:
+        project = "/capstone-3.php#data-artifact-links"
+        path = "Incremental Capstones/Applied Data Science with Python/Capstone 3/capstone_3.ipynb"
+        view = origin + "/artifact.php?" + urlencode({"path": path, "mode": "view", "return": project})
+        assert page.goto(view).ok
+        outline = page.get_by_role("navigation", name="Notebook sections")
+        outline.locator("summary").press("Enter")
+        section = outline.get_by_role("link").nth(1)
+        target = section.get_attribute("href")
+        section.press("Enter")
+        expect(page.locator(target)).to_be_focused()
+        expect(page.locator(target)).to_be_in_viewport()
+        tables = page.locator(".notebook-output table")
+        assert tables.count() >= 8
+        expect(tables.first.locator("caption")).to_have_text(re.compile(r"Cell \d+, output \d+"))
+        assert tables.first.locator("th[scope=col]").count() > 0
+        assert tables.first.locator("tbody th[scope=row]").count() > 0
+        assert page.evaluate("document.documentElement.scrollWidth === 320")
+        expect(page.get_by_role("link", name="Download Original File")).to_be_visible()
+        page.get_by_role("link", name="Back to Capstone 3").press("Enter")
+        expect(page).to_have_url(origin + project)
+        expect(page.locator("#data-artifact-links")).to_be_focused()
+
+        assert page.goto(view + "&embed=1").ok
+        expect(page.locator(".notebook-output table").first).to_be_visible()
+        assert page.evaluate("document.documentElement.scrollWidth === 320")
+    finally:
+        page.close()
+    page = browser.new_page(viewport={"width": 320, "height": 800})
+    try:
+        assert page.goto(view).ok
+        region = page.locator(".notebook-table").first
+        assert region.evaluate("(el) => el.scrollWidth > el.clientWidth")
+        region.press("ArrowRight")
+        assert region.evaluate("(el) => el.scrollLeft > 0")
+        region.press("ArrowLeft")
+        assert region.evaluate("(el) => el.scrollLeft === 0")
+        expect(region).to_be_focused()
+    finally:
+        page.close()
+    print("PASS notebook outline and return without JavaScript, saved tables, embedded view, and keyboard table scrolling")
+
+
 def verify_capstone_outline(browser, origin):
     page = browser.new_page(viewport={"width": 320, "height": 844})
     try:
@@ -1293,6 +1338,7 @@ def main():
         verify_index_boundaries(page, origin, robots)
         verify_error_recovery(page, origin)
         verify_pdf_preview(browser, origin)
+        verify_notebook_reader(browser, origin)
         verify_share_metadata(page, origin, robots)
         verify_capstone_evidence(page, origin)
         verify_capstone_outline(browser, origin)
