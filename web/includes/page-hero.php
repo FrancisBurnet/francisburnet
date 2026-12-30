@@ -15,10 +15,27 @@ if (!in_array($heroHeadingLevel, ['h1', 'h2'], true)) {
     $heroHeadingLevel = 'h1';
 }
 $heroSummaryHtml = $heroSummaryHtml ?? (function_exists('project_capstone_summary_html') ? project_capstone_summary_html() : null);
+
+$heroSourceSet = [];
+if (preg_match('~\Aassets/images/([a-z0-9-]+)\.png\z~', $heroImagePath, $heroMaster)) {
+    $heroStem = $heroMaster[1] === 'hero-capstone-default' ? 'about-platform-hero' : $heroMaster[1];
+    foreach ([480, 800, 1536] as $heroWidth) {
+        $heroVariant = "assets/images/$heroStem-$heroWidth.webp";
+        if (is_file(__DIR__ . '/../public/' . $heroVariant) || is_file(__DIR__ . '/../httpdocs/' . $heroVariant)) {
+            $heroSourceSet[] = "$heroVariant {$heroWidth}w";
+        }
+    }
+}
 ?>
 <section class="hero-image-slot content-card p-3 p-lg-4 mb-4">
     <div class="hero-visual">
-        <img class="hero-image" src="<?php echo htmlspecialchars($heroImagePath, ENT_QUOTES, 'UTF-8'); ?>" alt="<?php echo htmlspecialchars($heroImageAlt, ENT_QUOTES, 'UTF-8'); ?>" loading="lazy" decoding="async">
+        <picture class="hero-picture">
+            <?php if ($heroSourceSet !== []): ?>
+                <source type="image/webp" srcset="<?php echo htmlspecialchars(implode(', ', $heroSourceSet), ENT_QUOTES, 'UTF-8'); ?>"
+                    sizes="(min-width: 1400px) 1250px, (min-width: 1200px) 1070px, (min-width: 992px) 880px, (min-width: 768px) 660px, (min-width: 576px) 480px, calc(100vw - 60px)">
+            <?php endif; ?>
+            <img class="hero-image" src="<?php echo htmlspecialchars($heroImagePath, ENT_QUOTES, 'UTF-8'); ?>" alt="<?php echo htmlspecialchars($heroImageAlt, ENT_QUOTES, 'UTF-8'); ?>" <?php echo $heroHeadingLevel === 'h1' ? 'fetchpriority="high"' : 'loading="lazy"'; ?> decoding="async">
+        </picture>
         <div class="hero-overlay">
             <?php if ($heroEyebrow !== null && $heroEyebrow !== ''): ?>
                 <p class="hero-overlay-eyebrow"><?php echo htmlspecialchars($heroEyebrow, ENT_QUOTES, 'UTF-8'); ?></p>

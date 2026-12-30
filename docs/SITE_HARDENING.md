@@ -93,6 +93,10 @@ The demos pin their browser inference libraries and share one in-flight model lo
 
 Throttled Chromium lab samples measured homepage resource transfer at 2.27 MB before and 0.163 MB after. Desktop LCP moved from 8.34 s to 2.48 s in single samples. Prioritizing the first case-study image reduced the mobile LCP median from 3.06 s to 2.16 s across three runs per version with the same throttling. These are lab observations, not field Core Web Vitals.
 
+The shared page banner uses responsive WebP derivatives with the original PNG as a fallback. Regenerate the derivatives with `py -3.12 scripts/build-hero-webp.py` in an environment with Pillow and WebP support. The mobile layout keeps the title and description in normal document flow below the image, and long artifact filenames and requirement headings can wrap. Chromium and WebKit selected 480w, 800w, and 1536w assets at 320px (1x), 390px (2x), and 1440px (1x) respectively on the nine checked public routes.
+
+For cold Chromium mobile lab runs at 390px (2x), with 120 ms latency, 1.6 Mbps downstream and 4x CPU throttling, median LCP over three runs per version went from 17.38 s to 2.52 s on driving, 16.54 s to 3.24 s on vessel, and 30.98 s to 3.21 s on Session 10. The corresponding banner bodies fell from 2.67 MB, 2.66 MB and 2.20 MB to 73 KB, 85 KB and 56 KB. These measurements do not establish field performance.
+
 ## Known server-level gap
 
 `X-Powered-By: PleskLin` is still added by the hosting layer. That value is not controlled by this repository and must be changed in the Plesk/nginx configuration if it is to be removed.

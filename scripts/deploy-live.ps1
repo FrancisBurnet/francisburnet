@@ -219,6 +219,11 @@ for file do
         cp -p "$release/original/$file" "$stage"
     fi
     cp "$release/incoming/$file" "$stage"
+    if ! test -f "$release/original/$file"; then
+        case "$file" in
+            httpdocs/*) chmod 0644 "$stage" ;;
+        esac
+    fi
     mv -f "$stage" "/$file"
     applied="$file $applied"
     stage=

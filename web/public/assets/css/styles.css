@@ -766,6 +766,11 @@ main[id], main section[id] {
     letter-spacing: 0.03em;
 }
 
+.hero-picture {
+    display: block;
+    height: 100%;
+}
+
 .hero-image {
     display: block;
     width: 100%;
@@ -862,9 +867,17 @@ a.artifact-card {
 
 .artifact-card p,
 .requirement-card p,
+.requirement-card h3,
 .evidence-card p,
 .evidence-card li,
 .requirement-card li {
+    overflow-wrap: anywhere;
+}
+
+.artifact-card .btn,
+.requirement-card .btn {
+    max-width: 100%;
+    white-space: normal;
     overflow-wrap: anywhere;
 }
 
@@ -1298,16 +1311,31 @@ a.artifact-card {
     }
 
     .hero-visual {
-        aspect-ratio: 4 / 3;
+        aspect-ratio: auto;
+    }
+
+    .hero-visual::after {
+        content: none;
+    }
+
+    .hero-picture {
+        height: auto;
     }
 
     .hero-image {
-        aspect-ratio: 4 / 3;
+        height: auto;
+        aspect-ratio: 16 / 7;
+    }
+
+    .hero-overlay {
+        position: static;
+        padding: 0.85rem 1rem 1rem;
     }
 
     .hero-overlay-title {
-        font-size: clamp(1.5rem, 8vw, 2.3rem);
+        font-size: 1.65rem;
         max-width: 100%;
+        overflow-wrap: anywhere;
     }
 
     .hero-overlay-subtitle {

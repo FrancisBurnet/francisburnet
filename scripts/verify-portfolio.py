@@ -120,6 +120,33 @@ def verify_case_studies(page, origin):
     print("PASS case studies: source-backed metrics, keyboard chart data, and mobile reflow")
 
 
+def verify_project_banners(page, origin):
+    page.set_viewport_size({"width": 320, "height": 844})
+    for path in (
+        "/autonomous-driving-capstone.php",
+        "/automating-port-operations.php",
+        "/capstone-session-10.php",
+        "/capstone-1.php",
+    ):
+        assert page.goto(origin + path, wait_until="load").ok
+        banner = page.locator("main .hero-visual").first
+        assert banner.evaluate(
+            """async (banner) => {
+                await document.fonts.ready;
+                const img = banner.querySelector('img');
+                await img.decode();
+                const imageUrl = new URL(img.currentSrc);
+                const frame = banner.getBoundingClientRect();
+                const copy = banner.querySelector('.hero-overlay').getBoundingClientRect();
+                const page = document.documentElement;
+                return imageUrl.pathname.endsWith('-480.webp') && img.naturalWidth > 0 &&
+                    copy.top >= frame.top && copy.bottom <= frame.bottom &&
+                    page.clientWidth === 320 && page.scrollWidth === page.clientWidth;
+            }"""
+        ), path
+    print("PASS project banners: mobile WebP selection, visible copy, and page reflow")
+
+
 def verify_mask_comparison(page, origin):
     page.set_viewport_size({"width": 320, "height": 844})
     response = page.goto(origin + "/session-10-mask-test.php", wait_until="domcontentloaded")
@@ -162,6 +189,7 @@ def main():
         page = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
         verify_pages(page, origin)
         verify_case_studies(page, origin)
+        verify_project_banners(page, origin)
         verify_demos(page, origin)
         if args.comparison:
             verify_mask_comparison(page, origin)
