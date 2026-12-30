@@ -44,21 +44,24 @@ def verify_pages(page, origin):
         assert url.startswith(origin + "/") and robots.can_fetch("Googlebot", url), url
         reply = page.request.get(url, max_redirects=0)
         assert reply.status == 200, (url, reply.status)
-        title, canonical, description, headings = page.evaluate(
+        title, canonical, description, headings, skip_targets = page.evaluate(
             """html => {
                 const doc = new DOMParser().parseFromString(html, 'text/html');
                 return [doc.title, doc.querySelector('link[rel=canonical]')?.href,
-                    doc.querySelector('meta[name=description]')?.content, doc.querySelectorAll('main h1').length];
+                    doc.querySelector('meta[name=description]')?.content, doc.querySelectorAll('main h1').length,
+                    doc.querySelector('a.skip-link[href="#main-content"]') &&
+                        doc.querySelectorAll('main#main-content[tabindex="-1"]').length];
             }""",
             reply.text(),
         )
         assert title and title not in seen_titles and canonical == url and description and headings == 1, url
+        assert skip_targets == 1, (url, "Missing or duplicate focusable skip-link target")
         assert description not in seen_descriptions, url
         assert ("noindex" in reply.headers.get("x-robots-tag", "")) == is_preview, url
         assert "hello@francisburnet.com" not in reply.text(), url
         seen_titles.add(title)
         seen_descriptions.add(description)
-    print(f"PASS {len(urls)} canonical sitemap pages")
+    print(f"PASS {len(urls)} canonical sitemap pages and focusable main-content skip targets")
     return robots
 
 
