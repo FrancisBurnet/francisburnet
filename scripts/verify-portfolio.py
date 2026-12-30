@@ -49,7 +49,12 @@ def verify_demos(page, origin):
         iframe.scroll_into_view_if_needed()
         demo = iframe.content_frame
         status = demo.get_by_role("status")
-        expect(status).to_have_text(RESULT, timeout=35_000)
+        if path == "/face-mask-demo.php":
+            expect(status).to_contain_text("Choose a sample")
+            expect(demo.get_by_role("heading", level=1)).to_have_text("ResNet50 Mask Classifier")
+            assert urlsplit(page.get_by_role("link", name="Try Lightweight Benchmark").get_attribute("href")).query == "engine=tm"
+            demo.locator(".sample-card").first.press("Enter")
+        expect(status).to_have_text(RESULT, timeout=60_000)
         expect(demo.locator(".sample-card").first).to_have_attribute("aria-pressed", "true")
         assert "status:" in status.aria_snapshot()
         for width in (320, 390):
@@ -164,7 +169,9 @@ def verify_mask_comparison(page, origin):
         frame = iframe.content_frame
         expect(frame.get_by_role("heading", level=1)).to_contain_text(title, timeout=20_000)
         status = frame.get_by_role("status")
-        expect(status).to_contain_text("Top result: With Mask", timeout=45_000)
+        expect(status).to_contain_text("Choose a sample")
+        frame.locator(".sample-card").first.press("Enter")
+        expect(status).to_contain_text("Top result: With Mask", timeout=60_000)
         assert iframe.evaluate("(f) => f.contentDocument.documentElement.scrollWidth <= f.clientWidth + 1")
         for sample, label in ((3, "Without Mask"), (6, "Mask Worn Incorrect")):
             frame.locator(".sample-card").nth(sample).click()

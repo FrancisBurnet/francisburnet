@@ -401,10 +401,12 @@
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
 <script src="../js/demo-camera.js"></script>
 <script src="../js/demo-input.js"></script>
+<script src="../js/demo-model-cache.js"></script>
 <script>
     const params = new URLSearchParams(window.location.search);
     const frameId = params.get('frameId') || '';
     const modelBaseUrl = '/assets/models/automating-port-operations-transfer/';
+    const modelRevision = 'b350c17a3f6e';
     const sampleRevision = '20260520b';
     const sampleImages = [
         { id: 'v01', label: 'Reference Sample 01', note: 'Built-in vessel image', src: '/vessel-sample.php?id=v01&rev=' + sampleRevision },
@@ -532,14 +534,16 @@
         renderWaiting('Loading the published vessel model...');
 
         const metadataUrl = modelBaseUrl + 'metadata.json';
-        const modelUrl = modelBaseUrl + 'model.json';
+        const modelUrl = modelBaseUrl + 'model.json?v=' + modelRevision;
         const metadataResponse = await fetch(metadataUrl);
         if (!metadataResponse.ok) {
             throw new Error('The vessel model metadata could not be loaded.');
         }
 
         modelMetadata = await metadataResponse.json();
-        model = await tf.loadLayersModel(modelUrl, { onProgress: null });
+        const weights = cachedDemoWeights(modelBaseUrl, modelRevision);
+        model = await tf.loadLayersModel(modelUrl, weights.options);
+        weights.pruneOldVersions().catch(() => {});
         renderWaiting('Model ready. Choose a sample, upload an image, or start the webcam.');
     });
 

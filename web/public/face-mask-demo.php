@@ -7,21 +7,20 @@ require_once __DIR__ . '/../includes/header.php';
 require_once __DIR__ . '/../includes/nav.php';
 
 $demoAssetUrl = 'assets/demos/session-10-maskdetector.html';
+$lightweightDemoUrl = $demoAssetUrl . '?engine=tm';
 $capstonePageUrl = 'capstone-session-10.php';
 ?>
 <main id="main-content" class="container py-5" tabindex="-1">
     <section class="content-card p-4 p-lg-5 mb-4">
         <span class="artifact-label d-inline-block mb-2">Live Demo</span>
         <h1 class="section-title">3-Class Face Mask Demo Viewer</h1>
-        <p>This page hosts the published browser demo for the face-mask project. It keeps the live camera and upload experience inside the main site shell so the demo is easier to navigate on desktop and mobile.</p>
-        <div class="alert alert-secondary mb-0" role="alert">
-            This viewer wraps the published in-browser classifier. Use the fullscreen option if I want the raw demo surface by itself, or return to the capstone page for the full project explanation and evidence.
-        </div>
+        <p>Run the published ResNet50 classifier with a built-in sample, your own image, or a webcam. The first run downloads about 94 MB of model files. The separate Teachable Machine benchmark is about 2 MB and may produce different predictions.</p>
     </section>
 
     <section class="content-card live-demo-section mb-4">
         <div class="d-flex flex-wrap gap-2 mb-3">
             <a class="btn btn-primary" href="<?php echo htmlspecialchars($demoAssetUrl, ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noreferrer">Open Fullscreen Demo</a>
+            <a class="btn btn-outline-dark" href="<?php echo htmlspecialchars($lightweightDemoUrl, ENT_QUOTES, 'UTF-8'); ?>">Try Lightweight Benchmark</a>
             <a class="btn btn-outline-dark" href="<?php echo htmlspecialchars($capstonePageUrl, ENT_QUOTES, 'UTF-8'); ?>">Open Capstone Page</a>
         </div>
         <iframe
