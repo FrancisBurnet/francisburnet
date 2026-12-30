@@ -138,6 +138,33 @@ def verify_playground_handoff(page, origin):
     print("PASS four Playground presets and first-party keyboard notebook handoffs on capstones 9-12")
 
 
+def verify_infographics(page, origin):
+    for session in range(1, 13):
+        prefix = "capstone" if session < 5 else "capstone-session"
+        url = f"{origin}/{prefix}-{session}.php"
+        response = page.request.get(url)
+        assert response.ok, url
+        preview, view, download = page.evaluate(
+            """html => {
+                const doc = new DOMParser().parseFromString(html, 'text/html');
+                const img = doc.querySelector('img[src*="/capstone-infographics/"]');
+                const section = img?.closest('section');
+                const links = [...(section?.querySelectorAll('a') ?? [])];
+                return [img?.getAttribute('src'), ...links.map(a => a.getAttribute('href'))];
+            }""",
+            response.text(),
+        )
+        assert preview == f"assets/images/capstone-infographics/infographic_capstone_{session}-960.webp", url
+        image = page.request.head(urljoin(url, preview))
+        assert image.ok and image.headers["content-type"] == "image/webp", image.url
+        assert 0 < int(image.headers["content-length"]) < 120_000, image.url
+        original = page.request.head(urljoin(url, download))
+        assert original.ok and original.headers["content-type"] == "image/png", original.url
+        assert original.headers["content-disposition"].startswith("attachment"), original.url
+        assert parse_qs(urlsplit(view).query)["path"] == parse_qs(urlsplit(download).query)["path"], url
+    print("PASS 12 lightweight infographic previews and unchanged original download links")
+
+
 def verify_demos(page, origin):
     for path in DEMO_PATHS:
         page.goto(origin + path, wait_until="domcontentloaded")
@@ -467,6 +494,7 @@ def main():
         verify_index_boundaries(page, origin, robots)
         verify_capstone_evidence(page, origin)
         verify_playground_handoff(page, origin)
+        verify_infographics(page, origin)
         verify_case_studies(page, origin)
         verify_project_banners(page, origin)
         verify_datasets_and_profile(page, origin)

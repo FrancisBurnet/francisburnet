@@ -231,7 +231,7 @@ foreach ($extraAssetLinks as $asset) {
                                         <p class="mb-3"><?php echo htmlspecialchars((string) ($artifact['summary'] ?? 'Open the staged artifact for this walkthrough section.'), ENT_QUOTES, 'UTF-8'); ?></p>
                                         <?php $path = (string) $artifact['path']; ?>
                                         <?php if (preg_match('/\.(png|jpe?g|webp|gif|svg)$/i', $path) === 1): ?>
-                                            <img class="img-fluid rounded border mb-3" src="<?php echo htmlspecialchars(project_artifact_url($path), ENT_QUOTES, 'UTF-8'); ?>" alt="<?php echo htmlspecialchars((string) ($artifact['label'] ?? basename($path)), ENT_QUOTES, 'UTF-8'); ?>">
+                                            <img class="img-fluid rounded border mb-3" src="<?php echo htmlspecialchars(project_artifact_url($path), ENT_QUOTES, 'UTF-8'); ?>" alt="<?php echo htmlspecialchars((string) ($artifact['label'] ?? basename($path)), ENT_QUOTES, 'UTF-8'); ?>" loading="lazy" decoding="async">
                                         <?php endif; ?>
                                         <div class="artifact-actions">
                                             <a class="btn btn-outline-dark" href="<?php echo htmlspecialchars(project_artifact_url($path, true, false, $artifactSectionReturnPath), ENT_QUOTES, 'UTF-8'); ?>">View</a>

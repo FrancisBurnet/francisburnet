@@ -116,6 +116,8 @@ The shared page banner uses responsive WebP derivatives with the original PNG as
 
 For cold Chromium mobile lab runs at 390px (2x), with 120 ms latency, 1.6 Mbps downstream and 4x CPU throttling, median LCP over three runs per version went from 17.38 s to 2.52 s on driving, 16.54 s to 3.24 s on vessel, and 30.98 s to 3.21 s on Session 10. The corresponding banner bodies fell from 2.67 MB, 2.66 MB and 2.20 MB to 73 KB, 85 KB and 56 KB. These measurements do not establish field performance.
 
+The 12 capstone pages serve 70-101 KB WebP infographic previews inline and only request the full-size PNG when opened or downloaded. The shared walkthrough renderer lazy-loads its plot images. Regenerate the previews with `py -3.12 scripts/build-infographic-previews.py` (Pillow with WebP support); deploy the generated files with the PHP template changes when applicable. At the same mobile lab settings, the infographic requests fell from 4.63 MB to 87 KB on Session 10 and from 4.77 MB to 72 KB on Session 12. By the time the infographic request completed, browser-reported resource transfers fell from 5.30 MB to 232 KB and from 7.78 MB to 236 KB respectively (one before run and three consistent after runs per page; excludes the page response and any cross-origin resources without transfer timing). The production viewer and download links still serve the original PNG.
+
 ## Known server-level gap
 
 `X-Powered-By: PleskLin` is still added by the hosting layer. That value is not controlled by this repository and must be changed in the Plesk/nginx configuration if it is to be removed.
