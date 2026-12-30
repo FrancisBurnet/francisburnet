@@ -272,6 +272,7 @@ foreach ($extraAssetLinks as $asset) {
 <section class="content-card p-4 p-lg-5 mb-4">
     <h2 class="section-title"><?php echo htmlspecialchars((string) ($interactiveLab['heading'] ?? 'Interactive Lab'), ENT_QUOTES, 'UTF-8'); ?></h2>
     <p><?php echo htmlspecialchars((string) ($interactiveLab['summary'] ?? 'Explore an interactive concept demo that supports this capstone.'), ENT_QUOTES, 'UTF-8'); ?></p>
+    <p class="text-muted">The external Playground is best on a wide screen. The preset descriptions and <a href="#notebook-evidence">project notebook</a> are available on this page.</p>
     <?php if ($interactiveLabContext !== [] || $interactiveLabInstructions !== [] || $interactiveLabExpectations !== []): ?>
         <div class="row g-3 mt-1 mb-3">
             <?php if ($interactiveLabContext !== []): ?>
@@ -345,8 +346,8 @@ foreach ($extraAssetLinks as $asset) {
 </section>
 <?php endif; ?>
 
-<section class="content-card p-4 p-lg-5 mb-4">
-    <h2 class="section-title">Colab Notebook</h2>
+<section id="notebook-evidence" class="content-card p-4 p-lg-5 mb-4" tabindex="-1" aria-labelledby="notebook-evidence-heading">
+    <h2 id="notebook-evidence-heading" class="section-title">Colab Notebook</h2>
     <p>This section provides the notebook preview, launch link, and project file links.</p>
     <p class="text-muted mb-0"><?php echo htmlspecialchars($publicDatasetRepoNote, ENT_QUOTES, 'UTF-8'); ?></p>
     <div class="row g-3 mt-1">

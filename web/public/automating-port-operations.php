@@ -111,10 +111,10 @@ $heroSummaryHtml = '<p class="mb-0">I compared a custom convolutional network wi
                 <div class="artifact-card p-3 h-100">
                     <span class="artifact-label d-inline-block mb-2">Notebook access</span>
                     <h3 class="h5 mb-1">Source notebook</h3>
-                    <p class="text-secondary mb-3">Open the notebook source or launch it in Colab to rerun the workflow.</p>
+                    <p class="text-secondary mb-3">Read the saved notebook here or inspect it in Colab. Retraining requires the project checkout and original training images, which are not included with the public notebook.</p>
                     <div class="d-flex flex-wrap gap-2">
-                        <a class="btn btn-primary btn-sm" href="<?php echo htmlspecialchars((string) $colabNotebookUrl, ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noreferrer">Run in Colab</a>
-                        <a class="btn btn-outline-dark btn-sm" href="<?php echo htmlspecialchars((string) $notebookSourceUrl, ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noreferrer">View Notebook</a>
+                        <a class="btn btn-primary btn-sm" href="<?php echo htmlspecialchars((string) $notebookSourceUrl, ENT_QUOTES, 'UTF-8'); ?>">Read Saved Notebook</a>
+                        <a class="btn btn-outline-dark btn-sm" href="<?php echo htmlspecialchars((string) $colabNotebookUrl, ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noreferrer">View in Colab (new tab)</a>
                     </div>
                 </div>
             </div>

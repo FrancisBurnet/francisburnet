@@ -4,7 +4,7 @@ import argparse
 import json
 from math import isclose
 import re
-from urllib.parse import parse_qs, urlencode, urlsplit
+from urllib.parse import parse_qs, urlencode, urljoin, urlsplit
 from urllib.robotparser import RobotFileParser
 from xml.etree import ElementTree
 
@@ -117,6 +117,27 @@ def verify_capstone_evidence(page, origin):
     print("PASS capstone 10 model manifest and capstones 11-12 source file links")
 
 
+def verify_playground_handoff(page, origin):
+    expected = {"circle": ("tanh", "4,2"), "spiral": ("tanh", "8,6,4"), "xor": ("relu", "6,3"), "gauss": ("tanh", "6,3")}
+    for session in range(9, 13):
+        url = f"{origin}/capstone-session-{session}.php"
+        assert page.goto(url, wait_until="domcontentloaded").ok
+        presets = page.locator('main a[href^="https://playground.tensorflow.org/#"]')
+        expect(presets).to_have_count(len(expected))
+        actual = {}
+        for href in presets.evaluate_all("links => links.map(link => link.href)"):
+            state = {key: values[0] for key, values in parse_qs(urlsplit(href).fragment).items()}
+            dataset = state["dataset"]
+            actual[dataset] = (state["activation"], state["networkShape"])
+            if dataset == "gauss":
+                assert (state["regularization"], state["regularizationRate"], state["noise"], state["showTestData"]) == ("L2", "0.001", "15", "true"), href
+        assert actual == expected, (session, actual)
+        page.get_by_role("link", name="project notebook", exact=True).press("Enter")
+        expect(page).to_have_url(url + "#notebook-evidence")
+        expect(page.get_by_role("region", name="Colab Notebook")).to_be_focused()
+    print("PASS four Playground presets and first-party keyboard notebook handoffs on capstones 9-12")
+
+
 def verify_demos(page, origin):
     for path in DEMO_PATHS:
         page.goto(origin + path, wait_until="domcontentloaded")
@@ -161,6 +182,13 @@ def verify_case_studies(page, origin):
     page.set_viewport_size({"width": 320, "height": 844})
     vessel_url = origin + "/automating-port-operations.php"
     assert page.goto(vessel_url).ok
+    notebook = page.get_by_role("link", name="Read Saved Notebook")
+    preview = page.request.head(urljoin(vessel_url, notebook.get_attribute("href")))
+    assert preview.ok and preview.headers["content-type"].startswith("text/html")
+    expect(page.get_by_role("link", name="View in Colab (new tab)")).to_have_attribute(
+        "href", re.compile(r"^https://colab\.research\.google\.com/github/FrancisBurnet/francisburnet/blob/main/.+\.ipynb$")
+    )
+    expect(page.get_by_text("Retraining requires", exact=False)).to_contain_text("original training images")
     results = page.locator("#model-results")
     metrics_link = results.get_by_role("link", name="View model comparison JSON")
     params = parse_qs(urlsplit(metrics_link.get_attribute("href")).query)
@@ -438,6 +466,7 @@ def main():
         robots = verify_pages(page, origin)
         verify_index_boundaries(page, origin, robots)
         verify_capstone_evidence(page, origin)
+        verify_playground_handoff(page, origin)
         verify_case_studies(page, origin)
         verify_project_banners(page, origin)
         verify_datasets_and_profile(page, origin)
