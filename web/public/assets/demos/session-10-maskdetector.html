@@ -200,8 +200,8 @@
         }
 
         .sample-card.active {
-            outline: 2px solid #2563eb;
-            outline-offset: 2px;
+            border-color: #1d4ed8;
+            box-shadow: 0 0 0 2px #2563eb;
         }
 
         .sample-card img {
@@ -212,7 +212,9 @@
         }
 
         .sample-card-body {
+            display: block;
             padding: 0.65rem 0.7rem 0.8rem;
+            overflow-wrap: anywhere;
         }
 
         .sample-card-title {
@@ -633,7 +635,7 @@
             button.className = 'sample-card secondary';
             button.setAttribute('aria-pressed', 'false');
             button.setAttribute('data-src', sample.src);
-            button.innerHTML = '<img src="' + sample.src + '" alt="' + sample.label + '"><span class="sample-card-body"><span class="sample-card-title">' + sample.label + '</span><span class="sample-card-note">' + sample.note + '</span></span>';
+            button.innerHTML = '<img src="' + sample.src + '" alt=""><span class="sample-card-body"><span class="sample-card-title">' + sample.label + '</span><span class="sample-card-note">' + sample.note + '</span></span>';
             button.addEventListener('click', () => predictFromSample(sample.src, sample.label));
             sampleGrid.appendChild(button);
         });

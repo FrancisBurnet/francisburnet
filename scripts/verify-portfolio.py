@@ -165,6 +165,37 @@ def verify_infographics(page, origin):
     print("PASS 12 lightweight infographic previews and unchanged original download links")
 
 
+def verify_text_spacing(page, origin):
+    spacing = """
+        * { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; }
+        p { margin-bottom: 2em !important; }
+    """
+    page.set_viewport_size({"width": 320, "height": 844})
+    assert page.goto(origin + "/capstone-session-11.php", wait_until="domcontentloaded").ok
+    page.add_style_tag(content=spacing)
+    page.evaluate("() => document.fonts.ready")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth && document.body.scrollWidth <= innerWidth")
+    notebook = page.get_by_role("region", name="Notebook preview")
+    expect(notebook).to_be_visible()
+    assert notebook.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+    assert notebook.locator(".notebook-cell").evaluate_all(
+        "cells => cells.length > 0 && cells.every(el => el.scrollWidth <= el.clientWidth + 1)"
+    )
+
+    assert page.goto(origin + "/assets/demos/session-10-maskdetector.html", wait_until="domcontentloaded").ok
+    cards = page.locator(".sample-card")
+    expect(cards).to_have_count(9)
+    for theme in (None, spacing):
+        if theme:
+            page.add_style_tag(content=theme)
+        assert cards.evaluate_all("""cards => cards.every(card => {
+            const frame = card.getBoundingClientRect();
+            const note = card.querySelector('.sample-card-note').getBoundingClientRect();
+            return card.scrollHeight <= card.clientHeight + 1 && note.bottom + 8 <= frame.bottom;
+        })""")
+    print("PASS narrow reflow with custom text spacing and unclipped mask sample cards")
+
+
 def verify_demos(page, origin):
     for path in DEMO_PATHS:
         page.goto(origin + path, wait_until="domcontentloaded")
@@ -181,7 +212,11 @@ def verify_demos(page, origin):
             assert urlsplit(page.get_by_role("link", name="Try Lightweight Benchmark").get_attribute("href")).query == "engine=tm"
             demo.locator(".sample-card").first.press("Enter")
         expect(status).to_have_text(RESULT, timeout=60_000)
-        expect(demo.locator(".sample-card").first).to_have_attribute("aria-pressed", "true")
+        first = demo.locator(".sample-card").first
+        expect(first).to_have_attribute("aria-pressed", "true")
+        label = first.locator(".sample-card-title").inner_text()
+        note = first.locator(".sample-card-note").inner_text()
+        expect(first).to_have_accessible_name(f"{label} {note}")
         assert "status:" in status.aria_snapshot()
         for width in (320, 390):
             page.set_viewport_size({"width": width, "height": 844})
@@ -495,6 +530,7 @@ def main():
         verify_capstone_evidence(page, origin)
         verify_playground_handoff(page, origin)
         verify_infographics(page, origin)
+        verify_text_spacing(page, origin)
         verify_case_studies(page, origin)
         verify_project_banners(page, origin)
         verify_datasets_and_profile(page, origin)

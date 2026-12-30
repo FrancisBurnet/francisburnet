@@ -763,7 +763,7 @@
             button.className = 'sample-card secondary';
             button.setAttribute('aria-pressed', 'false');
             button.setAttribute('data-src', sample.src);
-            button.innerHTML = '<img src="' + sample.src + '" alt="' + sample.label + '"><span class="sample-card-body"><span class="sample-card-title">' + sample.label + '</span><span class="sample-card-note">' + sample.note + '</span></span>';
+            button.innerHTML = '<img src="' + sample.src + '" alt=""><span class="sample-card-body"><span class="sample-card-title">' + sample.label + '</span><span class="sample-card-note">' + sample.note + '</span></span>';
             button.addEventListener('click', () => predictFromSample(sample));
             sampleGrid.appendChild(button);
         });

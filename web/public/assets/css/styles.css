@@ -878,7 +878,7 @@ a.artifact-card {
     flex: 1 1 10rem;
 }
 
-.artifact-card p,
+.content-card p,
 .requirement-card p,
 .requirement-card h3,
 .evidence-card p,
@@ -1198,6 +1198,7 @@ a.artifact-card {
 
 .console-notebook-preview .notebook-view {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 1rem;
     padding: 1rem;
 }
@@ -1211,6 +1212,7 @@ a.artifact-card {
 
 .console-notebook-preview .notebook-cell__meta {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     gap: 0.75rem;
     padding: 0.75rem 1rem;
@@ -1224,6 +1226,7 @@ a.artifact-card {
 
 .console-notebook-preview .notebook-markdown {
     padding: 1rem;
+    overflow-wrap: anywhere;
 }
 
 .console-notebook-preview .notebook-markdown > :last-child {
@@ -1379,6 +1382,13 @@ a.artifact-card {
 
     .console-notebook-preview {
         max-height: 26rem;
+    }
+
+    .console-body,
+    .console-panel,
+    .console-notebook-preview .notebook-view,
+    .console-notebook-preview .notebook-markdown {
+        padding: 0.65rem;
     }
 }
 
