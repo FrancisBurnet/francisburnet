@@ -8,7 +8,7 @@ $currentPage = 'Incremental Capstone';
 $currentSubPage = 'Mask Model Comparison';
 $pageDescription = 'Experimental browser comparison for the three-class face mask capstone.';
 $modelPanels = [
-    ['engine' => 'capstone', 'title' => 'ResNet50', 'summary' => 'Original capstone export.'],
+    ['engine' => 'capstone', 'title' => 'ResNet50', 'summary' => 'Published capstone model with smaller browser weights.'],
     ['engine' => 'optimized', 'title' => 'MobileNetV2', 'summary' => 'Experimental, smaller browser export.'],
     ['engine' => 'tm', 'title' => 'Teachable Machine', 'summary' => 'Separate benchmark model.'],
 ];
