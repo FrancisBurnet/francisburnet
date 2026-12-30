@@ -612,7 +612,12 @@ def verify_navigation_without_cdn(browser, origin):
         projects.press("Enter")
         overview.press("Enter")
         expect(page).to_have_url(origin + "/projects.php")
-        assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
+        page.wait_for_load_state("load")
+        layout = page.evaluate("""async () => {
+            await document.fonts.ready;
+            return [document.documentElement.clientWidth, document.documentElement.scrollWidth];
+        }""")
+        assert layout == [320, 320], layout
 
         url = origin + "/certificates.php"
         assert page.goto(url, wait_until="load").ok
