@@ -72,6 +72,7 @@ def verify_index_boundaries(page, origin, robots):
         (artifact + "&mode=view&embed=1", 200, "text/html"),
         ("/session-10-sample.php?id=s01", 200, "image/"),
         ("/vessel-sample.php?id=v01", 200, "image/"),
+        ("/demo-runtime.php?asset=ort-1-31-1-wasm", 200, "application/wasm"),
         ("/artifact.php", 400, None),
         ("/session-10-sample.php?id=invalid", 404, None),
         ("/vessel-sample.php?id=invalid", 404, None),
@@ -254,6 +255,21 @@ def verify_text_spacing(page, origin):
     print("PASS narrow reflow with custom text spacing and unclipped mask sample cards")
 
 
+def verify_runtime_delivery(page, origin):
+    wasm = origin + "/demo-runtime.php?asset=ort-1-31-1-wasm"
+    compressed = page.request.head(wasm, headers={"Accept-Encoding": "gzip"})
+    assert compressed.ok and compressed.headers.get("content-encoding") == "gzip"
+    assert compressed.headers.get("vary", "").lower() == "accept-encoding"
+    assert "immutable" in compressed.headers.get("cache-control", "")
+    script = origin + "/demo-runtime.php?asset=ort-1-31-1-bundle"
+    identity = page.request.get(script, headers={"Accept-Encoding": "gzip;q=0, identity"})
+    assert identity.ok and "content-encoding" not in identity.headers
+    assert "InferenceSession" in identity.text()
+    assert page.request.head(script, headers={"Accept-Encoding": "gzip;q=0, identity;q=0"}).status == 406
+    assert page.request.get(origin + "/demo-runtime.php?asset=unknown").status == 404
+    print("PASS first-party runtime MIME, gzip and identity responses, caching, and route errors")
+
+
 def verify_demo_recovery(browser, origin):
     camera = """() => {
         const test = window.cameraCheck = { calls: [], tracks: [], mode: 'deny' };
@@ -287,6 +303,7 @@ def verify_demo_recovery(browser, origin):
         ctx.add_init_script(f"({camera})()")
         try:
             page = ctx.new_page()
+            page.route("https://cdn.jsdelivr.net/**", lambda route: route.abort())
             manifest = re.compile(r"/assets/models/[^/]+/(?:model|metadata)\.json(?:\?|$)")
             requests = []
 
@@ -294,14 +311,18 @@ def verify_demo_recovery(browser, origin):
                 requests.append(route.request.url)
                 route.fulfill(status=503, body="Model unavailable during this test")
 
-            page.route(manifest, fail_model)
+            def watch(request):
+                if "/assets/models/" in request.url or "/demo-runtime.php?" in request.url:
+                    requests.append(request.url)
+
+            page.on("request", watch)
             assert page.goto(origin + "/assets/demos/" + path, wait_until="domcontentloaded").ok
             status = page.get_by_role("status")
             start = page.locator("#startBtn")
             stop = page.locator("#stopBtn")
             sample = page.locator(".sample-card").first
-            if "?engine=" not in path:
-                expect(status).to_contain_text("Choose the input again to retry", timeout=25_000)
+            expect(status).to_contain_text("Choose a sample")
+            assert not requests, path
 
             before_deny = len(requests)
             start.press("Enter")
@@ -310,6 +331,22 @@ def verify_demo_recovery(browser, origin):
             expect(stop).to_be_disabled()
             assert page.evaluate("cameraCheck.calls.length") == 1 and len(requests) == before_deny
 
+            runtime_assets = (
+                ("ort-1-31-1-wasm", "ort-1-31-1-bundle") if path.startswith("autonomous-driving")
+                else ("teachable-machine-0-8-5",) if path.endswith("engine=tm")
+                else ("tfjs-4-22-0",)
+            )
+            for asset in runtime_assets:
+                runtime_url = re.compile(r"/demo-runtime\.php\?asset=" + asset + r"(?:&|$)")
+                page.route(runtime_url, lambda route: route.fulfill(status=503, body="Runtime unavailable during this test"))
+                with page.expect_response(runtime_url) as failed_runtime:
+                    sample.press("Enter")
+                assert failed_runtime.value.status == 503
+                expect(status).to_contain_text("The browser inference library did not load.")
+                expect(status).to_contain_text("Choose the input again to retry")
+                page.unroute(runtime_url)
+
+            page.route(manifest, fail_model)
             page.evaluate("cameraCheck.mode = 'allow'")
             start.press("Enter")
             expect(status).to_contain_text("The camera connected, but the model could not load", timeout=25_000)
@@ -347,14 +384,21 @@ def verify_demo_recovery(browser, origin):
             expect(start).to_be_focused()
             expect(page.locator("#label-container, #predictionList")).not_to_contain_text("% confidence")
             assert page.evaluate("cameraCheck.calls.every(call => call.audio === false) && cameraCheck.tracks.every(track => track.readyState === 'ended')")
-            print(f"PASS {path}: model retry, corrupt and valid uploads, camera deny/allow, and late cancellation")
+            print(f"PASS {path}: CDN blocked, runtime and model retry, image uploads, camera deny/allow, and late cancellation")
         finally:
             ctx.close()
 
 
 def verify_demos(page, origin):
     for path in DEMO_PATHS:
-        page.goto(origin + path, wait_until="domcontentloaded")
+        runtime_requests = []
+
+        def watch_runtime(request):
+            if "/demo-runtime.php?" in request.url or "/assets/models/" in request.url:
+                runtime_requests.append(request.url)
+
+        page.on("request", watch_runtime)
+        page.goto(origin + path, wait_until="load")
         iframe = page.locator("iframe.live-demo-frame")
         iframe.scroll_into_view_if_needed()
         demo = iframe.content_frame
@@ -362,17 +406,23 @@ def verify_demos(page, origin):
         privacy = page.get_by_role("link", name="Demo privacy details")
         expect(privacy).to_have_attribute("href", "privacy.php#demo-privacy")
         expect(demo.get_by_text(re.compile("camera frames stay in your browser"))).to_be_visible()
+        expect(status).to_contain_text("Choose a sample")
+        first = demo.locator(".sample-card").first
+        expect(first).to_have_attribute("aria-pressed", "false")
+        assert not runtime_requests, (path, runtime_requests)
         if path == "/face-mask-demo.php":
-            expect(status).to_contain_text("Choose a sample")
             expect(demo.get_by_role("heading", level=1)).to_have_text("ResNet50 Mask Classifier")
             assert urlsplit(page.get_by_role("link", name="Try Lightweight Benchmark").get_attribute("href")).query == "engine=tm"
             with page.expect_response(re.compile(r"/assets/models/session-10-capstone-resnet50-fp16/model\.json\?v=[a-f0-9]{12}$")) as packed:
-                demo.locator(".sample-card").first.press("Enter")
+                first.press("Enter")
             assert packed.value.ok
             assert any(weight.get("quantization", {}).get("dtype") == "float16"
                        for group in packed.value.json()["weightsManifest"] for weight in group["weights"])
+        else:
+            first.press("Enter")
         expect(status).to_have_text(RESULT, timeout=60_000)
-        first = demo.locator(".sample-card").first
+        assert any("/demo-runtime.php?" in url for url in runtime_requests)
+        page.remove_listener("request", watch_runtime)
         expect(first).to_have_attribute("aria-pressed", "true")
         label = first.locator(".sample-card-title").inner_text()
         note = first.locator(".sample-card-note").inner_text()
@@ -655,7 +705,7 @@ def verify_driving_input_switch(page, origin):
             } finally { busy = false; }
         };
     """
-    anchor = "    const modelBaseUrl = "
+    anchor = "        try {\n            session = await ort.InferenceSession.create"
 
     def inject_regression_hook(route):
         reply = route.fetch()
@@ -669,8 +719,9 @@ def verify_driving_input_switch(page, origin):
     page.route(url, inject_regression_hook)
     try:
         assert page.goto(url, wait_until="domcontentloaded").ok
-        page.wait_for_function("window.drivingRunCheck?.started", timeout=60_000)
         samples = page.locator(".sample-card")
+        samples.first.press("Enter")
+        page.wait_for_function("window.drivingRunCheck?.started", timeout=60_000)
         samples.nth(1).press("Enter")
         samples.nth(2).press("Enter")
         selected_label = samples.nth(2).locator(".sample-card-title").inner_text()
@@ -779,6 +830,7 @@ def main():
         verify_certificates(page, origin)
         verify_navigation_and_prototypes(page, origin)
         verify_navigation_without_cdn(browser, origin)
+        verify_runtime_delivery(page, origin)
         verify_demos(page, origin)
         if args.comparison:
             verify_driving_input_switch(page, origin)

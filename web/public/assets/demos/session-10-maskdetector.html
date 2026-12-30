@@ -285,6 +285,7 @@
 
 <script src="../js/demo-camera.js?v=2"></script>
 <script src="../js/demo-input.js"></script>
+<script src="../js/demo-runtime.js"></script>
 <script src="../js/demo-model-cache.js"></script>
 <script>
     const sampleImages = [
@@ -378,31 +379,6 @@
         return 'Loading ' + modelConfig.title + ' (about ' + modelConfig.size + ' on the first run)...';
     }
 
-    function loadMaskScript(url) {
-        return new Promise((resolve, reject) => {
-            const script = document.createElement('script');
-            script.src = url;
-            script.onload = resolve;
-            script.onerror = () => {
-                script.remove();
-                reject(new Error('The browser inference library did not load.'));
-            };
-            document.head.appendChild(script);
-        });
-    }
-
-    const loadMaskRuntime = retryableDemoLoader(async () => {
-        if (typeof tf === 'undefined') {
-            await loadMaskScript('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js');
-        }
-        if (modelEngine === 'tm' && typeof tmImage === 'undefined') {
-            await loadMaskScript('https://cdn.jsdelivr.net/npm/@teachablemachine/image@0.8.5/dist/teachablemachine-image.min.js');
-        }
-        if (typeof tf === 'undefined' || (modelEngine === 'tm' && typeof tmImage === 'undefined')) {
-            throw new Error('The browser inference library could not initialize. Reload this page to retry.');
-        }
-    });
-
     async function predictMask(element) {
         if (modelEngine === 'tm') return model.predict(element);
 
@@ -431,7 +407,10 @@
     }
 
     const ensureModelLoaded = retryableDemoLoader(async () => {
-        await loadMaskRuntime();
+        await loadDemoRuntime('tfjs-4-22-0', () => typeof globalThis.tf?.loadLayersModel === 'function');
+        if (modelEngine === 'tm') {
+            await loadDemoRuntime('teachable-machine-0-8-5', () => typeof globalThis.tmImage?.load === 'function');
+        }
 
         const baseUrl = '/assets/models/' + modelConfig.folder + '/';
         const modelURL = baseUrl + 'model.json' + (modelConfig.revision ? '?v=' + modelConfig.revision : '');

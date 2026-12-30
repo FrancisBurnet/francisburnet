@@ -357,7 +357,7 @@
             <input id="videoInput" type="file" accept="video/*" hidden>
         </div>
 
-        <div id="status" class="status" role="status" aria-atomic="true">Loading the published autonomous-driving model and preparing the default sample...</div>
+        <div id="status" class="status" role="status" aria-atomic="true">Choose a sample, upload a file, or use the camera.</div>
         <div class="disclosure"><strong>Important note:</strong> this browser demo is a probability-based vehicle classifier derived from the published image-backed capstone model. It does not draw YOLO bounding boxes in real time. The true detection evidence still lives on the project page and notebook.</div>
 
         <div class="stage">
@@ -389,9 +389,9 @@
     </div>
 </main>
 
-<script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.min.js"></script>
 <script src="../js/demo-camera.js?v=2"></script>
 <script src="../js/demo-input.js"></script>
+<script src="../js/demo-runtime.js"></script>
 <script>
     const params = new URLSearchParams(window.location.search);
     const frameId = params.get('frameId') || '';
@@ -556,8 +556,10 @@
         return bytes;
     }
 
+    let ort;
+    let ortImportAttempts = 0;
+    let ortInitialized = false;
     const ensureModelLoaded = retryableDemoLoader(async () => {
-        if (typeof ort === 'undefined') throw new Error('The browser inference library did not load. Reload this page to retry.');
         renderWaiting('Loading the published autonomous-driving model...');
         const metadataUrl = modelBaseUrl + 'metadata.json';
         const modelUrl = modelBaseUrl + 'model.onnx?v=' + modelRevision;
@@ -570,7 +572,29 @@
         modelMetadata = await metadataResponse.json();
         inputName = modelMetadata.inputName || 'input_image';
         outputName = modelMetadata.outputName || null;
-        session = await ort.InferenceSession.create(await fetchDrivingModel(modelUrl), { executionProviders: ['wasm'] });
+        if (!ortInitialized) {
+            // Fetch bytes before initializing ONNX so a network failure does not poison the backend.
+            const wasmResponse = await fetch(demoRuntimeUrl('ort-1-31-1-wasm'));
+            if (!wasmResponse.ok) throw new Error('The browser inference library did not load.');
+            const wasm = await wasmResponse.arrayBuffer();
+            try {
+                if (!ort) {
+                    // A rejected module URL stays in the browser module map for this page.
+                    const attempt = ortImportAttempts++;
+                    const moduleUrl = demoRuntimeUrl('ort-1-31-1-bundle');
+                    ort = await import(attempt === 0 ? moduleUrl : moduleUrl + '&retry=' + attempt);
+                }
+            } catch (error) {
+                throw new Error('The browser inference library did not load.', { cause: error });
+            }
+            ort.env.wasm.wasmBinary = wasm;
+        }
+        try {
+            session = await ort.InferenceSession.create(await fetchDrivingModel(modelUrl), { executionProviders: ['wasm'] });
+        } finally {
+            ort.env.wasm.wasmBinary = undefined;
+        }
+        ortInitialized = true;
         if (!outputName) {
             outputName = session.outputNames[0];
         }
@@ -836,9 +860,8 @@
         renderWaiting('Waiting for a sample, upload, or live frame.');
     });
 
-    renderWaiting('Loading the published autonomous-driving model...');
+    renderWaiting('Waiting for a sample, upload, or live frame.');
     renderSampleGallery();
-    predictFromSample(sampleImages[0]);
 
     if ('ResizeObserver' in window) {
         const resizeObserver = new ResizeObserver(() => notifyParentHeight());

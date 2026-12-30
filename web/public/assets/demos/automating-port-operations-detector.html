@@ -367,7 +367,7 @@
             <input id="videoInput" type="file" accept="video/*" hidden>
         </div>
 
-        <div id="status" class="status" role="status" aria-atomic="true">Loading the vessel model and preparing the default sample...</div>
+        <div id="status" class="status" role="status" aria-atomic="true">Choose a sample, upload a file, or use the camera.</div>
         <div class="disclosure"><strong>Inference note:</strong> this demo uses only the pixels from the selected sample, uploaded image, or live frame. The neutral sample IDs are not passed into the model.</div>
 
         <div class="stage">
@@ -399,9 +399,9 @@
     </div>
 </main>
 
-<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
 <script src="../js/demo-camera.js?v=2"></script>
 <script src="../js/demo-input.js"></script>
+<script src="../js/demo-runtime.js"></script>
 <script src="../js/demo-model-cache.js"></script>
 <script>
     const params = new URLSearchParams(window.location.search);
@@ -531,9 +531,9 @@
     }
 
     const ensureModelLoaded = retryableDemoLoader(async () => {
-        if (typeof tf === 'undefined') throw new Error('The browser inference library did not load. Reload this page to retry.');
         renderWaiting('Loading the published vessel model...');
 
+        await loadDemoRuntime('tfjs-4-22-0', () => typeof globalThis.tf?.loadLayersModel === 'function');
         const metadataUrl = modelBaseUrl + 'metadata.json';
         const modelUrl = modelBaseUrl + 'model.json?v=' + modelRevision;
         const metadataResponse = await fetch(metadataUrl);
@@ -815,9 +815,8 @@
         renderWaiting('Waiting for a sample, upload, or live frame.');
     });
 
-    renderWaiting('Loading the published vessel model...');
+    renderWaiting('Waiting for a sample, upload, or live frame.');
     renderSampleGallery();
-    predictFromSample(sampleImages[0]);
 
     if ('ResizeObserver' in window) {
         const resizeObserver = new ResizeObserver(() => notifyParentHeight());
