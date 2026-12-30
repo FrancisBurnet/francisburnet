@@ -1,6 +1,7 @@
 """Run read-only browser smoke checks against the live site or local PHP preview."""
 
 import argparse
+from base64 import b64decode
 from csv import DictReader
 import json
 from math import isclose
@@ -391,6 +392,136 @@ def verify_demo_recovery(browser, origin):
             print(f"PASS {path}: CDN blocked, runtime and model retry, image uploads, camera deny/allow, and late cancellation")
         finally:
             ctx.close()
+
+
+def verify_video_uploads(browser, origin):
+    make_clip = """async (mimeType) => {
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 128;
+        const ctx = canvas.getContext('2d');
+        const stream = canvas.captureStream(0);
+        const track = stream.getVideoTracks()[0];
+        const recorder = new MediaRecorder(stream, {mimeType});
+        const bytes = new Promise((resolve, reject) => {
+            recorder.onerror = reject;
+            recorder.ondataavailable = ({data}) => {
+                const reader = new FileReader();
+                reader.onerror = reject;
+                reader.onload = () => resolve(reader.result.split(',')[1]);
+                reader.readAsDataURL(data);
+            };
+        });
+        const draw = (frame) => {
+            ctx.fillStyle = '#345987';
+            ctx.fillRect(0, 0, 128, 128);
+            ctx.fillStyle = '#e88a40';
+            ctx.fillRect(10 + frame * 2, 36, 50, 50);
+            track.requestFrame();
+        };
+        recorder.start();
+        try {
+            for (let frame = 0; frame < 20; frame++) {
+                draw(frame);
+                await new Promise(resolve => setTimeout(resolve, 85));
+            }
+            recorder.stop();
+            return await bytes;
+        } finally {
+            stream.getTracks().forEach(track => track.stop());
+        }
+    }"""
+    fixture_page = browser.new_page()
+    try:
+        assert fixture_page.goto(origin + "/").ok
+        fixtures = []
+        for extension, media_type in (("webm", "video/webm;codecs=vp8"), ("mp4", "video/mp4;codecs=avc1.42001f")):
+            payload = b64decode(fixture_page.evaluate(make_clip, media_type))
+            assert len(payload) > 1000, (extension, "Recording contained no video frames")
+            fixtures.append({"name": "fixture." + extension, "mimeType": media_type.split(";")[0], "buffer": payload})
+    finally:
+        fixture_page.close()
+
+    for path in ("/autonomous-driving-demo.php", "/vessel-demo.php"):
+        page = browser.new_page(viewport={"width": 320, "height": 844}, is_mobile=True, has_touch=True)
+        try:
+            sent, downloads = [], []
+            page.on("request", lambda r: sent.append(r.url) if r.method not in ("GET", "HEAD") or r.post_data else None)
+            page.on("websocket", lambda ws: sent.append(ws.url))
+            page.on("request", lambda r: downloads.append(r.url) if "/demo-runtime.php?" in r.url or "/assets/models/" in r.url else None)
+            assert page.goto(origin + path, wait_until="load").ok
+            demo = page.locator("iframe.live-demo-frame").content_frame
+            status = demo.get_by_role("status")
+            video_input = demo.locator("#videoInput")
+            video_btn = demo.get_by_role("button", name="Upload Video")
+            stop = demo.get_by_role("button", name="Stop Live Input")
+            video = demo.locator("#viewer video")
+            results = demo.locator("#predictionList")
+
+            bad_file = {"name": "bad.mp4", "mimeType": "video/mp4", "buffer": b"not a video"}
+            video_input.set_input_files(bad_file)
+            expect(status).to_contain_text("The video could not be decoded")
+            expect(video).to_have_count(0)
+            expect(stop).to_be_disabled()
+            expect(results).not_to_contain_text("% confidence")
+            assert not downloads, downloads
+
+            # Hold model metadata during preparation; Stop must not wait for inference to initialize.
+            model_url = re.compile(r"/assets/models/[^/]+/metadata\.json$")
+            pending = []
+            hold_model = lambda route: pending.append(route)
+            page.route(model_url, hold_model)
+            with page.expect_request(model_url):
+                video_input.set_input_files(fixtures[0])
+            expect(video).to_have_attribute("aria-label", "Uploaded video preview")
+            stop.press("Enter")
+            expect(video_btn).to_be_focused()
+            expect(video).to_have_count(0)
+            expect(status).to_contain_text("stopped")
+            assert len(pending) == 1
+            pending[0].continue_()
+            page.unroute(model_url, hold_model)
+
+            for fixture in fixtures:
+                video_input.set_input_files(fixture)
+                expect(status).to_have_text(re.compile(r"Uploaded video finished\. .*result:"), timeout=60_000)
+                assert video.evaluate("v => v.controls && v.ended && v.src.startsWith('blob:')")
+                expect(stop).to_be_enabled()
+                expect(results).to_contain_text("% confidence")
+            video.evaluate("v => { v.currentTime = 0; return v.play(); }")
+            expect(status).to_contain_text("Uploaded video inference running")
+            video.evaluate("v => v.pause()")
+            expect(status).to_contain_text("Uploaded video paused")
+            video.evaluate("v => v.play()")
+            expect(status).to_contain_text("Uploaded video inference running")
+            expect(status).to_contain_text("Uploaded video finished")
+            stop.press("Enter")
+            expect(video_btn).to_be_focused()
+            expect(video).to_have_count(0)
+            expect(results).not_to_contain_text("% confidence")
+
+            page.evaluate("""() => {
+                const win = document.querySelector('iframe.live-demo-frame').contentWindow;
+                const media = win.HTMLMediaElement.prototype;
+                const play = media.play;
+                media.play = function () {
+                    media.play = play;
+                    return win.Promise.reject(new win.DOMException('Autoplay blocked by test', 'NotAllowedError'));
+                };
+            }""")
+            video_input.set_input_files(fixtures[1])
+            expect(status).to_have_text(re.compile(r"Press Play in the video preview\. .*result:"))
+            assert video.evaluate("v => v.paused && v.controls")
+            expect(results).to_contain_text("% confidence")
+            video.evaluate("v => v.play()")
+            expect(status).to_contain_text("Uploaded video finished")
+            stop.press("Enter")
+            expect(video_btn).to_be_focused()
+            expect(video).to_have_count(0)
+            assert not sent, sent
+            assert page.evaluate("document.documentElement.scrollWidth === 320")
+            print(f"PASS {path}: invalid clip, MP4 and WebM, cancellation, pause/replay, autoplay fallback, and no media uploads")
+        finally:
+            page.close()
 
 
 def verify_demos(page, origin):
@@ -829,7 +960,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--url", default="https://francisburnet.com")
     parser.add_argument("--comparison", action="store_true", help="also test the driving input race and all three mask comparison models")
-    parser.add_argument("--media", action="store_true", help="also test model outages, image uploads, and simulated camera recovery")
+    parser.add_argument("--media", action="store_true", help="also test model outages, file uploads, and simulated camera recovery")
     args = parser.parse_args()
     origin = args.url.rstrip("/")
     with sync_playwright() as playwright:
@@ -855,6 +986,7 @@ def main():
             verify_mask_comparison(page, origin)
         if args.media:
             verify_demo_recovery(browser, origin)
+            verify_video_uploads(browser, origin)
         browser.close()
 
 
