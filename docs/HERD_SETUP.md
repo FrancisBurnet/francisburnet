@@ -13,6 +13,8 @@ Verified local Herd state:
 - On December 30, 2026, Windows canceled Herd's elevation for the site link and certificate trust. The CLI printed a success footer despite those failures; the project link and hosts entry were absent and the hostname did not resolve. The relocated project was verified instead with a loopback PHP 8.4 preview.
 - Use the project-specific link command below when elevation is available, then verify the actual target using `herd links` and a request to `https://francisburnet.test/`.
 
+The relocated checkout at `X:\Dev\FrancisBurnetCom` now tracks the reviewed GitHub `main`. The baseline was advanced without changing working files. Local course, model, and submission edits remain outside releases unless reviewed explicitly; do not stage the entire worktree. The public route wrappers and fallback images were checked against production before reconciling their source in Git.
+
 ## Preferred Local URL
 
 Use this as the main local development URL for the new domain root:

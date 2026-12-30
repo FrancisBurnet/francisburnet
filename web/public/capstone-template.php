@@ -4,11 +4,14 @@ $currentPage = 'Incremental Capstone';
 require_once __DIR__ . '/../includes/header.php';
 require_once __DIR__ . '/../includes/nav.php';
 ?>
-<main class="container py-5">
+<main id="main-content" class="container py-5" tabindex="-1">
     <?php
-    $heroTitle = 'Capstone Session Infographic';
+    $heroEyebrow = 'Capstone';
+    $heroTitle = 'Capstone Session Overview';
+    $heroSubtitle = 'A reusable layout for problem statements, notebook evidence, outputs, and supporting artifacts when a capstone page is still being finalized.';
+    $heroImagePath = 'assets/images/hero-capstone-default.png';
     $heroCaption = 'Session-specific blueprint covering objective, requirement order, PHP presentation, and outputs.';
-    $heroImageAlt = 'Capstone template infographic placeholder';
+    $heroImageAlt = 'Modern AI engineering workspace used as a generic capstone hero image';
     require __DIR__ . '/../includes/page-hero.php';
     ?>
 

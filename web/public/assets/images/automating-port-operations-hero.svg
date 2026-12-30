@@ -34,7 +34,7 @@
     <text x="34" y="56" fill="#ffffff" font-family="Inter, Arial, sans-serif" font-size="30" font-weight="700">Model lanes</text>
     <text x="34" y="118" fill="#ffffff" font-family="Inter, Arial, sans-serif" font-size="64" font-weight="800">Custom CNN</text>
     <text x="34" y="170" fill="#dff6ef" font-family="Inter, Arial, sans-serif" font-size="30" font-weight="600">Baseline 44.30%</text>
-    <text x="34" y="220" fill="#dff6ef" font-family="Inter, Arial, sans-serif" font-size="30" font-weight="600">Transfer 86.32%</text>
+    <text x="34" y="220" fill="#dff6ef" font-family="Inter, Arial, sans-serif" font-size="30" font-weight="600">Transfer 84.33%</text>
   </g>
   <g transform="translate(690,610)">
     <rect x="0" y="0" width="740" height="500" rx="40" fill="#ffffff" opacity="0.10" stroke="#ffffff" stroke-opacity="0.16"/>
