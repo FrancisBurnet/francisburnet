@@ -365,7 +365,11 @@ def verify_demos(page, origin):
             expect(status).to_contain_text("Choose a sample")
             expect(demo.get_by_role("heading", level=1)).to_have_text("ResNet50 Mask Classifier")
             assert urlsplit(page.get_by_role("link", name="Try Lightweight Benchmark").get_attribute("href")).query == "engine=tm"
-            demo.locator(".sample-card").first.press("Enter")
+            with page.expect_response(re.compile(r"/assets/models/session-10-capstone-resnet50-fp16/model\.json\?v=[a-f0-9]{12}$")) as packed:
+                demo.locator(".sample-card").first.press("Enter")
+            assert packed.value.ok
+            assert any(weight.get("quantization", {}).get("dtype") == "float16"
+                       for group in packed.value.json()["weightsManifest"] for weight in group["weights"])
         expect(status).to_have_text(RESULT, timeout=60_000)
         first = demo.locator(".sample-card").first
         expect(first).to_have_attribute("aria-pressed", "true")

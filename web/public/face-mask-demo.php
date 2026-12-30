@@ -14,7 +14,7 @@ $capstonePageUrl = 'capstone-session-10.php';
     <section class="content-card p-4 p-lg-5 mb-4">
         <span class="artifact-label d-inline-block mb-2">Live Demo</span>
         <h1 class="section-title">3-Class Face Mask Demo Viewer</h1>
-        <p>Run the published ResNet50 classifier with a built-in sample, your own image, or a webcam. The first run downloads about 94 MB of model files. The separate Teachable Machine benchmark is about 2 MB and may produce different predictions.</p>
+        <p>Run the published ResNet50 classifier with a built-in sample, your own image, or a webcam. The first run downloads about 47 MB of model files. The separate Teachable Machine benchmark is about 2 MB and may produce different predictions.</p>
         <p class="mb-0">Your files and camera frames stay in your browser. <a href="privacy.php#demo-privacy">Demo privacy details</a></p>
     </section>
 

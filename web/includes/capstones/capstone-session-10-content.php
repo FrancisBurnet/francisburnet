@@ -9,14 +9,9 @@ $projectPdfPath = $capstoneRoot . '/Capstone_Session_10.pdf';
 $requirementsPath = $capstoneRoot . '/requirements/capstone_session_10_requirements.md';
 $notebookPath = $capstoneRoot . '/capstone_session_10.ipynb';
 $summaryPath = $capstoneRoot . '/outputs/session_10_summary.json';
-$capstoneExportSummaryPath = $capstoneRoot . '/outputs/session_10_capstone_tfjs_export.json';
 $summaryData = json_decode((string) file_get_contents(project_artifact_fs_path($summaryPath)), true) ?: [];
-$capstoneExportSummaryData = file_exists(project_artifact_fs_path($capstoneExportSummaryPath))
-    ? json_decode((string) file_get_contents(project_artifact_fs_path($capstoneExportSummaryPath)), true)
-    : [];
-$capstoneExportSummaryData = is_array($capstoneExportSummaryData) ? $capstoneExportSummaryData : [];
 $bestModel = (string) ($summaryData['best_model']['model'] ?? 'Best model');
-$capstoneExportAccuracy = (float) ($capstoneExportSummaryData['test_accuracy'] ?? $summaryData['best_model']['test_accuracy'] ?? 0.0);
+$courseAccuracy = $summaryData['best_model']['test_accuracy'] ?? null;
 
 $heroImagePath = 'assets/images/face-mask-detection-hero.png';
 $heroEyebrow = 'Deep Learning';
@@ -115,7 +110,6 @@ $teachableMachineProjectUrl = 'https://teachablemachine.withgoogle.com/train/ima
 $teachableMachineGuideUrl = 'https://teachablemachine.withgoogle.com/';
 $teachableMachineDemoUrl = '/assets/demos/session-10-maskdetector.html';
 $teachableMachineHostedModelUrl = '/assets/models/session-10-tm/';
-$capstoneModelUrl = '/assets/models/session-10-capstone-resnet50/';
 $teachableMachineDemoEmbedUrl = $teachableMachineDemoUrl . '?' . http_build_query([
     'engine' => 'tm',
     'model' => $teachableMachineHostedModelUrl,
@@ -124,7 +118,6 @@ $teachableMachineDemoEmbedUrl = $teachableMachineDemoUrl . '?' . http_build_quer
 ], '', '&', PHP_QUERY_RFC3986);
 $capstoneDemoEmbedUrl = $teachableMachineDemoUrl . '?' . http_build_query([
     'engine' => 'capstone',
-    'model' => $capstoneModelUrl,
     'eyebrow' => 'Our Model',
     'title' => 'Capstone ResNet50 Demo',
 ], '', '&', PHP_QUERY_RFC3986);
@@ -158,7 +151,7 @@ $capstoneDemoEmbedUrl = $teachableMachineDemoUrl . '?' . http_build_query([
             <div class="artifact-card p-3 mt-3">
                 <span class="artifact-label mb-2">Our Model</span>
                 <h3 class="h5"><?php echo htmlspecialchars($bestModel, ENT_QUOTES, 'UTF-8'); ?> Browser Export</h3>
-                <p class="mb-3">This panel uses the actual Session 10 ResNet50 transfer-learning export. The current browser-ready checkpoint tested at <?php echo htmlspecialchars((string) round($capstoneExportAccuracy, 4), ENT_QUOTES, 'UTF-8'); ?>, so visitors can compare the hosted model against the capstone weights directly on the same page.</p>
+                <p class="mb-3">The browser runs the Session 10 ResNet50 with packed weights.<?php if ($bestModel === 'ResNet50' && is_numeric($courseAccuracy)): ?> The original course evaluation recorded <?php echo number_format((float) $courseAccuracy * 100, 2); ?>% test accuracy.<?php endif; ?> Compare both classifiers using the same inputs on this page.</p>
                 <div class="artifact-actions">
                     <a class="btn btn-outline-dark" href="<?php echo htmlspecialchars(project_artifact_absolute_url($notebookPath, false, true), ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noreferrer">Open Notebook</a>
                     <a class="btn btn-outline-dark" href="<?php echo htmlspecialchars(project_artifact_absolute_url($summaryPath, false, true), ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noreferrer">Open Saved Metrics</a>
