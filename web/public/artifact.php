@@ -42,7 +42,7 @@ function normalized_return_target(string $candidate): ?string
 
 function artifact_back_url(): string
 {
-    $requestedReturn = isset($_GET['return']) ? trim((string) $_GET['return']) : '';
+    $requestedReturn = is_string($_GET['return'] ?? null) ? trim($_GET['return']) : '';
     $normalizedReturn = normalized_return_target($requestedReturn);
     if ($normalizedReturn !== null) {
         return $normalizedReturn;
@@ -86,7 +86,7 @@ function artifact_back_context(string $backUrl, array $capstoneProjects, array $
             'isCapstone' => false,
         ];
     }
-    $backFile = $backPath ? basename($backPath) : $backUrl;
+    $backFile = $backPath ?: '';
 
     foreach ($capstoneProjects as $project) {
         if (($project['href'] ?? '') === $backFile) {
@@ -123,6 +123,67 @@ function artifact_back_context(string $backUrl, array $capstoneProjects, array $
         'href' => 'incremental-capstone.php',
         'isCapstone' => true,
     ];
+}
+
+function artifact_failure(int $status, string $message): never
+{
+    http_response_code($status);
+    header('Cache-Control: no-store');
+    $mode = is_string($_GET['mode'] ?? null) ? strtolower(trim($_GET['mode'])) : '';
+    if ($mode !== 'view' || ($_GET['download'] ?? null) === '1') {
+        header('Content-Type: text/plain; charset=utf-8');
+        exit($message);
+    }
+
+    require __DIR__ . '/../includes/config.php';
+    $back = artifact_back_context(artifact_back_url(), $capstoneProjects, $publishedProjects, $navItems);
+    $pageTitle = 'Artifact unavailable | Francis Burnet';
+    $pageDescription = 'Return to the project or browse the portfolio for its available artifacts.';
+    $pageRobots = 'noindex, nofollow';
+    $embed = ($_GET['embed'] ?? null) === '1';
+    header('Content-Type: text/html; charset=utf-8');
+    if ($embed) {
+        header('X-Frame-Options: SAMEORIGIN');
+        header('X-Content-Type-Options: nosniff');
+        ?>
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Artifact unavailable | Francis Burnet</title>
+    <link rel="stylesheet" href="/bootstrap-5-3-3.php?asset=css">
+</head>
+<body>
+<main class="p-3">
+        <?php
+    } else {
+        require __DIR__ . '/../includes/header.php';
+        require __DIR__ . '/../includes/nav.php';
+        ?>
+<main id="main-content" class="container py-5" tabindex="-1">
+    <section class="content-card p-4 p-lg-5" aria-labelledby="artifact-unavailable-heading">
+        <?php
+    }
+    ?>
+        <h1 id="artifact-unavailable-heading" class="h2">Artifact unavailable</h1>
+        <p><?php echo htmlspecialchars($message, ENT_QUOTES, 'UTF-8'); ?></p>
+        <div class="d-flex flex-wrap gap-2">
+            <a class="btn btn-primary" href="<?php echo htmlspecialchars($back['href'], ENT_QUOTES, 'UTF-8'); ?>" target="_top">Back to <?php echo htmlspecialchars($back['label'], ENT_QUOTES, 'UTF-8'); ?></a>
+            <a class="btn btn-outline-dark" href="/projects.php" target="_top">Browse projects</a>
+        </div>
+    <?php if (!$embed): ?>
+    </section>
+    <?php endif; ?>
+</main>
+    <?php if ($embed): ?>
+</body>
+</html>
+    <?php else: ?>
+        <?php require __DIR__ . '/../includes/footer.php'; ?>
+    <?php endif;
+    exit;
 }
 
 function artifact_inline_markup(string $text): string
@@ -256,24 +317,21 @@ $capstoneRoot = $projectRoot ? realpath($projectRoot . DIRECTORY_SEPARATOR . 'In
 $projectsRoot = $projectRoot ? realpath($projectRoot . DIRECTORY_SEPARATOR . 'Projects') : false;
 
 if (!$projectRoot || !$capstoneRoot || !$projectsRoot) {
-    http_response_code(500);
-    exit('Project roots are not available.');
+    artifact_failure(500, 'Project files are temporarily unavailable.');
 }
 
-$relativePath = isset($_GET['path']) ? trim((string) $_GET['path']) : '';
+$relativePath = is_string($_GET['path'] ?? null) ? trim($_GET['path']) : '';
 $relativePath = str_replace('\\', '/', $relativePath);
 $relativePath = ltrim($relativePath, '/');
 
-if ($relativePath === '' || str_contains($relativePath, '..')) {
-    http_response_code(400);
-    exit('Invalid artifact path.');
+if ($relativePath === '' || str_contains($relativePath, '..') || str_contains($relativePath, "\0")) {
+    artifact_failure(400, 'This link does not identify an artifact.');
 }
 
 $targetPath = realpath($projectRoot . DIRECTORY_SEPARATOR . $relativePath);
 
 if (!$targetPath || !is_file($targetPath)) {
-    http_response_code(404);
-    exit('Artifact not found.');
+    artifact_failure(404, 'This file may have moved or may no longer be published.');
 }
 
 $allowedRootPrefixes = [
@@ -290,8 +348,7 @@ foreach ($allowedRootPrefixes as $allowedRootPrefix) {
 }
 
 if (!$isAllowedArtifact) {
-    http_response_code(403);
-    exit('Artifact access denied.');
+    artifact_failure(403, 'This file is not available in the artifact viewer.');
 }
 
 $extension = strtolower((string) pathinfo($targetPath, PATHINFO_EXTENSION));
@@ -309,8 +366,7 @@ $allowedExtensions = [
 ];
 
 if (!in_array($extension, $allowedExtensions, true)) {
-    http_response_code(403);
-    exit('Artifact type is not allowed.');
+    artifact_failure(403, 'This file is not available in the artifact viewer.');
 }
 
 $mimeMap = [
@@ -327,7 +383,7 @@ $mimeMap = [
 ];
 
 $contentType = $mimeMap[$extension] ?? 'application/octet-stream';
-$mode = isset($_GET['mode']) ? strtolower(trim((string) $_GET['mode'])) : '';
+$mode = is_string($_GET['mode'] ?? null) ? strtolower(trim($_GET['mode'])) : '';
 $embed = isset($_GET['embed']) && $_GET['embed'] === '1';
 $download = isset($_GET['download']) && $_GET['download'] === '1';
 $viewerScript = '';

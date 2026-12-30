@@ -110,6 +110,55 @@ def verify_index_boundaries(page, origin, robots):
     print("PASS discoverable noindex directives on artifact, sample, and embed routes")
 
 
+def verify_error_recovery(page, origin):
+    browser_width = 320
+    page.set_viewport_size({"width": browser_width, "height": 844})
+    parent = "/autonomous-driving-capstone.php#crash-record-charts"
+    missing = origin + "/artifact.php?" + urlencode({
+        "path": "Projects/portfolio-smoke-missing-artifact.csv", "mode": "view", "return": parent,
+    })
+    response = page.goto(missing)
+    assert response.status == 404 and "noindex" in response.headers["x-robots-tag"]
+    assert response.headers["cache-control"] == "no-store"
+    heading = page.get_by_role("heading", name="Artifact unavailable", exact=True)
+    expect(heading).to_be_visible()
+    skip_link = page.get_by_role("link", name="Skip to main content")
+    skip_link.focus()
+    expect(skip_link).to_be_focused()
+    page.keyboard.press("Enter")
+    expect(page.get_by_role("main")).to_be_focused()
+    assert page.evaluate("document.documentElement.scrollWidth") == browser_width
+    page.get_by_role("link", name=re.compile("Back to Autonomous Driving")).press("Enter")
+    expect(page).to_have_url(origin + parent)
+
+    embedded = page.goto(missing + "&embed=1")
+    assert embedded.status == 404
+    expect(heading).to_be_visible()
+    assert page.locator("header").count() == 0
+    expect(page.get_by_role("link", name="Browse projects")).to_have_attribute("target", "_top")
+
+    invalid = page.request.get(origin + "/artifact.php?mode=view&path%5B%5D=bad")
+    assert invalid.status == 400 and "Artifact unavailable" in invalid.text()
+    raw = page.request.get(missing + "&download=1")
+    assert raw.status == 404 and raw.headers["content-type"].startswith("text/plain")
+    assert "content-disposition" not in raw.headers
+
+    if origin == "https://francisburnet.com":
+        broken = origin + "/portfolio-smoke/unavailable-page"
+        response = page.goto(broken, wait_until="load")
+        assert response.status == 404 and page.url == broken
+        expect(page.locator('meta[name="robots"]')).to_have_attribute("content", "noindex, follow")
+        expect(page.get_by_role("heading", name="Page not found", exact=True)).to_be_visible()
+        assert page.evaluate("document.documentElement.scrollWidth") == browser_width
+        home_link = page.get_by_role("link", name="Francis Burnet", exact=True)
+        home_link.focus()
+        expect(home_link).to_be_focused()
+        page.get_by_role("link", name="Browse projects").press("Enter")
+        expect(page).to_have_url(origin + "/projects.php")
+        print("PASS Plesk 404 status, responsive recovery links, and keyboard navigation")
+    print("PASS unavailable artifact preview, embedded and raw error responses, and keyboard return")
+
+
 def verify_share_metadata(page, origin, robots):
     routes = {
         "/": "portfolio", "/about.php": "portfolio", "/projects.php": "portfolio",
@@ -968,6 +1017,7 @@ def main():
         page = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
         robots = verify_pages(page, origin)
         verify_index_boundaries(page, origin, robots)
+        verify_error_recovery(page, origin)
         verify_share_metadata(page, origin, robots)
         verify_capstone_evidence(page, origin)
         verify_playground_handoff(page, origin)
