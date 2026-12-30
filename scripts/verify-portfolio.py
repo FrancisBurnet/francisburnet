@@ -1,6 +1,7 @@
 """Run read-only browser smoke checks against the live site or local PHP preview."""
 
 import argparse
+import json
 from math import isclose
 import re
 from urllib.parse import parse_qs, urlencode, urlsplit
@@ -152,6 +153,41 @@ def verify_project_banners(page, origin):
     print("PASS project banners: mobile WebP selection, visible copy, and page reflow")
 
 
+def verify_datasets_and_profile(page, origin):
+    page.set_viewport_size({"width": 320, "height": 844})
+    assert page.goto(origin + "/#datasets", wait_until="load").ok
+    datasets = page.locator("#datasets")
+    links = datasets.get_by_role("link", name=re.compile(r"^(Preview CSV|Read attribution)\s*:"))
+    expect(links).to_have_count(8)
+    expect(datasets.get_by_role("link", name=re.compile(r"^View capstone\s*:"))).to_have_count(8)
+    for link in links.all():
+        href = link.get_attribute("href")
+        assert page.request.head(origin + "/" + href, timeout=12_000).status == 200, href
+    datasets.get_by_role("link", name=re.compile(r"^Preview CSV\s*: Movie Ratings$")).press("Enter")
+    expect(page.get_by_role("table", name=re.compile("CSV preview"))).to_be_visible()
+    page.get_by_role("link", name="Back to Portfolio").press("Enter")
+    expect(page).to_have_url(origin + "/#datasets")
+    assert page.evaluate("document.documentElement.scrollWidth === 320")
+
+    assert page.goto(origin + "/contact.php").ok
+    profile_link = page.get_by_role("main").get_by_role("link", name="Francis Burnet on GitHub")
+    github_profile = profile_link.get_attribute("href")
+    assert github_profile == "https://github.com/FrancisBurnet"
+    expect(page.get_by_role("main").get_by_role("link", name="hello@francisburnet.com")).to_have_attribute(
+        "href", "mailto:hello@francisburnet.com"
+    )
+    profile_url = origin + "/who-is-francis-burnet.php"
+    assert page.goto(profile_url).ok
+    profile = json.loads(page.locator('script[type="application/ld+json"]').text_content())
+    assert profile["@type"] == "ProfilePage" and profile["url"] == profile_url
+    person = profile["mainEntity"]
+    assert person["@type"] == "Person" and person["name"] == "Francis Burnet"
+    assert person["sameAs"] == [github_profile]
+    expect(page.get_by_role("img", name="Francis Burnet headshot").first).to_be_visible()
+    assert page.request.head(person["image"]).ok
+    print("PASS dataset links, keyboard preview return, contact links, and profile structured data")
+
+
 def verify_mask_comparison(page, origin):
     page.set_viewport_size({"width": 320, "height": 844})
     response = page.goto(origin + "/session-10-mask-test.php", wait_until="domcontentloaded")
@@ -197,6 +233,7 @@ def main():
         verify_pages(page, origin)
         verify_case_studies(page, origin)
         verify_project_banners(page, origin)
+        verify_datasets_and_profile(page, origin)
         verify_demos(page, origin)
         if args.comparison:
             verify_mask_comparison(page, origin)

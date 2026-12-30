@@ -77,6 +77,13 @@ function artifact_back_url(): string
 function artifact_back_context(string $backUrl, array $capstoneProjects, array $publishedProjects, array $navItems): array
 {
     $backPath = parse_url($backUrl, PHP_URL_PATH);
+    if ($backPath === 'index.php') {
+        return [
+            'label' => 'Portfolio',
+            'href' => '/' . substr($backUrl, strlen('index.php')),
+            'isCapstone' => false,
+        ];
+    }
     $backFile = $backPath ? basename($backPath) : $backUrl;
 
     foreach ($capstoneProjects as $project) {

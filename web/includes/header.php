@@ -16,6 +16,7 @@ $pageRobots = trim((string) ($pageRobots ?? ''));
 $themeColor = $themeColor ?? '#050d1a';
 $socialImagePath = ltrim((string) ($socialImagePath ?? 'assets/images/fb-monogram.png'), '/');
 $socialImageUrl = $socialImageUrl ?? $siteBaseUrl . '/' . $socialImagePath;
+$socialImageAlt = $socialImageAlt ?? 'Francis Burnet monogram';
 $headExtras = $headExtras ?? '';
 $baseHref = $baseHref ?? '';
 $stylesPathCandidates = [
@@ -103,11 +104,12 @@ if (!headers_sent()) {
     <meta property="og:type" content="website">
     <meta property="og:url" content="<?php echo htmlspecialchars($canonicalUrl, ENT_QUOTES, 'UTF-8'); ?>">
     <meta property="og:image" content="<?php echo htmlspecialchars($socialImageUrl, ENT_QUOTES, 'UTF-8'); ?>">
-    <meta property="og:image:alt" content="Francis Burnet monogram">
+    <meta property="og:image:alt" content="<?php echo htmlspecialchars($socialImageAlt, ENT_QUOTES, 'UTF-8'); ?>">
     <meta name="twitter:card" content="summary">
     <meta name="twitter:title" content="<?php echo htmlspecialchars($pageTitle, ENT_QUOTES, 'UTF-8'); ?>">
     <meta name="twitter:description" content="<?php echo htmlspecialchars($pageDescription, ENT_QUOTES, 'UTF-8'); ?>">
     <meta name="twitter:image" content="<?php echo htmlspecialchars($socialImageUrl, ENT_QUOTES, 'UTF-8'); ?>">
+    <meta name="twitter:image:alt" content="<?php echo htmlspecialchars($socialImageAlt, ENT_QUOTES, 'UTF-8'); ?>">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">

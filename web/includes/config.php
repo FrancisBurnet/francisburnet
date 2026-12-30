@@ -527,6 +527,7 @@ $legalItems = [
 $contactEmail = 'hello@francisburnet.com';
 $contactLinkedInUrl = 'https://linkedin.com/in/francisburnet';
 $contactLinkedInLabel = 'linkedin.com/in/francisburnet';
+$contactGitHubUrl = 'https://github.com/FrancisBurnet';
 $contactMailingAddress = 'PO Box 1381, Bellmawr, NJ 08099';
 
 $githubNotebookBaseUrl = 'https://github.com/FrancisBurnet/francisburnet/blob/main/';

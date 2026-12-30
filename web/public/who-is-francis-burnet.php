@@ -2,6 +2,27 @@
 require_once __DIR__ . '/../includes/config.php';
 $currentPage = 'About';
 $currentSubPage = 'Who Is Francis Burnet';
+$profileUrl = rtrim($siteBaseUrl, '/') . '/who-is-francis-burnet.php';
+$profileImageUrl = rtrim($siteBaseUrl, '/') . '/' . $headerHeadshotPath;
+$profileSchema = [
+    '@context' => 'https://schema.org',
+    '@type' => 'ProfilePage',
+    'url' => $profileUrl,
+    'mainEntity' => [
+        '@type' => 'Person',
+        '@id' => $profileUrl . '#francis-burnet',
+        'name' => $siteName,
+        'url' => $profileUrl,
+        'image' => $profileImageUrl,
+        'sameAs' => [$contactGitHubUrl],
+    ],
+];
+$socialImageUrl = $profileImageUrl;
+$socialImageAlt = $headerHeadshotAlt;
+$headExtras = '<script type="application/ld+json">' . json_encode(
+    $profileSchema,
+    JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_THROW_ON_ERROR
+) . '</script>';
 require_once __DIR__ . '/../includes/header.php';
 require_once __DIR__ . '/../includes/nav.php';
 ?>
@@ -26,10 +47,11 @@ require_once __DIR__ . '/../includes/nav.php';
                     <a class="btn btn-primary" href="projects.php">View Projects</a>
                     <a class="btn btn-outline-dark" href="certificates.php">View Certificates</a>
                     <a class="btn btn-outline-dark" href="contact.php">Contact Me</a>
+                    <a class="btn btn-outline-dark" href="<?php echo htmlspecialchars($contactGitHubUrl, ENT_QUOTES, 'UTF-8'); ?>">Francis Burnet on GitHub</a>
                 </div>
             </div>
             <div class="bio-photo-card">
-                <img src="assets/images/francis-burnet-portrait.webp" width="400" height="400" alt="Francis Burnet headshot" loading="lazy" decoding="async">
+                <img src="<?php echo htmlspecialchars($headerHeadshotPath, ENT_QUOTES, 'UTF-8'); ?>" width="400" height="400" alt="<?php echo htmlspecialchars($headerHeadshotAlt, ENT_QUOTES, 'UTF-8'); ?>" loading="lazy" decoding="async">
             </div>
         </div>
     </section>

@@ -2,6 +2,17 @@
 require_once __DIR__ . '/../includes/config.php';
 require_once __DIR__ . '/../includes/port-operations-results.php';
 $vesselComparison = port_operations_comparison();
+$datasetRoot = 'Incremental Capstones/';
+$portfolioDatasets = [
+    ['NSMES1988 health survey', 'Data cleaning and exploratory analysis', 'capstone-1.php', 'Applied Data Science with Python/Capstone 1/NSMES1988.csv'],
+    ['Florida Bike Rentals', 'Demand forecasting', 'capstone-session-5.php', 'Machine Learning Using Python/Capstone Session 5/FloridaBikeRentals.csv'],
+    ['Adult Census Income', 'Income classification', 'capstone-session-6.php', 'Machine Learning Using Python/Capstone Session 6/adultcensusincome.csv'],
+    ['Credit Card Customer Data', 'Customer segmentation', 'capstone-session-7.php', 'Machine Learning Using Python/Capstone Session 7/CC GENERAL.csv'],
+    ['Movie Ratings', 'Collaborative filtering', 'capstone-session-8.php', 'Machine Learning Using Python/Capstone Session 8/ratings.csv'],
+    ['Bank Customer Churn', 'Neural-network classification', 'capstone-session-9.php', 'Deep Learning Specialization/Capstone Session 9/Churn_Modeling.csv'],
+    ['Face Mask Images', 'Three-class image classification', 'capstone-session-10.php', 'Deep Learning Specialization/Capstone Session 10/requirements/DATASET_CREDITS.md'],
+    ['Grammar and Product Reviews', 'Text classification', 'capstone-session-11.php', 'Deep Learning Specialization/Capstone Session 11/outputs/GrammarandProductReviews_converted.csv'],
+];
 $currentPage = 'Home';
 require_once __DIR__ . '/../includes/header.php';
 require_once __DIR__ . '/../includes/nav.php';
@@ -290,88 +301,30 @@ require_once __DIR__ . '/../includes/nav.php';
         </div>
     </section>
 
-    <!-- ── Datasets on GitHub ──────────────────────────────────────────────── -->
-    <section class="content-card p-4 p-lg-5 mb-4">
+    <section id="datasets" class="content-card p-4 p-lg-5 mb-4" aria-labelledby="datasets-heading">
         <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
-            <h2 class="section-title mb-0">Datasets Hosted on GitHub</h2>
-            <a class="btn btn-sm btn-outline-dark"
-               href="https://github.com/FrancisBurnet/francisburnet/tree/main/Incremental%20Capstones"
-               target="_blank" rel="noopener">Browse repo ↗</a>
+            <h2 class="section-title mb-0" id="datasets-heading">Datasets and Sources</h2>
+            <a class="btn btn-sm btn-outline-dark" href="https://github.com/FrancisBurnet/francisburnet/tree/main/Incremental%20Capstones">Browse Capstones on GitHub</a>
         </div>
-        <p class="mb-4">All datasets are version-controlled directly in the GitHub repo alongside their notebooks. Image data uses Git LFS — notebook clones pull full binary data automatically, no manual download step.</p>
-
-        <div class="table-responsive">
-            <table class="table table-sm table-hover align-middle mb-0">
-                <caption class="visually-hidden">Dataset inventory for the published capstones, including task type and linked source location.</caption>
-                <thead class="table-dark">
-                    <tr>
-                        <th>Dataset</th>
-                        <th>Rows / Size</th>
-                        <th>Task</th>
-                        <th>Capstone</th>
-                        <th></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td><strong>NSMES1988 (Health Survey)</strong></td>
-                        <td>Multi-year survey · health + socioeconomic</td>
-                        <td>EDA / Regression / Classification</td>
-                        <td>Sessions 1–4 — Applied Data Science</td>
-                        <td><a href="https://github.com/FrancisBurnet/francisburnet/blob/main/Incremental%20Capstones/Applied%20Data%20Science%20with%20Python/Capstone%201/NSMES1988.csv" target="_blank" rel="noopener" class="btn btn-xs btn-link p-0">↗</a></td>
-                    </tr>
-                    <tr>
-                        <td><strong>Florida Bike Rentals</strong></td>
-                        <td>17,379 rows · weather + time features</td>
-                        <td>Regression (Random Forest / Linear)</td>
-                        <td>Session 5 — Machine Learning</td>
-                        <td><a href="https://github.com/FrancisBurnet/francisburnet/blob/main/Incremental%20Capstones/Machine%20Learning%20Using%20Python/Capstone%20Session%205/FloridaBikeRentals.csv" target="_blank" rel="noopener" class="btn btn-xs btn-link p-0">↗</a></td>
-                    </tr>
-                    <tr>
-                        <td><strong>Adult Census Income</strong></td>
-                        <td>48,842 rows · 14 features</td>
-                        <td>Binary Classification (DT / LR / RF)</td>
-                        <td>Session 6 — Machine Learning</td>
-                        <td><a href="https://github.com/FrancisBurnet/francisburnet/blob/main/Incremental%20Capstones/Machine%20Learning%20Using%20Python/Capstone%20Session%206/adultcensusincome.csv" target="_blank" rel="noopener" class="btn btn-xs btn-link p-0">↗</a></td>
-                    </tr>
-                    <tr>
-                        <td><strong>Credit Card (CC General)</strong></td>
-                        <td>Transactional · spending features</td>
-                        <td>Clustering / Unsupervised (K-Means, PCA)</td>
-                        <td>Session 7 — Machine Learning</td>
-                        <td><a href="https://github.com/FrancisBurnet/francisburnet/blob/main/Incremental%20Capstones/Machine%20Learning%20Using%20Python/Capstone%20Session%207/CC%20GENERAL.csv" target="_blank" rel="noopener" class="btn btn-xs btn-link p-0">↗</a></td>
-                    </tr>
-                    <tr>
-                        <td><strong>Movies &amp; Ratings</strong></td>
-                        <td>User–item rating matrix</td>
-                        <td>Collaborative Filtering / Recommendation</td>
-                        <td>Session 8 — Machine Learning</td>
-                        <td><a href="https://github.com/FrancisBurnet/francisburnet/tree/main/Incremental%20Capstones/Machine%20Learning%20Using%20Python/Capstone%20Session%208" target="_blank" rel="noopener" class="btn btn-xs btn-link p-0">↗</a></td>
-                    </tr>
-                    <tr>
-                        <td><strong>Churn Modeling</strong></td>
-                        <td>10,000 rows · customer demographics + account</td>
-                        <td>Binary Classification (ANN)</td>
-                        <td>Session 9 — Deep Learning</td>
-                        <td><a href="https://github.com/FrancisBurnet/francisburnet/blob/main/Incremental%20Capstones/Deep%20Learning%20Specialization/Capstone%20Session%209/Churn_Modeling.csv" target="_blank" rel="noopener" class="btn btn-xs btn-link p-0">↗</a></td>
-                    </tr>
-                    <tr>
-                        <td><strong>Face Mask Images</strong></td>
-                        <td>~12,000 images · 3 classes · Git LFS</td>
-                        <td>Image Classification (EfficientNetB0 / ResNet50)</td>
-                        <td>Session 10 — Deep Learning</td>
-                        <td><a href="https://github.com/FrancisBurnet/francisburnet/tree/main/Incremental%20Capstones/Deep%20Learning%20Specialization/Capstone%20Session%2010" target="_blank" rel="noopener" class="btn btn-xs btn-link p-0">↗</a></td>
-                    </tr>
-                    <tr>
-                        <td><strong>Grammar &amp; Product Reviews</strong></td>
-                        <td>Text corpus · product review sentences</td>
-                        <td>Sentiment Analysis (LSTM / NLP)</td>
-                        <td>Session 11 — Deep Learning</td>
-                        <td><a href="https://github.com/FrancisBurnet/francisburnet/tree/main/Incremental%20Capstones/Deep%20Learning%20Specialization/Capstone%20Session%2011" target="_blank" rel="noopener" class="btn btn-xs btn-link p-0">↗</a></td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
+        <p class="mb-4">Selected datasets and attribution from the capstone series.</p>
+        <ul class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3 list-unstyled mb-0">
+            <?php foreach ($portfolioDatasets as [$dataset, $task, $caseStudy, $sourcePath]): ?>
+                <?php
+                $previewUrl = project_artifact_url($datasetRoot . $sourcePath, true, false, 'index.php#datasets');
+                $sourceLabel = str_ends_with($sourcePath, '.md') ? 'Read attribution' : 'Preview CSV';
+                ?>
+                <li class="col">
+                    <div class="artifact-card p-3 h-100">
+                        <h3 class="h5 mb-1"><?php echo htmlspecialchars($dataset, ENT_QUOTES, 'UTF-8'); ?></h3>
+                        <p class="mb-2"><?php echo htmlspecialchars($task, ENT_QUOTES, 'UTF-8'); ?></p>
+                        <div class="d-flex flex-wrap gap-3">
+                            <a href="<?php echo htmlspecialchars($previewUrl, ENT_QUOTES, 'UTF-8'); ?>"><?php echo $sourceLabel; ?><span class="visually-hidden">: <?php echo htmlspecialchars($dataset, ENT_QUOTES, 'UTF-8'); ?></span></a>
+                            <a href="<?php echo htmlspecialchars($caseStudy, ENT_QUOTES, 'UTF-8'); ?>">View capstone<span class="visually-hidden">: <?php echo htmlspecialchars($dataset, ENT_QUOTES, 'UTF-8'); ?></span></a>
+                        </div>
+                    </div>
+                </li>
+            <?php endforeach; ?>
+        </ul>
     </section>
 
     <!-- ── Interactive Playgrounds ────────────────────────────────────────── -->
