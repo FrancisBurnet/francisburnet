@@ -81,6 +81,8 @@ The public crawl passed all 29 sitemap pages for HTTP 200, unique titles and des
 
 The certificate gallery's 16 unique image and PDF links returned 200. The three featured projects' 46 artifact links returned 200 after replacing unsupported archive links with dataset attribution and retaining the working PDF writeup. HTTP availability does not establish that a PDF itself is accessible.
 
+Live CSV, notebook, Markdown, PDF, and PNG previews fit a 320px Chromium viewport without page-level horizontal scrolling, exposed one main heading, and passed the automated axe checks used for this audit. Keyboard testing verified the CSV skip link, column headers, horizontal scrolling, and return to the driving project section. All four pages of the driving PDF rendered with expandable, selectable text; blocking the renderer left the original and download available. Extracted text does not replace tagged PDFs or equivalent HTML for complex documents.
+
 The driving writeup has an HTML alternative because its PDF has no document structure tree. The three flagship demos also passed Chromium checks for keyboard sample selection, accessibility-tree status, late camera permission after cancellation, permission denial, and keyboard Stop. The camera tests use simulated input and do not substitute for screen-reader or physical-phone testing.
 
 The noindex Session 10 comparison page runs the ResNet50, experimental MobileNetV2, and Teachable Machine exports on demand. It exposes the same built-in fixtures to each independent panel. All three recognized the three checked classes in mobile-sized Chromium and WebKit; the fixture check is not an accuracy benchmark or evidence that MobileNetV2 should replace the flagship model.
