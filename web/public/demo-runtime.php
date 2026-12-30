@@ -5,6 +5,7 @@ declare(strict_types=1);
 $asset = $_GET['asset'] ?? '';
 $contentType = match ($asset) {
     'ort-1-31-1-bundle', 'tfjs-4-22-0', 'teachable-machine-0-8-5' => 'application/javascript',
+    'pdfjs-4-4-168', 'pdfjs-4-4-168-worker' => 'application/javascript',
     'ort-1-31-1-wasm' => 'application/wasm',
     default => null,
 };

@@ -159,6 +159,61 @@ def verify_error_recovery(page, origin):
     print("PASS unavailable artifact preview, embedded and raw error responses, and keyboard return")
 
 
+def verify_pdf_preview(browser, origin):
+    pdf = "Projects/Deep Learning Specialization/Autonomous Driving Capstone/writeup/Autonomous_Driving_Writeup.pdf"
+    view = origin + "/artifact.php?" + urlencode({"path": pdf, "mode": "view"})
+    page = browser.new_page(viewport={"width": 320, "height": 844}, device_scale_factor=2)
+    try:
+        page.route("https://cdnjs.cloudflare.com/**", lambda route: route.abort())
+        requests = []
+        page.on("request", lambda r: requests.append(r.url) if "pdfjs-" in r.url else None)
+        status = page.get_by_role("status")
+        assert page.goto(view).ok
+        expect(status).to_have_text("Page 1 of 4", timeout=30_000)
+        canvas = page.get_by_role("img", name=re.compile("Visual preview of PDF page"))
+        previous = page.get_by_role("button", name="Previous page")
+        next_page = page.get_by_role("button", name="Next page")
+        expect(previous).to_have_attribute("aria-disabled", "true")
+        assert all(u.startswith(origin + "/demo-runtime.php?") for u in requests) and len(set(requests)) == 2
+        assert page.evaluate("document.documentElement.scrollWidth === 320")
+        for number in range(1, 5):
+            expect(status).to_have_text(f"Page {number} of 4")
+            expect(canvas).to_have_count(1)
+            expect(canvas).to_have_attribute("aria-label", f"Visual preview of PDF page {number}")
+            assert canvas.evaluate("""el => {
+                const pixels = el.getContext('2d').getImageData(0, 0, el.width, el.height).data;
+                return el.width > el.clientWidth && pixels.some((value, i) => i % 4 !== 3 && value < 128);
+            }"""), number
+            page.get_by_text(f"Page {number} text", exact=True).press("Enter")
+            expect(page.locator("#pdf-page-text")).to_be_visible()
+            assert len(page.locator("#pdf-page-text").inner_text().strip()) > 80
+            page.get_by_text(f"Page {number} text", exact=True).press("Enter")
+            if number < 4:
+                next_page.press("Enter")
+                expect(next_page).to_be_focused()
+        expect(next_page).to_have_attribute("aria-disabled", "true")
+        previous.press("Enter")
+        expect(status).to_have_text("Page 3 of 4")
+        expect(previous).to_be_focused()
+
+        original = page.get_by_role("link", name="Open original PDF (new tab)")
+        original_path = urljoin(view, original.get_attribute("href"))
+        download = urljoin(view, page.get_by_role("link", name="Download Original File").get_attribute("href"))
+        for url in (original_path, download):
+            response = page.request.head(url)
+            assert response.ok and response.headers["content-type"] == "application/pdf"
+            assert ("content-disposition" in response.headers) == (url == download)
+
+        page.route(re.compile(r"/demo-runtime\.php\?asset=pdfjs-4-4-168$"), lambda route: route.abort())
+        assert page.goto(view + "&embed=1").ok
+        expect(status).to_contain_text("The PDF preview could not load")
+        expect(original).to_be_visible()
+        expect(canvas).to_have_count(0)
+    finally:
+        page.close()
+    print("PASS first-party PDF rendering, keyboard pagination and text, original file and outage fallback")
+
+
 def verify_share_metadata(page, origin, robots):
     routes = {
         "/": "portfolio", "/about.php": "portfolio", "/projects.php": "portfolio",
@@ -1018,6 +1073,7 @@ def main():
         robots = verify_pages(page, origin)
         verify_index_boundaries(page, origin, robots)
         verify_error_recovery(page, origin)
+        verify_pdf_preview(browser, origin)
         verify_share_metadata(page, origin, robots)
         verify_capstone_evidence(page, origin)
         verify_playground_handoff(page, origin)
