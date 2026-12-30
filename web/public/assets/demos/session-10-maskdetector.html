@@ -280,9 +280,10 @@
     </div>
 </main>
 
-<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@0.8.5/dist/teachablemachine-image.min.js"></script>
 <script src="../js/demo-camera.js"></script>
+<script src="../js/demo-input.js"></script>
 <script>
     const sampleImages = [
         {
@@ -335,6 +336,7 @@
     let model;
     let modelMetadata;
     let webcam;
+    let stillImage = null;
     let cameraRequest = null;
     let labelContainer;
     let maxPredictions = 0;
@@ -416,9 +418,9 @@
         }));
     }
 
-    async function ensureModelLoaded() {
-        if (model) {
-            return;
+    const ensureModelLoaded = retryableDemoLoader(async () => {
+        if (typeof tf === 'undefined' || (modelEngine !== 'capstone' && typeof tmImage === 'undefined')) {
+            throw new Error('The browser inference library did not load. Reload this page to retry.');
         }
 
         const baseUrl = getModelBaseUrl();
@@ -426,7 +428,7 @@
         const metadataURL = baseUrl + 'metadata.json';
 
         if (modelEngine === 'capstone') {
-            const metadataResponse = await fetch(metadataURL, { cache: 'no-store' });
+            const metadataResponse = await fetch(metadataURL);
             if (!metadataResponse.ok) {
                 throw new Error('Could not load capstone metadata.');
             }
@@ -446,11 +448,13 @@
             row.innerHTML = '<strong>Loading</strong><br>Waiting for prediction...';
             labelContainer.appendChild(row);
         }
-    }
+    });
 
     function renderPredictions(prediction) {
         prediction.forEach((item, index) => {
-            labelContainer.childNodes[index].innerHTML = '<strong>' + item.className + '</strong><br>' + (item.probability * 100).toFixed(1) + '% confidence';
+            const label = document.createElement('strong');
+            label.textContent = formatLabel(item.className);
+            labelContainer.children[index].replaceChildren(label, document.createElement('br'), (item.probability * 100).toFixed(1) + '% confidence');
         });
         notifyParentHeight();
     }
@@ -462,6 +466,7 @@
 
 
     function stopWebcam() {
+        stillImage = null;
         cameraRequest?.abort();
         cameraRequest = null;
         isRunning = false;
@@ -490,6 +495,7 @@
         const prediction = modelEngine === 'capstone'
             ? await predictWithCapstoneModel(element)
             : await model.predict(element);
+        if (stillImage !== element) return;
         renderPredictions(prediction);
         const top = prediction.reduce((best, item) => !best || item.probability > best.probability ? item : best, null);
         statusEl.textContent = top
@@ -497,48 +503,36 @@
             : 'No predictions were returned for the selected image.';
     }
 
-    async function predictFromSample(sourceUrl, label) {
+    async function predictStillImage(src, alt, selectedSample, statusMessage, errorPrefix) {
         stopWebcam();
-        setActiveSample(sourceUrl);
+        setActiveSample(selectedSample);
         clearViewer();
 
         const image = new Image();
-        image.alt = label;
+        image.alt = alt;
+        stillImage = image;
+        statusEl.textContent = 'Preparing ' + alt + '...';
+        try {
+            await loadDemoImage(image, src);
+            if (stillImage !== image) return;
+            viewer.appendChild(image);
+            await predictFromElement(image, statusMessage);
+        } catch (error) {
+            if (stillImage !== image) return;
+            const message = errorPrefix + ': ' + (error.message || String(error));
+            statusEl.textContent = message;
+        }
+    }
 
-        await new Promise((resolve, reject) => {
-            image.onload = resolve;
-            image.onerror = reject;
-            image.src = sourceUrl;
-        });
-
-        viewer.appendChild(image);
-        await predictFromElement(image, 'Showing built-in sample: ' + label + '.');
-        notifyParentHeight();
+    async function predictFromSample(sourceUrl, label) {
+        await predictStillImage(sourceUrl, label, sourceUrl, 'Showing built-in sample: ' + label + '.', 'Could not load sample image');
     }
 
     async function predictFromUploadedImage(file) {
-        if (!file) {
-            return;
-        }
-
-        stopWebcam();
-        clearViewer();
-        setActiveSample('');
-
+        if (!file) return;
         const objectUrl = URL.createObjectURL(file);
-        const image = new Image();
-        image.alt = 'Uploaded sample';
-
         try {
-            await new Promise((resolve, reject) => {
-                image.onload = resolve;
-                image.onerror = reject;
-                image.src = objectUrl;
-            });
-
-            viewer.appendChild(image);
-            await predictFromElement(image, 'Prediction complete for uploaded image.');
-            notifyParentHeight();
+            await predictStillImage(objectUrl, 'Uploaded sample', '', 'Prediction complete for uploaded image.', 'Could not run uploaded image inference');
         } finally {
             URL.revokeObjectURL(objectUrl);
         }
@@ -624,12 +618,7 @@
             button.setAttribute('aria-pressed', 'false');
             button.setAttribute('data-src', sample.src);
             button.innerHTML = '<img src="' + sample.src + '" alt="' + sample.label + '"><span class="sample-card-body"><span class="sample-card-title">' + sample.label + '</span><span class="sample-card-note">' + sample.note + '</span></span>';
-            button.addEventListener('click', () => {
-                predictFromSample(sample.src, sample.label).catch((error) => {
-                    const errorText = error && error.message ? error.message : String(error);
-                    statusEl.textContent = 'Could not load sample image: ' + errorText;
-                });
-            });
+            button.addEventListener('click', () => predictFromSample(sample.src, sample.label));
             sampleGrid.appendChild(button);
         });
     }
@@ -638,10 +627,7 @@
     imageInput.addEventListener('change', () => {
         const selectedFile = imageInput.files && imageInput.files[0] ? imageInput.files[0] : null;
         imageInput.value = '';
-        predictFromUploadedImage(selectedFile).catch((error) => {
-            const errorText = error && error.message ? error.message : String(error);
-            statusEl.textContent = 'Could not run uploaded image inference: ' + errorText;
-        });
+        predictFromUploadedImage(selectedFile);
     });
     startBtn.addEventListener('click', startWebcam);
     window.addEventListener('pagehide', stopWebcam);
@@ -653,11 +639,7 @@
 
     applyFrameConfig();
     renderSampleGallery();
-    predictFromSample(sampleImages[0].src, sampleImages[0].label).catch((error) => {
-        const errorText = error && error.message ? error.message : String(error);
-        statusEl.textContent = 'Could not load the default sample: ' + errorText;
-        notifyParentHeight();
-    });
+    predictFromSample(sampleImages[0].src, sampleImages[0].label);
 
     if ('ResizeObserver' in window) {
         const resizeObserver = new ResizeObserver(() => notifyParentHeight());

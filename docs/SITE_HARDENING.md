@@ -82,6 +82,8 @@ The certificate gallery's 16 unique image and PDF links returned 200. The three 
 
 The driving writeup has an HTML alternative because its PDF has no document structure tree. The three flagship demos also passed Chromium checks for keyboard sample selection, accessibility-tree status, late camera permission after cancellation, permission denial, and keyboard Stop. The camera tests use simulated input and do not substitute for screen-reader or physical-phone testing.
 
+The demos pin their browser inference libraries and share one in-flight model load per frame. A failed model request can be retried by selecting a sample again. The driving demo caches only the current revision of its ONNX model on the visitor's device, where Cache Storage is available. In a live Chromium test, the first visit transferred 10.37 MB for the model and the next visit transferred no model bytes (3.24 s and 0.40 s to first result in that run). When replacing the ONNX binary, update `modelRevision` to the first 12 hexadecimal characters of its SHA-256 and release the model and wrapper together. Uploaded media and camera frames are not part of that cache.
+
 Throttled Chromium lab samples measured homepage resource transfer at 2.27 MB before and 0.163 MB after. Desktop LCP moved from 8.34 s to 2.48 s in single samples. Prioritizing the first case-study image reduced the mobile LCP median from 3.06 s to 2.16 s across three runs per version with the same throttling. These are lab observations, not field Core Web Vitals.
 
 ## Known server-level gap

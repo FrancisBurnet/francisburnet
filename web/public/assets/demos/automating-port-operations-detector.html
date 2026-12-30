@@ -398,8 +398,9 @@
     </div>
 </main>
 
-<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
 <script src="../js/demo-camera.js"></script>
+<script src="../js/demo-input.js"></script>
 <script>
     const params = new URLSearchParams(window.location.search);
     const frameId = params.get('frameId') || '';
@@ -526,21 +527,13 @@
         notifyParentHeight();
     }
 
-    function normalizeModelBaseUrl(modelUrl) {
-        return modelUrl.endsWith('/') ? modelUrl : modelUrl + '/';
-    }
-
-    async function ensureModelLoaded() {
-        if (model && modelMetadata) {
-            return;
-        }
-
+    const ensureModelLoaded = retryableDemoLoader(async () => {
+        if (typeof tf === 'undefined') throw new Error('The browser inference library did not load. Reload this page to retry.');
         renderWaiting('Loading the published vessel model...');
 
-        const versionTag = String(Date.now());
-        const metadataUrl = normalizeModelBaseUrl(modelBaseUrl) + 'metadata.json?v=' + versionTag;
-        const modelUrl = normalizeModelBaseUrl(modelBaseUrl) + 'model.json?v=' + versionTag;
-        const metadataResponse = await fetch(metadataUrl, { cache: 'no-store' });
+        const metadataUrl = modelBaseUrl + 'metadata.json';
+        const modelUrl = modelBaseUrl + 'model.json';
+        const metadataResponse = await fetch(metadataUrl);
         if (!metadataResponse.ok) {
             throw new Error('The vessel model metadata could not be loaded.');
         }
@@ -548,7 +541,7 @@
         modelMetadata = await metadataResponse.json();
         model = await tf.loadLayersModel(modelUrl, { onProgress: null });
         renderWaiting('Model ready. Choose a sample, upload an image, or start the webcam.');
-    }
+    });
 
     function buildMultiViewInputTensor(element) {
         const imageSize = Array.isArray(modelMetadata && modelMetadata.imageSize) ? modelMetadata.imageSize : [224, 224];
@@ -581,6 +574,7 @@
 
     async function predictAndRender(element, statusMessage) {
         const prediction = await predictElement(element);
+        if (activeElement !== element) return;
         renderPredictions(prediction);
         statusEl.textContent = statusMessage + ' ' + laneStatusEl.textContent;
     }
@@ -609,50 +603,37 @@
     }
 
 
-    async function predictFromSample(sample) {
+    async function predictStillImage(src, alt, selectedSample, statusMessage, errorPrefix) {
         stopLiveInput();
-        setActiveSample(sample.src);
+        setActiveSample(selectedSample);
         clearViewer();
 
         const image = new Image();
-        image.alt = sample.label;
-
-        await new Promise((resolve, reject) => {
-            image.onload = resolve;
-            image.onerror = reject;
-            image.src = sample.src;
-        });
-
-        viewer.appendChild(image);
+        image.alt = alt;
         activeElement = image;
-        await predictAndRender(image, 'Prediction complete for built-in sample ' + sample.id.toUpperCase() + '.');
-        notifyParentHeight();
+        statusEl.textContent = 'Preparing ' + alt + '...';
+        try {
+            await loadDemoImage(image, src);
+            if (activeElement !== image) return;
+            viewer.appendChild(image);
+            await predictAndRender(image, statusMessage);
+        } catch (error) {
+            if (activeElement !== image) return;
+            const message = errorPrefix + ': ' + (error.message || String(error));
+            renderError(message);
+            statusEl.textContent = message;
+        }
+    }
+
+    async function predictFromSample(sample) {
+        await predictStillImage(sample.src, sample.label, sample.src, 'Prediction complete for built-in sample ' + sample.id.toUpperCase() + '.', 'Could not load sample image');
     }
 
     async function predictFromUploadedImage(file) {
-        if (!file) {
-            return;
-        }
-
-        stopLiveInput();
-        setActiveSample('');
-        clearViewer();
-
+        if (!file) return;
         const objectUrl = URL.createObjectURL(file);
-        const image = new Image();
-        image.alt = 'Uploaded vessel image';
-
         try {
-            await new Promise((resolve, reject) => {
-                image.onload = resolve;
-                image.onerror = reject;
-                image.src = objectUrl;
-            });
-
-            viewer.appendChild(image);
-            activeElement = image;
-            await predictAndRender(image, 'Prediction complete for the uploaded vessel image.');
-            notifyParentHeight();
+            await predictStillImage(objectUrl, 'Uploaded vessel image', '', 'Prediction complete for the uploaded vessel image.', 'Could not run uploaded image inference');
         } finally {
             URL.revokeObjectURL(objectUrl);
         }
@@ -778,13 +759,7 @@
             button.setAttribute('aria-pressed', 'false');
             button.setAttribute('data-src', sample.src);
             button.innerHTML = '<img src="' + sample.src + '" alt="' + sample.label + '"><span class="sample-card-body"><span class="sample-card-title">' + sample.label + '</span><span class="sample-card-note">' + sample.note + '</span></span>';
-            button.addEventListener('click', () => {
-                predictFromSample(sample).catch((error) => {
-                    const errorText = error && error.message ? error.message : String(error);
-                    renderError('Could not load sample image: ' + errorText);
-                    statusEl.textContent = 'Could not load sample image: ' + errorText;
-                });
-            });
+            button.addEventListener('click', () => predictFromSample(sample));
             sampleGrid.appendChild(button);
         });
         notifyParentHeight();
@@ -799,11 +774,7 @@
     imageInput.addEventListener('change', () => {
         const selectedFile = imageInput.files && imageInput.files[0] ? imageInput.files[0] : null;
         imageInput.value = '';
-        predictFromUploadedImage(selectedFile).catch((error) => {
-            const errorText = error && error.message ? error.message : String(error);
-            renderError('Could not run uploaded image inference: ' + errorText);
-            statusEl.textContent = 'Could not run uploaded image inference: ' + errorText;
-        });
+        predictFromUploadedImage(selectedFile);
     });
     videoInput.addEventListener('change', () => {
         const selectedFile = videoInput.files && videoInput.files[0] ? videoInput.files[0] : null;
@@ -822,11 +793,7 @@
 
     renderWaiting('Loading the published vessel model...');
     renderSampleGallery();
-    predictFromSample(sampleImages[0]).catch((error) => {
-        const errorText = error && error.message ? error.message : String(error);
-        renderError('Could not load the default sample: ' + errorText);
-        statusEl.textContent = 'Could not load the default sample: ' + errorText;
-    });
+    predictFromSample(sampleImages[0]);
 
     if ('ResizeObserver' in window) {
         const resizeObserver = new ResizeObserver(() => notifyParentHeight());
