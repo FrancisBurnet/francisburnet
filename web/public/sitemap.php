@@ -5,11 +5,13 @@ declare(strict_types=1);
 require_once __DIR__ . '/../includes/config.php';
 require __DIR__ . '/../includes/page-metadata.php';
 
-$siteBaseUrl = rtrim((string) ($siteBaseUrl ?? 'https://francisburnet.com'), '/');
 $paths = array_keys($portfolioPages);
 
 header('Content-Type: application/xml; charset=utf-8');
 header_remove('X-Powered-By');
+if ($siteBaseUrl !== PORTFOLIO_LIVE_ORIGIN) {
+    header('X-Robots-Tag: noindex, nofollow');
+}
 
 echo "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
 ?>

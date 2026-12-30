@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/site-origin.php';
+
 function project_root_path(): string
 {
     $candidates = [
@@ -87,20 +89,6 @@ function project_artifact_url(string $relativePath, bool $view = false, bool $do
     return 'artifact.php?' . http_build_query($query);
 }
 
-function current_site_base_url(): ?string
-{
-    $host = isset($_SERVER['HTTP_HOST']) ? trim((string) $_SERVER['HTTP_HOST']) : '';
-    if ($host === '') {
-        return null;
-    }
-
-    $httpsEnabled = (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off')
-        || (isset($_SERVER['SERVER_PORT']) && (string) $_SERVER['SERVER_PORT'] === '443')
-        || (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && strtolower((string) $_SERVER['HTTP_X_FORWARDED_PROTO']) === 'https');
-
-    return ($httpsEnabled ? 'https' : 'http') . '://' . $host;
-}
-
 function absolute_site_url(string $relativeOrAbsolutePath): ?string
 {
     if ($relativeOrAbsolutePath === '') {
@@ -111,12 +99,7 @@ function absolute_site_url(string $relativeOrAbsolutePath): ?string
         return $relativeOrAbsolutePath;
     }
 
-    $baseUrl = current_site_base_url();
-    if ($baseUrl === null) {
-        return null;
-    }
-
-    return $baseUrl . '/' . ltrim($relativeOrAbsolutePath, '/');
+    return portfolio_site_origin() . '/' . ltrim($relativeOrAbsolutePath, '/');
 }
 
 function project_artifact_absolute_url(string $relativePath, bool $view = false, bool $download = false): ?string

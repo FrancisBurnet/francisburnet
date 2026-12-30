@@ -10,7 +10,7 @@ Verified local Herd state:
 
 - Herd config root exists at `%USERPROFILE%\.config\herd`
 - Herd CLI is available as `herd`
-- On December 30, 2026, Windows canceled Herd's elevation for the site link and certificate trust. The relocated project was verified instead with a loopback PHP 8.4 preview.
+- On December 30, 2026, Windows canceled Herd's elevation for the site link and certificate trust. The CLI printed a success footer despite those failures; the project link and hosts entry were absent and the hostname did not resolve. The relocated project was verified instead with a loopback PHP 8.4 preview.
 - Use the project-specific link command below when elevation is available, then verify the actual target using `herd links` and a request to `https://francisburnet.test/`.
 
 ## Preferred Local URL
@@ -29,6 +29,8 @@ X:\Dev\FrancisBurnetCom\web\public
 
 Do not link the repository root directly for the production-style Herd domain, because this app serves from `web/public`.
 
+When a loopback request on Windows uses `francisburnet.test`, the app keeps redirects, canonical URLs, and artifact links on that hostname. Preview pages and the preview sitemap send `noindex`; the shared `robots.txt` is kept identical to production. An explicit `SITE_BASE_URL` remains available for an isolated preview with a different name or port.
+
 ## Link This Project In Herd
 
 Run these commands:
@@ -44,7 +46,11 @@ To inspect the current linked site later:
 herd links
 herd sites
 herd which-php francisburnet
+Resolve-DnsName francisburnet.test -Type A
+curl.exe -I https://francisburnet.test/
 ```
+
+Check for HTTP 200 and `X-Robots-Tag: noindex, nofollow` without skipping TLS verification.
 
 ## Fallback Local Server
 

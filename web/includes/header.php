@@ -3,13 +3,15 @@
 declare(strict_types=1);
 
 require __DIR__ . '/page-metadata.php';
+require_once __DIR__ . '/site-origin.php';
 
 $currentPage = $currentPage ?? '';
 $currentSubPage = $currentSubPage ?? '';
 $siteKicker = $siteKicker ?? 'Applied Data Science Portfolio';
 $siteName = $siteName ?? 'Incremental Capstone Studio';
 $siteTagline = $siteTagline ?? '';
-$siteBaseUrl = rtrim((string) ($siteBaseUrl ?? 'https://francisburnet.com'), '/');
+$siteBaseUrl = $siteBaseUrl ?? portfolio_site_origin();
+$isPreview = $siteBaseUrl !== PORTFOLIO_LIVE_ORIGIN;
 $headerHeadshotPath = $headerHeadshotPath ?? null;
 $headerHeadshotAlt = $headerHeadshotAlt ?? 'Site headshot';
 $pageRobots = trim((string) ($pageRobots ?? ''));
@@ -61,7 +63,7 @@ $defaultNoIndexScripts = [
     'session-10-sample.php',
     'vessel-sample.php',
 ];
-if ($pageRobots === '' && in_array($scriptName, $defaultNoIndexScripts, true)) {
+if ($isPreview || ($pageRobots === '' && in_array($scriptName, $defaultNoIndexScripts, true))) {
     $pageRobots = 'noindex, nofollow';
 }
 if ($pageRobots === '') {
@@ -77,10 +79,7 @@ if (!headers_sent()) {
     header('Permissions-Policy: camera=(self), microphone=(self), geolocation=(), payment=(), usb=()');
     header('X-Robots-Tag: ' . $pageRobots);
 
-    $httpsEnabled = (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off')
-        || (isset($_SERVER['SERVER_PORT']) && (string) $_SERVER['SERVER_PORT'] === '443')
-        || (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && strtolower((string) $_SERVER['HTTP_X_FORWARDED_PROTO']) === 'https');
-    if ($httpsEnabled) {
+    if (!$isPreview && portfolio_request_uses_https()) {
         header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
     }
 }
