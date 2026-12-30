@@ -2,10 +2,12 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/site-origin.php';
+
 $siteName = 'Francis Burnet';
 $siteKicker = 'AI Engineering Portfolio';
 $siteTagline = 'AI engineering, machine learning, and applied data science';
-$siteBaseUrl = getenv('SITE_BASE_URL') ?: 'https://francisburnet.com';
+$siteBaseUrl = portfolio_site_origin();
 $headerHeadshotPath = 'assets/images/francis-burnet-portrait.webp';
 $headerHeadshotAlt = 'Francis Burnet headshot';
 

@@ -26,11 +26,16 @@ def verify_pages(page, origin):
     urls = [entry.text for entry in ElementTree.fromstring(sitemap.body()).iter(SITEMAP_NS + "loc")]
     assert urls and len(urls) == len(set(urls))
     assert origin + "/who-is-francis-burnet.php" in urls
+    public_origin = "https://francisburnet.com"
+    is_preview = origin != public_origin
+    assert ("noindex" in sitemap.headers.get("x-robots-tag", "")) == is_preview
+    alias = page.request.get(origin + "/index.php?preview=1", max_redirects=0)
+    assert alias.status == 301 and alias.headers["location"] == origin + "/?preview=1"
     robots_response = page.request.get(origin + "/robots.txt")
     assert robots_response.ok
     robots = RobotFileParser()
     robots.parse(robots_response.text().splitlines())
-    expected_sitemap = (origin if origin.startswith("https://") else "https://francisburnet.com") + "/sitemap.php"
+    expected_sitemap = public_origin + "/sitemap.php"
     assert expected_sitemap in (robots.site_maps() or []), expected_sitemap
     seen_titles = set()
     seen_descriptions = set()
@@ -47,7 +52,8 @@ def verify_pages(page, origin):
             reply.text(),
         )
         assert title and title not in seen_titles and canonical == url and description and headings == 1, url
-        assert description not in seen_descriptions and "noindex" not in reply.headers.get("x-robots-tag", ""), url
+        assert description not in seen_descriptions, url
+        assert ("noindex" in reply.headers.get("x-robots-tag", "")) == is_preview, url
         seen_titles.add(title)
         seen_descriptions.add(description)
     print(f"PASS {len(urls)} canonical sitemap pages")
