@@ -247,6 +247,104 @@ def verify_text_spacing(page, origin):
     print("PASS narrow reflow with custom text spacing and unclipped mask sample cards")
 
 
+def verify_demo_recovery(browser, origin):
+    camera = """() => {
+        const test = window.cameraCheck = { calls: [], tracks: [], mode: 'deny' };
+        navigator.mediaDevices.getUserMedia = async constraints => {
+            test.calls.push(constraints);
+            if (test.mode === 'deny') throw new DOMException('Denied by test', 'NotAllowedError');
+            const canvas = document.createElement('canvas');
+            canvas.width = canvas.height = 160;
+            const context = canvas.getContext('2d');
+            context.fillStyle = '#417b98';
+            context.fillRect(0, 0, 160, 160);
+            const stream = canvas.captureStream(12);
+            const track = stream.getVideoTracks()[0];
+            test.tracks.push(track);
+            const timer = setInterval(() => {
+                if (track.readyState === 'ended') return clearInterval(timer);
+                context.fillRect(0, 0, 160, 160);
+            }, 80);
+            if (test.mode === 'hold') await new Promise(resolve => { test.release = resolve; });
+            return stream;
+        };
+    }"""
+    paths = (
+        "autonomous-driving-classifier.html",
+        "automating-port-operations-detector.html",
+        "session-10-maskdetector.html?engine=capstone",
+        "session-10-maskdetector.html?engine=tm",
+    )
+    for path in paths:
+        ctx = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+        ctx.add_init_script(f"({camera})()")
+        try:
+            page = ctx.new_page()
+            manifest = re.compile(r"/assets/models/[^/]+/(?:model|metadata)\.json(?:\?|$)")
+            requests = []
+
+            def fail_model(route):
+                requests.append(route.request.url)
+                route.fulfill(status=503, body="Model unavailable during this test")
+
+            page.route(manifest, fail_model)
+            assert page.goto(origin + "/assets/demos/" + path, wait_until="domcontentloaded").ok
+            status = page.get_by_role("status")
+            start = page.locator("#startBtn")
+            stop = page.locator("#stopBtn")
+            sample = page.locator(".sample-card").first
+            if "?engine=" not in path:
+                expect(status).to_contain_text("Choose the input again to retry", timeout=25_000)
+
+            before_deny = len(requests)
+            start.press("Enter")
+            expect(status).to_contain_text("Camera permission was denied")
+            expect(start).to_be_enabled()
+            expect(stop).to_be_disabled()
+            assert page.evaluate("cameraCheck.calls.length") == 1 and len(requests) == before_deny
+
+            page.evaluate("cameraCheck.mode = 'allow'")
+            start.press("Enter")
+            expect(status).to_contain_text("The camera connected, but the model could not load", timeout=25_000)
+            expect(stop).to_be_disabled()
+            assert len(requests) > before_deny
+            assert page.evaluate("cameraCheck.tracks.map(track => track.readyState)") == ["ended"]
+            expect(page.locator("#viewer video")).to_have_count(0)
+
+            page.unroute(manifest, fail_model)
+            sample.press("Enter")
+            expect(status).to_have_text(RESULT, timeout=60_000)
+            preview = page.request.get(urljoin(page.url, sample.locator("img").get_attribute("src")))
+            assert preview.ok and preview.headers["content-type"].startswith("image/"), preview.url
+            image = page.locator("#imageInput")
+            image.set_input_files({"name": "broken.png", "mimeType": "image/png", "buffer": b"not a PNG"})
+            expect(status).to_contain_text("The image could not be decoded")
+            expect(page.locator("#label-container, #predictionList")).not_to_contain_text("% confidence")
+            image.set_input_files({"name": "sample", "mimeType": preview.headers["content-type"], "buffer": preview.body()})
+            expect(status).to_have_text(re.compile(r"Prediction complete for .*uploaded.*(?:Top|Low-confidence) result"))
+
+            page.evaluate("cameraCheck.mode = 'hold'")
+            start.press("Enter")
+            page.wait_for_function("Boolean(cameraCheck.release)")
+            stop.press("Enter")
+            expect(start).to_be_focused()
+            page.evaluate("cameraCheck.release()")
+            page.wait_for_function("cameraCheck.tracks.at(-1).readyState === 'ended'")
+            expect(status).to_contain_text("stopped")
+
+            page.evaluate("cameraCheck.mode = 'allow'")
+            start.press("Enter")
+            expect(status).to_contain_text("inference running")
+            expect(page.locator("#label-container, #predictionList")).to_contain_text("%", timeout=20_000)
+            stop.press("Enter")
+            expect(start).to_be_focused()
+            expect(page.locator("#label-container, #predictionList")).not_to_contain_text("% confidence")
+            assert page.evaluate("cameraCheck.calls.every(call => call.audio === false) && cameraCheck.tracks.every(track => track.readyState === 'ended')")
+            print(f"PASS {path}: model retry, corrupt and valid uploads, camera deny/allow, and late cancellation")
+        finally:
+            ctx.close()
+
+
 def verify_demos(page, origin):
     for path in DEMO_PATHS:
         page.goto(origin + path, wait_until="domcontentloaded")
@@ -571,6 +669,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--url", default="https://francisburnet.com")
     parser.add_argument("--comparison", action="store_true", help="also test the driving input race and all three mask comparison models")
+    parser.add_argument("--media", action="store_true", help="also test model outages, image uploads, and simulated camera recovery")
     args = parser.parse_args()
     origin = args.url.rstrip("/")
     with sync_playwright() as playwright:
@@ -592,6 +691,8 @@ def main():
         if args.comparison:
             verify_driving_input_switch(page, origin)
             verify_mask_comparison(page, origin)
+        if args.media:
+            verify_demo_recovery(browser, origin)
         browser.close()
 
 

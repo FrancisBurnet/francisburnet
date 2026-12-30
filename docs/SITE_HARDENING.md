@@ -76,6 +76,7 @@ Run the read-only Chromium smoke check with an installed Chrome and Python Playw
 py -3.12 scripts/verify-portfolio.py
 py -3.12 scripts/verify-portfolio.py --url http://127.0.0.1:8080
 py -3.12 scripts/verify-portfolio.py --comparison
+py -3.12 scripts/verify-portfolio.py --comparison --media
 ```
 
 On the driving, face mask, and vessel demo pages, test 320px and 390px portrait, then resize to desktop and back. The same-origin iframe should fit its container and follow its content height without clipping. Check built-in samples, valid and invalid uploads, camera allow and deny, and stopping camera capture. The alternate Teachable Machine link should run a local model without requesting the camera. Verify that status and still-image results are announced without repeatedly announcing live video frames.
@@ -107,6 +108,8 @@ The driving demo serializes ONNX inference and discards inputs replaced before t
 The portfolio smoke test compares the homepage and port-operations case study against the saved model comparison, and checks the browser export figure separately against its metadata. At this release the comparison reported 86.32% for MobileNetV2 and 39.66% for the custom CNN; the browser export metadata recorded 84.33% for its source model. The driving case study adds text summaries for its prediction grids and crash-record charts, an expandable list of the state counts shown, and three linked CSV previews with verified return links to the chart section.
 
 The driving writeup has an HTML alternative because its PDF has no document structure tree. The three flagship demos also passed Chromium checks for keyboard sample selection, accessibility-tree status, late camera permission after cancellation, permission denial, and keyboard Stop. The camera tests use simulated input and do not substitute for screen-reader or physical-phone testing.
+
+The camera controls request permission independently of model initialization. A permission denial does not start another model request, and a failed model load releases an opened stream and offers a retry. Still-image failures clear the previous prediction. The `--media` production check injects model HTTP 503 responses, corrupt and valid images, and simulated camera denial, permission after cancellation, and successful capture. It passed for the driving, vessel, ResNet50, and lightweight mask views and confirmed video tracks ended with audio disabled. WebKit on Windows also passed the embedded denial flow with a simulated camera API; it has no native camera API in that test environment.
 
 The noindex Session 10 comparison page runs the ResNet50, experimental MobileNetV2, and Teachable Machine exports on demand. It exposes the same built-in fixtures to each independent panel. All three recognized the three checked classes in mobile-sized Chromium and WebKit; the fixture check is not an accuracy benchmark or evidence that MobileNetV2 should replace the flagship model.
 

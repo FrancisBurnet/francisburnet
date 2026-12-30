@@ -42,3 +42,18 @@ async function openDemoCamera(video, facingMode, signal) {
     }
     return signal.aborted ? null : stream;
 }
+
+function demoCameraErrorMessage(error) {
+    const fallback = ' Try a built-in sample or upload instead.';
+    switch (error?.name) {
+        case 'NotAllowedError':
+        case 'SecurityError':
+            return 'Camera permission was denied.' + fallback;
+        case 'NotFoundError':
+            return 'No camera was found.' + fallback;
+        case 'NotReadableError':
+            return 'The camera is busy or could not be read.' + fallback;
+        default:
+            return 'Could not start the camera.' + fallback;
+    }
+}

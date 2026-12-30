@@ -272,7 +272,7 @@
             </div>
             <div class="results-panel">
                 <div class="panel-title">Predictions</div>
-                <div id="label-container"></div>
+                <div id="label-container">Waiting for an image or camera frame.</div>
             </div>
         </div>
 
@@ -283,7 +283,7 @@
     </div>
 </main>
 
-<script src="../js/demo-camera.js"></script>
+<script src="../js/demo-camera.js?v=2"></script>
 <script src="../js/demo-input.js"></script>
 <script src="../js/demo-model-cache.js"></script>
 <script>
@@ -341,8 +341,6 @@
     let webcam;
     let stillImage = null;
     let cameraRequest = null;
-    let labelContainer;
-    let maxPredictions = 0;
     let isRunning = false;
     let loopBusy = false;
     const params = new URLSearchParams(window.location.search);
@@ -362,6 +360,7 @@
     const uploadBtn = document.getElementById('uploadBtn');
     const imageInput = document.getElementById('imageInput');
     const statusEl = document.getElementById('status');
+    const labelContainer = document.getElementById('label-container');
 
     function formatLabel(label) {
         return String(label)
@@ -454,24 +453,20 @@
             const weights = cachedDemoWeights(baseUrl, modelConfig.revision);
             model = await tf.loadLayersModel(modelURL, weights.options);
             weights.pruneOldVersions().catch(() => {});
-            maxPredictions = labels.length;
         } else {
             model = await tmImage.load(modelURL, metadataURL);
-            maxPredictions = model.getTotalClasses();
-        }
-
-        labelContainer = document.getElementById('label-container');
-        labelContainer.innerHTML = '';
-        for (let index = 0; index < maxPredictions; index += 1) {
-            const row = document.createElement('div');
-            row.className = 'prediction';
-            row.innerHTML = '<strong>Loading</strong><br>Waiting for prediction...';
-            labelContainer.appendChild(row);
         }
         modelReady = true;
     });
 
     function renderPredictions(prediction) {
+        if (labelContainer.children.length !== prediction.length) {
+            labelContainer.replaceChildren(...prediction.map(() => {
+                const row = document.createElement('div');
+                row.className = 'prediction';
+                return row;
+            }));
+        }
         prediction.forEach((item, index) => {
             const label = document.createElement('strong');
             label.textContent = formatLabel(item.className);
@@ -530,18 +525,24 @@
         const image = new Image();
         image.alt = alt;
         stillImage = image;
+        labelContainer.textContent = 'Waiting for a prediction.';
         statusEl.textContent = 'Preparing ' + alt + '...';
         try {
             await loadDemoImage(image, src);
             if (stillImage !== image) return;
             viewer.appendChild(image);
+        } catch (error) {
+            if (stillImage !== image) return;
+            labelContainer.textContent = 'No prediction for this input.';
+            statusEl.textContent = errorPrefix + ': ' + error.message;
+            return;
+        }
+        try {
             await predictFromElement(image, statusMessage);
         } catch (error) {
             if (stillImage !== image) return;
-            const message = modelReady
-                ? errorPrefix + ': ' + (error.message || String(error))
-                : 'Could not complete the prediction: ' + (error.message || String(error)) + ' Choose the sample again to retry.';
-            statusEl.textContent = message;
+            labelContainer.textContent = 'No prediction for this input.';
+            statusEl.textContent = 'Could not complete the prediction: ' + (error.message || String(error)) + ' Choose the input again to retry.';
         }
     }
 
@@ -568,10 +569,10 @@
         cameraRequest = request;
         startBtn.disabled = true;
         stopBtn.disabled = false;
-        statusEl.textContent = modelReady ? 'Requesting webcam permission...' : loadingModelMessage();
+        labelContainer.textContent = 'Waiting for a camera frame.';
+        statusEl.textContent = 'Requesting webcam permission...';
+        let cameraOpened = false;
         try {
-            await ensureModelLoaded();
-            if (request.signal.aborted) return;
             const video = document.createElement('video');
             video.muted = true;
             video.defaultMuted = true;
@@ -579,22 +580,31 @@
             video.setAttribute('aria-label', 'Live camera preview');
             webcam = video;
             viewer.appendChild(video);
-            statusEl.textContent = 'Requesting webcam permission...';
             const stream = await openDemoCamera(video, 'user', request.signal);
             if (!stream) return;
-            isRunning = true;
+            cameraOpened = true;
             stream.getVideoTracks().forEach((track) => track.addEventListener('ended', () => {
                 if (cameraRequest !== request) return;
                 stopWebcam();
+                clearViewer();
+                labelContainer.textContent = 'No live prediction.';
                 statusEl.textContent = 'Camera disconnected. Try a built-in sample or upload.';
             }, { once: true }));
+            if (!modelReady) statusEl.textContent = loadingModelMessage();
+            await ensureModelLoaded();
+            if (request.signal.aborted) return;
+            isRunning = true;
             statusEl.textContent = 'Live webcam inference running.';
             window.requestAnimationFrame(loop);
         } catch (error) {
             if (request.signal.aborted) return;
             stopWebcam();
-            const errorText = error && error.message ? error.message : String(error);
-            statusEl.textContent = 'Could not start webcam: ' + errorText;
+            clearViewer();
+            labelContainer.textContent = 'No live prediction.';
+            statusEl.textContent = cameraOpened
+                ? 'The camera connected, but the model could not load. Try the camera again or choose a sample to retry.'
+                : demoCameraErrorMessage(error);
+            if (document.activeElement === document.body) startBtn.focus();
         }
     }
 
@@ -617,11 +627,13 @@
         } catch (error) {
             if (webcam !== video) return;
             stopWebcam();
+            clearViewer();
+            labelContainer.textContent = 'No live prediction.';
             const errorText = error && error.message ? error.message : String(error);
             statusEl.textContent = 'Could not continue webcam inference: ' + errorText;
             return;
         } finally {
-            loopBusy = false;
+            if (webcam === video) loopBusy = false;
         }
 
         window.requestAnimationFrame(loop);
@@ -651,6 +663,8 @@
     window.addEventListener('pagehide', stopWebcam);
     stopBtn.addEventListener('click', () => {
         stopWebcam();
+        clearViewer();
+        labelContainer.textContent = 'Waiting for an image or camera frame.';
         startBtn.focus();
         statusEl.textContent = 'Webcam stopped. Choose a built-in sample, upload an image, or restart the camera.';
     });

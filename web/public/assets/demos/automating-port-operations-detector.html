@@ -400,7 +400,7 @@
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
-<script src="../js/demo-camera.js"></script>
+<script src="../js/demo-camera.js?v=2"></script>
 <script src="../js/demo-input.js"></script>
 <script src="../js/demo-model-cache.js"></script>
 <script>
@@ -616,15 +616,24 @@
         const image = new Image();
         image.alt = alt;
         activeElement = image;
+        renderWaiting('Waiting for a prediction.');
         statusEl.textContent = 'Preparing ' + alt + '...';
         try {
             await loadDemoImage(image, src);
             if (activeElement !== image) return;
             viewer.appendChild(image);
+        } catch (error) {
+            if (activeElement !== image) return;
+            const message = errorPrefix + ': ' + error.message;
+            renderError(message);
+            statusEl.textContent = message;
+            return;
+        }
+        try {
             await predictAndRender(image, statusMessage);
         } catch (error) {
             if (activeElement !== image) return;
-            const message = errorPrefix + ': ' + (error.message || String(error));
+            const message = 'Could not complete the prediction: ' + (error.message || String(error)) + ' Choose the input again to retry.';
             renderError(message);
             statusEl.textContent = message;
         }
@@ -665,7 +674,7 @@
             statusEl.textContent = 'Video inference stopped: ' + laneStatusEl.textContent;
             stopLiveInput();
         } finally {
-            loopBusy = false;
+            if (activeElement === videoElement) loopBusy = false;
         }
 
         window.requestAnimationFrame(() => loopVideoPredictions(videoElement));
@@ -680,10 +689,10 @@
         cameraRequest = request;
         startBtn.disabled = true;
         stopBtn.disabled = false;
-        statusEl.textContent = 'Requesting webcam permission...';
+        renderWaiting('Waiting for a camera frame.');
+        statusEl.textContent = 'Requesting camera permission...';
+        let cameraOpened = false;
         try {
-            await ensureModelLoaded();
-            if (request.signal.aborted) return;
             const video = document.createElement('video');
             video.muted = true;
             video.defaultMuted = true;
@@ -693,21 +702,31 @@
             viewer.appendChild(video);
             const stream = await openDemoCamera(video, 'environment', request.signal);
             if (!stream) return;
-            isRunning = true;
+            cameraOpened = true;
             stream.getVideoTracks().forEach((track) => track.addEventListener('ended', () => {
                 if (cameraRequest !== request) return;
                 stopLiveInput();
+                clearViewer();
+                renderWaiting('No live prediction.');
                 statusEl.textContent = 'Camera disconnected. Try a built-in sample or upload.';
             }, { once: true }));
+            statusEl.textContent = 'Preparing the vessel model for the camera...';
+            await ensureModelLoaded();
+            if (request.signal.aborted) return;
+            isRunning = true;
             statusEl.textContent = 'Live webcam inference running.';
             notifyParentHeight();
             window.requestAnimationFrame(() => loopVideoPredictions(video));
         } catch (error) {
             if (request.signal.aborted) return;
             stopLiveInput();
-            const errorText = error && error.message ? error.message : String(error);
-            renderError('Could not start the webcam: ' + errorText);
-            statusEl.textContent = 'Could not start the webcam: ' + errorText;
+            clearViewer();
+            const message = cameraOpened
+                ? 'The camera connected, but the model could not load. Try the camera again or choose a sample to retry.'
+                : demoCameraErrorMessage(error);
+            renderError(message);
+            statusEl.textContent = message;
+            if (document.activeElement === document.body) startBtn.focus();
         }
     }
 
