@@ -406,76 +406,27 @@ if ($mode === 'view') {
     $backUrl = artifact_back_url();
 
     if ($extension === 'pdf') {
-        $renderedBody = '<p><a href="' . htmlspecialchars($inlineUrl, ENT_QUOTES, 'UTF-8') . '" target="_blank" rel="noopener noreferrer">Open original PDF (new tab)</a></p>'
-            . '<p>Use the page text below each preview for selectable text. Extracted text may not preserve tables, images, or reading order.</p>'
-            . '<div class="pdf-status" id="pdf-status" role="status" aria-atomic="true"></div>'
-            . '<div class="pdf-viewer" id="pdf-viewer"></div>';
-        $viewerScript = <<<'HTML'
-    <script type="module">
-        const pdfUrl = __PDF_URL__;
-        const statusNode = document.getElementById('pdf-status');
-        const viewerNode = document.getElementById('pdf-viewer');
-
-        const render = async () => {
-            statusNode.textContent = 'Loading PDF pages...';
-            try {
-                const pdfjsLib = await import('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.min.mjs');
-                pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.worker.min.mjs';
-                const pdf = await pdfjsLib.getDocument(pdfUrl).promise;
-                statusNode.textContent = `Rendering ${pdf.numPages} page(s)...`;
-
-                for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
-                    const page = await pdf.getPage(pageNumber);
-                    const baseViewport = page.getViewport({ scale: 1 });
-                    const targetWidth = Math.min(viewerNode.clientWidth || 900, 900);
-                    const scale = targetWidth / baseViewport.width;
-                    const viewport = page.getViewport({ scale });
-                    const canvas = document.createElement('canvas');
-                    const context = canvas.getContext('2d');
-
-                    canvas.width = Math.ceil(viewport.width);
-                    canvas.height = Math.ceil(viewport.height);
-                    canvas.className = 'pdf-canvas';
-                    canvas.setAttribute('role', 'img');
-                    canvas.setAttribute('aria-label', `Visual preview of PDF page ${pageNumber}`);
-
-                    const pageShell = document.createElement('section');
-                    pageShell.className = 'pdf-page';
-                    const heading = document.createElement('h2');
-                    heading.className = 'h5';
-                    heading.textContent = `Page ${pageNumber}`;
-                    const textView = document.createElement('details');
-                    const summary = document.createElement('summary');
-                    summary.textContent = `Page ${pageNumber} text`;
-                    const text = document.createElement('pre');
-                    const extracted = await page.getTextContent().catch(() => null);
-                    const copy = extracted?.items
-                        .filter((item) => typeof item.str === 'string')
-                        .map((item) => item.str + (item.hasEOL ? '\n' : ' '))
-                        .join('').trim();
-                    text.textContent = copy || 'No selectable text was available for this page.';
-                    textView.append(summary, text);
-                    pageShell.append(heading, canvas, textView);
-                    viewerNode.appendChild(pageShell);
-
-                    await page.render({ canvasContext: context, viewport }).promise;
-                }
-
-                statusNode.textContent = `Rendered ${pdf.numPages} page(s).`;
-            } catch (error) {
-                console.error(error);
-                statusNode.textContent = 'The PDF preview could not load. Open the original PDF using the link above.';
-            }
-        };
-
-        render();
-    </script>
-HTML;
-        $viewerScript = str_replace(
-            '__PDF_URL__',
-            json_encode($inlineUrl, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP),
-            $viewerScript
-        );
+        ob_start();
+        ?>
+        <p><a id="pdf-original" href="<?php echo htmlspecialchars($inlineUrl, ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noopener noreferrer">Open original PDF (new tab)</a></p>
+        <noscript><p>Open the original PDF above to read it without JavaScript.</p></noscript>
+        <p id="pdf-status" class="pdf-status" role="status" aria-atomic="true"></p>
+        <nav id="pdf-controls" aria-label="PDF pages" hidden>
+            <button id="pdf-previous" type="button" aria-disabled="true">Previous page</button>
+            <button id="pdf-next" type="button" aria-disabled="true">Next page</button>
+        </nav>
+        <section id="pdf-page" class="pdf-page" aria-labelledby="pdf-page-heading" hidden>
+            <h2 id="pdf-page-heading" class="h5"></h2>
+            <div id="pdf-viewer"></div>
+            <details>
+                <summary id="pdf-page-text-label"></summary>
+                <p>Extracted text may not preserve tables, images, or reading order.</p>
+                <pre id="pdf-page-text"></pre>
+            </details>
+        </section>
+        <?php
+        $renderedBody = (string) ob_get_clean();
+        $viewerScript = '<script type="module" src="/assets/js/artifact-pdf.js"></script>';
     } elseif (in_array($extension, ['png', 'jpg', 'jpeg', 'webp'], true)) {
         $renderedBody = '<div class="image-frame">'
             . '<img class="artifact-image" src="' . htmlspecialchars($inlineUrl, ENT_QUOTES, 'UTF-8') . '" alt="' . htmlspecialchars($displayTitle, ENT_QUOTES, 'UTF-8') . '">'
@@ -670,6 +621,7 @@ HTML;
         }
 
         .table-wrap:focus-visible,
+        #pdf-controls button:focus-visible,
         .pdf-page summary:focus-visible {
             outline: 3px solid #0b3c5d;
             outline-offset: -3px;
@@ -681,17 +633,28 @@ HTML;
             font-weight: 600;
         }
 
-        .pdf-viewer {
-            margin-top: 1rem;
-            display: grid;
-            gap: 1rem;
-            grid-template-columns: minmax(0, 1fr);
+        #pdf-controls {
+            margin-bottom: 1rem;
+        }
+
+        #pdf-controls button {
+            min-height: 44px;
+            padding: 0.35rem 0.75rem;
+            border: 1px solid #0b3c5d;
+            border-radius: 0.35rem;
+            color: #0b3c5d;
+            background: #fff;
+        }
+
+        #pdf-controls button[aria-disabled="true"] {
+            border-color: #8799a9;
+            color: #506377;
         }
 
         .pdf-page {
             background: #fff;
             border: 1px solid #dbe4ee;
-            border-radius: 1rem;
+            border-radius: 0.5rem;
             padding: 0.75rem;
             box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
             min-width: 0;
@@ -704,6 +667,7 @@ HTML;
         .pdf-page summary {
             padding: 0.45rem 0;
             color: #0b3c5d;
+            width: fit-content;
         }
 
         .pdf-page pre {
