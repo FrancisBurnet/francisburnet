@@ -34,7 +34,7 @@ $mainJsVersion = is_file($mainJsPath) ? (string) filemtime($mainJsPath) : '1';
         </div>
     </div>
 </footer>
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" defer></script>
+<script src="/bootstrap-5-3-3.php?asset=js" defer></script>
 <script src="assets/js/main.js?v=<?php echo rawurlencode($mainJsVersion); ?>" defer></script>
 <?php echo $pageScripts; ?>
 </body>

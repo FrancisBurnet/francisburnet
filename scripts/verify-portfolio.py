@@ -583,6 +583,49 @@ def verify_certificates(page, origin):
     print("PASS eight HTML certificate records, keyboard navigation, mobile reflow, and original files")
 
 
+def verify_navigation_without_cdn(browser, origin):
+    page = browser.new_page(viewport={"width": 320, "height": 740}, is_mobile=True, has_touch=True)
+    try:
+        page.route(re.compile(r"^https://cdn\.jsdelivr\.net/"), lambda route: route.abort())
+        assets = []
+        page.on("response", lambda response: assets.append(response) if "/bootstrap-5-3-3.php?asset=" in response.url else None)
+        assert page.goto(origin + "/", wait_until="load").ok
+        assert len(assets) == 2
+        for response in assets:
+            assert response.ok and urlsplit(response.url).netloc == urlsplit(origin).netloc
+            assert "immutable" in response.headers.get("cache-control", "")
+            assert response.headers.get("content-encoding") == "gzip", response.url
+        assert page.request.get(origin + "/bootstrap-5-3-3.php?asset=unknown").status == 404
+        nav = page.get_by_role("navigation", name="Primary")
+        toggle = nav.get_by_role("button", name="Toggle navigation")
+        projects = nav.get_by_role("button", name="Projects", exact=True)
+        expect(projects).not_to_be_visible()
+        toggle.press("Enter")
+        expect(toggle).to_have_attribute("aria-expanded", "true")
+        projects.focus()
+        projects.press("Enter")
+        overview = nav.get_by_role("link", name="All Projects")
+        expect(overview).to_be_visible()
+        overview.press("Escape")
+        expect(projects).to_be_focused()
+        expect(overview).not_to_be_visible()
+        projects.press("Enter")
+        overview.press("Enter")
+        expect(page).to_have_url(origin + "/projects.php")
+        assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
+
+        url = origin + "/certificates.php"
+        assert page.goto(url, wait_until="load").ok
+        carousel = page.get_by_role("region", name="Featured certificates")
+        carousel.get_by_role("button", name="Next certificate").press("Enter")
+        carousel.get_by_role("link", name="Read Certificate Record: Microsoft Azure AI Fundamentals (AI-900)").press("Enter")
+        expect(page).to_have_url(url + "#certificate-ai-900")
+        expect(page.get_by_role("article", name="Microsoft Azure AI Fundamentals (AI-900)")).to_be_focused()
+    finally:
+        page.close()
+    print("PASS compressed first-party Bootstrap, keyboard navigation and carousel with jsDelivr blocked")
+
+
 def verify_driving_input_switch(page, origin):
     # Hold the default prediction in flight, then activate two newer inputs.
     hook = """
@@ -730,6 +773,7 @@ def main():
         verify_datasets_and_profile(page, origin)
         verify_certificates(page, origin)
         verify_navigation_and_prototypes(page, origin)
+        verify_navigation_without_cdn(browser, origin)
         verify_demos(page, origin)
         if args.comparison:
             verify_driving_input_switch(page, origin)
