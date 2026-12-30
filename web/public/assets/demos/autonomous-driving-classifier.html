@@ -346,6 +346,7 @@
         <span id="eyebrow" class="eyebrow">Live Demo</span>
         <h1 id="demoTitle">Autonomous Driving Vehicle Classifier</h1>
         <p id="demoDescription">Use your phone camera, upload an image, or upload a video clip to test the published autonomous-driving vehicle classifier directly in your browser.</p>
+        <p>Selected files and camera frames stay in your browser.</p>
 
         <div class="controls">
             <button id="uploadBtn" type="button">Upload Image</button>
@@ -576,24 +577,31 @@
         renderWaiting('Model ready. Choose a sample, upload an image or video, or start the phone camera.');
     });
 
-    async function predictElement(element) {
-        await ensureModelLoaded();
-        const tensor = createInputTensorFromElement(element);
-        const feeds = {};
-        feeds[inputName] = tensor;
-        const results = await session.run(feeds);
-        const outputTensor = results[outputName];
-        const probabilities = Array.from(outputTensor.data);
-        const labels = Array.isArray(modelMetadata.labels) ? modelMetadata.labels : [];
-        return labels.map((label, index) => ({
-            className: formatLabel(label),
-            probability: probabilities[index] || 0
-        }));
+    let inferenceQueue = Promise.resolve();
+
+    function predictElement(element) {
+        const prediction = inferenceQueue.then(async () => {
+            if (activeElement !== element) return null;
+            await ensureModelLoaded();
+            if (activeElement !== element) return null;
+
+            const tensor = createInputTensorFromElement(element);
+            const results = await session.run({ [inputName]: tensor });
+            const probabilities = Array.from(results[outputName].data);
+            const labels = Array.isArray(modelMetadata.labels) ? modelMetadata.labels : [];
+            return labels.map((label, index) => ({
+                className: formatLabel(label),
+                probability: probabilities[index] || 0
+            }));
+        });
+        // The ONNX session accepts one run at a time. A failure must not block the next input.
+        inferenceQueue = prediction.catch(() => {});
+        return prediction;
     }
 
     async function predictAndRender(element, statusMessage) {
         const prediction = await predictElement(element);
-        if (activeElement !== element) return;
+        if (prediction === null || activeElement !== element) return;
         renderPredictions(prediction);
         statusEl.textContent = statusMessage + ' ' + laneStatusEl.textContent;
     }
@@ -635,7 +643,7 @@
         loopBusy = true;
         try {
             const prediction = await predictElement(videoElement);
-            if (!isRunning || activeElement !== videoElement) return;
+            if (prediction === null || !isRunning || activeElement !== videoElement) return;
             renderPredictions(prediction);
         } catch (error) {
             if (activeElement !== videoElement) return;
@@ -644,7 +652,7 @@
             stopLiveInput();
             return;
         } finally {
-            loopBusy = false;
+            if (activeElement === videoElement) loopBusy = false;
         }
 
         window.requestAnimationFrame(() => loopVideoPredictions(videoElement));

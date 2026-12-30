@@ -104,6 +104,9 @@ def verify_demos(page, origin):
         iframe.scroll_into_view_if_needed()
         demo = iframe.content_frame
         status = demo.get_by_role("status")
+        privacy = page.get_by_role("link", name="Demo privacy details")
+        expect(privacy).to_have_attribute("href", "privacy.php#demo-privacy")
+        expect(demo.get_by_text(re.compile("camera frames stay in your browser"))).to_be_visible()
         if path == "/face-mask-demo.php":
             expect(status).to_contain_text("Choose a sample")
             expect(demo.get_by_role("heading", level=1)).to_have_text("ResNet50 Mask Classifier")
@@ -242,6 +245,58 @@ def verify_datasets_and_profile(page, origin):
     print("PASS dataset links, keyboard preview return, contact links, and profile structured data")
 
 
+def verify_driving_input_switch(page, origin):
+    # Hold the default prediction in flight, then activate two newer inputs.
+    hook = """
+        window.drivingRunCheck = { calls: 0, overlaps: 0, started: false };
+        const sessionRun = ort.InferenceSession.prototype.run;
+        let busy = false;
+        ort.InferenceSession.prototype.run = async function (...args) {
+            const check = window.drivingRunCheck;
+            if (busy) {
+                check.overlaps++;
+                throw new Error('Concurrent session run');
+            }
+            busy = true;
+            try {
+                if (++check.calls === 1) {
+                    await new Promise(resolve => {
+                        check.release = resolve;
+                        check.started = true;
+                    });
+                }
+                return await sessionRun.apply(this, args);
+            } finally { busy = false; }
+        };
+    """
+    anchor = "    const modelBaseUrl = "
+
+    def inject_regression_hook(route):
+        reply = route.fetch()
+        html = reply.text()
+        assert anchor in html
+        # Insert into the existing inline script, after the ONNX runtime was loaded.
+        html = html.replace(anchor, hook + anchor, 1)
+        route.fulfill(response=reply, body=html)
+
+    url = origin + "/assets/demos/autonomous-driving-classifier.html"
+    page.route(url, inject_regression_hook)
+    try:
+        assert page.goto(url, wait_until="domcontentloaded").ok
+        page.wait_for_function("window.drivingRunCheck?.started", timeout=60_000)
+        samples = page.locator(".sample-card")
+        samples.nth(1).press("Enter")
+        samples.nth(2).press("Enter")
+        selected_label = samples.nth(2).locator(".sample-card-title").inner_text()
+        page.wait_for_function("document.querySelector('#viewer img')?.complete")
+        page.evaluate("window.drivingRunCheck.release()")
+        expect(page.get_by_role("status")).to_contain_text(f"Prediction complete for built-in sample: {selected_label}.")
+        assert page.evaluate("[drivingRunCheck.calls, drivingRunCheck.overlaps]") == [2, 0]
+    finally:
+        page.unroute(url, inject_regression_hook)
+    print("PASS driving model serializes inference and discards a superseded input")
+
+
 def verify_navigation_and_prototypes(page, origin):
     for width, height, position in ((320, 256, "static"), (1280, 400, "static"), (1440, 880, "sticky")):
         page.set_viewport_size({"width": width, "height": height})
@@ -318,7 +373,7 @@ def verify_mask_comparison(page, origin):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--url", default="https://francisburnet.com")
-    parser.add_argument("--comparison", action="store_true", help="also run all three experimental mask comparison panels")
+    parser.add_argument("--comparison", action="store_true", help="also test the driving input race and all three mask comparison models")
     args = parser.parse_args()
     origin = args.url.rstrip("/")
     with sync_playwright() as playwright:
@@ -332,6 +387,7 @@ def main():
         verify_navigation_and_prototypes(page, origin)
         verify_demos(page, origin)
         if args.comparison:
+            verify_driving_input_switch(page, origin)
             verify_mask_comparison(page, origin)
         browser.close()
 

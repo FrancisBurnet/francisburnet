@@ -7,7 +7,7 @@ require_once __DIR__ . '/../includes/nav.php';
 <main id="main-content" class="container py-5" tabindex="-1">
     <section class="content-card p-4 p-lg-5">
         <h1 class="section-title">Privacy Policy</h1>
-        <p><strong>Last Updated: May 14, 2026</strong></p>
+        <p><strong>Last Updated: December 30, 2026</strong></p>
         <p>FrancisBurnet.com respects your privacy. This Privacy Policy explains what information may be collected when you visit this website, how that information may be used, and how third-party tools, embeds, and links may affect your privacy.</p>
         <p>This website is primarily a personal educational portfolio and does not currently operate as a commercial user-account platform, payment platform, subscription service, or private student portal.</p>
 
@@ -20,6 +20,11 @@ require_once __DIR__ . '/../includes/nav.php';
         <p>Like most websites, FrancisBurnet.com or its hosting provider may automatically collect limited technical information when you visit the site.</p>
         <p>This may include IP address, browser type, device type, operating system, referring page, pages visited, date and time of visit, basic server logs, and error or security logs.</p>
         <p>This information may be used for website operation, troubleshooting, security monitoring, analytics, performance review, and abuse prevention.</p>
+
+        <h2 class="h5 mt-4" id="demo-privacy">Browser Demos and Your Media</h2>
+        <p>The first-party vehicle, vessel, and face-mask classifiers process your selected images, supported video clips, and camera frames in your browser. They do not upload that media to FrancisBurnet.com or to the services that provide the model libraries.</p>
+        <p>The demos ask for camera access only when you select the camera control. They do not request microphone access. Stop the camera from the demo or revoke the permission in your browser.</p>
+        <p>Your browser downloads the models, supporting libraries, and any built-in samples it displays. It may keep copies of model weights on your device for repeat visits. Selected media and camera frames are not stored in that model cache. You can remove cached copies through your browser's site-data settings.</p>
 
         <h2 class="h5 mt-4">Cookies and Similar Technologies</h2>
         <p>FrancisBurnet.com may use cookies, local storage, session data, analytics tools, embedded content, or similar technologies to support normal website functionality, security, performance, or user experience.</p>

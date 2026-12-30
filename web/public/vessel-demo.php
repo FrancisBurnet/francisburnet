@@ -13,10 +13,8 @@ $projectPageUrl = 'automating-port-operations.php';
     <section class="content-card p-4 p-lg-5 mb-4">
         <span class="artifact-label d-inline-block mb-2">Live Demo</span>
         <h1 class="section-title">Vessel Classifier Demo Viewer</h1>
-        <p>This page wraps the published browser demo for the port-operations project so the classifier stays inside the same navigation and layout system as the rest of the site.</p>
-        <div class="alert alert-secondary mb-0" role="alert">
-            Use the fullscreen option if I want the raw demo by itself. Use the project page if I want the notebook evidence, model comparison, and final transfer-learning recommendation.
-        </div>
+        <p>Try the published vessel classifier with built-in examples, an image or video, or your camera.</p>
+        <p class="mb-0">Your files and camera frames stay in your browser. <a href="privacy.php#demo-privacy">Demo privacy details</a></p>
     </section>
 
     <section class="content-card live-demo-section mb-4">

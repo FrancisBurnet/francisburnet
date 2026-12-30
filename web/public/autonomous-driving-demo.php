@@ -14,9 +14,10 @@ $projectPageUrl = 'autonomous-driving-capstone.php';
         <span class="artifact-label d-inline-block mb-2">Live Demo</span>
         <h1 class="section-title">Autonomous Driving Demo Viewer</h1>
         <p>This page hosts the phone-friendly autonomous-driving browser demo. It uses the published image-backed classifier and supports live camera access, uploaded images, and uploaded video clips so the project can be tested directly on a mobile device.</p>
-        <div class="alert alert-secondary mb-0" role="alert">
+        <div class="alert alert-secondary">
             This demo is a probability-based classifier. The true YOLO detection evidence with bounding boxes still lives on the project page and in the notebook because the browser demo is optimized for fast camera testing rather than full live detection overlays.
         </div>
+        <p class="mb-0">Your files and camera frames stay in your browser. <a href="privacy.php#demo-privacy">Demo privacy details</a></p>
     </section>
 
     <section class="content-card live-demo-section mb-4">
