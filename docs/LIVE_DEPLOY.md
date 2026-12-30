@@ -23,6 +23,8 @@ The publisher rejects mismatched checksums and destinations outside the site's w
 
 The `release/portfolio-remediation-2026-12-30` Git branch is a reviewed source checkpoint for the December 30 live changes. Its scope is the checked release files and tooling, not a full artifact mirror or a snapshot of all uncommitted course and model work. Use Plesk's existing project artifacts with a reviewed-file release; do not ship the entire working tree from a partial checkout.
 
+To reproduce the smoke tests without the original working tree, follow the reviewed preview restore steps in `docs/HERD_SETUP.md`. This uses only already-public fixtures and does not write to Plesk.
+
 ## First Credentialed Run
 
 If the encrypted local credential file does not exist yet, append `-SaveCredential` to the reviewed publish command above. It prompts for the assigned site account and saves the encrypted credential at:
