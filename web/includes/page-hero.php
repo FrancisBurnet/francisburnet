@@ -14,6 +14,14 @@ $heroHeadingLevel = strtolower((string) ($heroHeadingLevel ?? 'h1'));
 if (!in_array($heroHeadingLevel, ['h1', 'h2'], true)) {
     $heroHeadingLevel = 'h1';
 }
+$isCapstoneHero = $heroHeadingLevel === 'h1'
+    && isset($capstoneProject['href'], $capstoneProject['label'], $portfolioPages[$canonicalPath][0])
+    && ($canonicalPath ?? null) === '/' . $capstoneProject['href'];
+if ($isCapstoneHero) {
+    $heroTitle = $portfolioPages[$canonicalPath][0];
+    $heroEyebrow = $capstoneProject['label'];
+    $heroImageAlt = '';
+}
 $heroSummaryHtml = $heroSummaryHtml ?? (function_exists('project_capstone_summary_html') ? project_capstone_summary_html() : null);
 
 $heroSourceSet = [];
@@ -28,7 +36,7 @@ if (preg_match('~\Aassets/images/([a-z0-9-]+)\.png\z~', $heroImagePath, $heroMas
 }
 ?>
 <section class="hero-image-slot content-card p-3 p-lg-4 mb-4">
-    <div class="hero-visual">
+    <div class="hero-visual<?php echo $isCapstoneHero ? ' capstone-hero' : ''; ?>">
         <picture class="hero-picture">
             <?php if ($heroSourceSet !== []): ?>
                 <source type="image/webp" srcset="<?php echo htmlspecialchars(implode(', ', $heroSourceSet), ENT_QUOTES, 'UTF-8'); ?>"
