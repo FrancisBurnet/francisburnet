@@ -1,7 +1,12 @@
 <?php
 require_once __DIR__ . '/../includes/config.php';
 require_once __DIR__ . '/../includes/port-operations-results.php';
+require_once __DIR__ . '/../includes/portfolio-model-results.php';
 $vesselComparison = port_operations_comparison();
+$yoloResults = driving_yolo_results();
+$maskSummary = mask_capstone_summary();
+$maskSplit = mask_capstone_split($maskSummary);
+$maskAccuracy = mask_capstone_accuracy($maskSummary);
 $datasetRoot = 'Incremental Capstones/';
 $portfolioDatasets = [
     ['NSMES1988 health survey', 'Data cleaning and exploratory analysis', 'capstone-1.php', 'Applied Data Science with Python/Capstone 1/NSMES1988.csv'],
@@ -48,7 +53,7 @@ require_once __DIR__ . '/../includes/nav.php';
                     <img src="assets/images/portfolio-driving.webp" width="720" height="360" alt="Road-camera frames with detected vehicles marked by YOLOv8n bounding boxes." fetchpriority="high">
                     <div class="p-3">
                         <h3 class="h5">Road-scene vehicle detection</h3>
-                        <p>I compared bounding-box approaches and selected YOLOv8n. It scored 0.441 mAP@50 on the blind test. The browser demo classifies vehicles; it does not draw boxes.</p>
+                        <p>I compared bounding-box approaches and selected YOLOv8n.<?php if (isset($yoloResults['test_map50'])): ?> It scored <?php echo number_format($yoloResults['test_map50'], 4); ?> mAP@50 on the blind test.<?php endif; ?> The browser demo classifies vehicles; it does not draw boxes.</p>
                         <div class="d-flex flex-wrap gap-2">
                             <a class="btn btn-sm btn-primary" href="autonomous-driving-capstone.php">Driving case study</a>
                             <a class="btn btn-sm btn-outline-dark" href="autonomous-driving-demo.php">Try vehicle classifier</a>
@@ -74,7 +79,7 @@ require_once __DIR__ . '/../includes/nav.php';
                     <img src="assets/images/portfolio-mask.webp" width="720" height="360" alt="Test examples where the model identified masks worn incorrectly." loading="lazy" decoding="async">
                     <div class="p-3">
                         <h3 class="h5">Three-class face mask detection</h3>
-                        <p>I evaluated ResNet50 and EfficientNetB0 and exported a model for in-browser inference. ResNet50 recorded 98.51% accuracy on the course test split.</p>
+                        <p>I evaluated ResNet50 and EfficientNetB0 and exported ResNet50 for in-browser inference.<?php if ($maskAccuracy !== null): ?> ResNet50 recorded <?php echo $maskAccuracy; ?> accuracy on the original course test split.<?php endif; ?></p>
                         <div class="d-flex flex-wrap gap-2">
                             <a class="btn btn-sm btn-primary" href="capstone-session-10.php">Mask case study</a>
                             <a class="btn btn-sm btn-outline-dark" href="face-mask-demo.php">Try mask classifier</a>
@@ -245,7 +250,7 @@ require_once __DIR__ . '/../includes/nav.php';
                 <div class="highlight-tile h-100 p-3 rounded-3">
                     <span class="highlight-badge">Deep Learning · Session 10</span>
                     <h3 class="h6 fw-bold mt-2 mb-1">3-Class Face Mask Detector</h3>
-                    <p class="small mb-2">EfficientNetB0 and ResNet50 trained on 12,000+ images across three classes: <em>with_mask</em>, <em>without_mask</em>, <em>mask_worn_incorrect</em>. Model exported to TensorFlow.js and Teachable Machine — both run live in-browser.</p>
+                    <p class="small mb-2">I compared EfficientNetB0 and ResNet50 on three mask classes<?php if ($maskSplit !== null): ?>, using <?php echo number_format($maskSplit['train']); ?> training images and <?php echo number_format($maskSplit['test']); ?> held-out test images<?php endif; ?>. The browser offers the ResNet50 export and a separate Teachable Machine classifier.</p>
                     <div class="d-flex flex-wrap gap-1 mt-auto">
                         <a class="btn btn-sm btn-primary" href="capstone-session-10.php">View Capstone</a>
                         <a class="btn btn-sm btn-outline-primary" href="face-mask-demo.php">Live Demo</a>
@@ -357,7 +362,7 @@ require_once __DIR__ . '/../includes/nav.php';
                 <div class="playground-card h-100 p-3 rounded-3">
                     <div class="playground-icon">🎭</div>
                     <h3 class="h6 fw-bold mt-2 mb-1">Face Mask Detector — Live</h3>
-                    <p class="small mb-3">Upload an image or use your webcam to run the 3-class ResNet50 capstone model in real time — fully in-browser via TensorFlow.js. Classifies <em>with_mask</em>, <em>without_mask</em>, and <em>mask_worn_incorrect</em>.</p>
+                    <p class="small mb-3">Use a sample, upload an image, or enable your camera. ResNet50 runs on your device and predicts one of three classes: mask on, no mask, or mask worn incorrectly.</p>
                     <a class="btn btn-primary btn-sm" href="face-mask-demo.php">Open Mask Demo</a>
                 </div>
             </div>
