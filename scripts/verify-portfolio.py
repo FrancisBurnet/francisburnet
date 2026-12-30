@@ -1155,6 +1155,45 @@ def verify_navigation_without_cdn(browser, origin):
     print("PASS compressed first-party Bootstrap, keyboard navigation and carousel with jsDelivr blocked")
 
 
+def verify_navigation_fallback(browser, origin):
+    for case in ("no JavaScript", "Bootstrap unavailable", "main script unavailable"):
+        page = browser.new_page(viewport={"width": 320, "height": 720}, java_script_enabled=case != "no JavaScript")
+        try:
+            if case == "Bootstrap unavailable":
+                page.route("**/bootstrap-5-3-3.php?asset=js", lambda route: route.abort())
+            elif case == "main script unavailable":
+                page.route("**/assets/js/main.js?*", lambda route: route.abort())
+
+            assert page.goto(origin + "/capstone-session-10.php").ok
+            nav = page.get_by_role("navigation", name="Primary")
+            menu = nav.locator("[data-nav-fallback]")
+            toggle = menu.locator("summary")
+            expect(toggle).to_be_visible()
+            expect(nav.get_by_role("button", name="Toggle navigation")).to_be_hidden()
+            toggle.press("Enter")
+            expect(menu.get_by_role("link")).to_have_count(6)
+            assert page.evaluate("document.documentElement.scrollWidth === 320")
+            menu.get_by_role("link", name="Contact", exact=True).press("Enter")
+            expect(page).to_have_url(origin + "/contact.php")
+            toggle.press("Enter")
+            expect(menu.get_by_role("link", name="Contact", exact=True)).to_have_attribute("aria-current", "page")
+            menu.get_by_role("link", name="About", exact=True).press("Enter")
+            expect(page).to_have_url(origin + "/about.php")
+            page.get_by_role("link", name="Certificates and training").press("Enter")
+            expect(page).to_have_url(origin + "/certificates.php")
+            toggle.press("Enter")
+            menu.get_by_role("link", name="Live Demos", exact=True).press("Enter")
+            expect(page).to_have_url(origin + "/#live-demos")
+            expect(page.get_by_role("link", name="Open Mask Demo")).to_be_visible()
+            page.set_viewport_size({"width": 1440, "height": 900})
+            expect(toggle).to_be_visible()
+            toggle.press("Enter")
+            expect(menu.get_by_role("link", name="Home", exact=True)).to_have_attribute("aria-current", "page")
+        finally:
+            page.close()
+    print("PASS keyboard navigation at 320px and desktop with JavaScript or either navigation script unavailable")
+
+
 def verify_driving_input_switch(page, origin):
     # Hold the default prediction in flight, then activate two newer inputs.
     hook = """
@@ -1353,6 +1392,7 @@ def main():
         verify_navigation_and_prototypes(page, origin)
         verify_first_party_fonts(browser, origin)
         verify_navigation_without_cdn(browser, origin)
+        verify_navigation_fallback(browser, origin)
         verify_runtime_delivery(page, origin)
         verify_demos(page, origin)
         if args.comparison:
