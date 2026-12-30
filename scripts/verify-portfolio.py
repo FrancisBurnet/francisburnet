@@ -214,6 +214,65 @@ def verify_pdf_preview(browser, origin):
     print("PASS first-party PDF rendering, keyboard pagination and text, original file and outage fallback")
 
 
+def verify_capstone_outline(browser, origin):
+    page = browser.new_page(viewport={"width": 320, "height": 844})
+    try:
+        downloads = []
+        page.on("request", lambda r: downloads.append(r.url) if ".pdf" in r.url.lower() or "pdfjs-" in r.url else None)
+        sections = {
+            "Project PDF": "project-directions", "Walkthrough": "requirements-walkthrough",
+            "Data and files": "data-artifact-links", "Notebook": "notebook-evidence", "Results": "outputs-and-results",
+        }
+        for route in ("/capstone-1.php", "/capstone-2.php", "/capstone-3.php", "/capstone-4.php",
+                      *(f"/capstone-session-{n}.php" for n in range(5, 13))):
+            url = origin + route
+            start_count = len(downloads)
+            assert page.goto(url, wait_until="load").ok
+            nav = page.get_by_role("navigation", name="On this page")
+            expect(nav.get_by_role("link")).to_have_count(5)
+            for label, fragment in sections.items():
+                expect(nav.get_by_role("link", name=label, exact=True)).to_have_attribute("href", f"#{fragment}")
+                target = page.locator(f"section[id='{fragment}'][tabindex='-1']")
+                expect(target).to_have_count(1)
+                assert target.get_attribute("aria-labelledby") == f"{fragment}-heading"
+            expect(page.locator("[data-pdf-disclosure] iframe[src]")).to_have_count(0)
+            assert len(downloads) == start_count, downloads[start_count:]
+
+            if route not in ("/capstone-1.php", "/capstone-session-10.php"):
+                continue
+            for label in ("Notebook", "Results", "Data and files", "Project PDF"):
+                nav.get_by_role("link", name=label, exact=True).press("Enter")
+                expect(page).to_have_url(f"{url}#{sections[label]}")
+                expect(page.locator(f"#{sections[label]}")).to_be_focused()
+            assert len(downloads) == start_count, downloads[start_count:]
+            disclosure = page.locator("[data-pdf-disclosure]")
+            summary = disclosure.locator("summary")
+            summary.press("Enter")
+            frame = disclosure.locator("iframe")
+            expect(frame).to_have_attribute("src", re.compile(r"(?:&|\?)embed=1$"))
+            expect(frame.content_frame.get_by_role("status")).to_have_text(re.compile(r"^Page 1 of \d+$"), timeout=30_000)
+            assert len(downloads) > start_count
+            summary.press("Enter")
+            expect(disclosure.locator("iframe[src]")).to_have_count(0)
+            page.get_by_role("link", name="Open PDF Viewer", exact=True).press("Enter")
+            expect(page.get_by_role("status")).to_have_text(re.compile(r"^Page 1 of \d+$"), timeout=30_000)
+            page.get_by_role("link", name=re.compile(r"^Back to Capstone")).press("Enter")
+            expect(page).to_have_url(url + "#project-directions")
+            expect(page.get_by_role("region", name="Original Project PDF")).to_be_focused()
+            nav.get_by_role("link", name="Data and files").press("Enter")
+            source = page.locator("#data-artifact-links").get_by_role("link", name=re.compile(r"^View\s*:\s*.*PDF$"))
+            expect(source).to_have_count(1)
+            source.press("Enter")
+            expect(page.get_by_role("link", name=re.compile(r"^Back to Capstone"))).to_be_visible()
+            page.get_by_role("link", name=re.compile(r"^Back to Capstone")).press("Enter")
+            expect(page).to_have_url(url + "#data-artifact-links")
+            expect(page.locator("#data-artifact-links")).to_be_focused()
+            assert page.evaluate("document.documentElement.scrollWidth === 320")
+    finally:
+        page.close()
+    print("PASS all 12 capstone outlines, on-demand PDFs, and keyboard artifact round trips")
+
+
 def verify_share_metadata(page, origin, robots):
     routes = {
         "/": "portfolio", "/about.php": "portfolio", "/projects.php": "portfolio",
@@ -1154,6 +1213,7 @@ def main():
         verify_pdf_preview(browser, origin)
         verify_share_metadata(page, origin, robots)
         verify_capstone_evidence(page, origin)
+        verify_capstone_outline(browser, origin)
         verify_playground_handoff(page, origin)
         verify_infographics(page, origin)
         verify_text_spacing(page, origin)
