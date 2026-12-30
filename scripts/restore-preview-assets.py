@@ -7,17 +7,19 @@ import os
 from pathlib import Path, PurePosixPath
 import re
 from urllib.error import URLError
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 from urllib.request import HTTPRedirectHandler, build_opener
 
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = Path(__file__).with_name("portfolio-preview-assets.json")
 ORIGIN = "https://francisburnet.com"
+CERTIFICATE_PREFIX = "web/public/assets/certificates/"
 ALLOWED_PREFIXES = (
     "Incremental Capstones/Deep Learning Specialization/Capstone Session 10/outputs/generated_split/test/",
     "Projects/Deep Learning Specialization/Automating Port Operations/data/boat_type_classification_dataset/",
     "Projects/Deep Learning Specialization/Autonomous Driving Capstone/",
+    CERTIFICATE_PREFIX,
 )
 VESSEL_PREFIX = ALLOWED_PREFIXES[1]
 SUFFIXES = {".csv", ".ipynb", ".jpg", ".md", ".pdf", ".png", ".txt"}
@@ -38,8 +40,9 @@ def read_manifest():
         size = entry["size"]
         digest = entry["sha256"]
         vessel = entry.get("vessel_sample")
+        certificate = path.startswith(CERTIFICATE_PREFIX)
         if (not path.startswith(ALLOWED_PREFIXES)
-                or not re.fullmatch(r"[A-Za-z0-9_ ./-]+", path)
+                or not re.fullmatch(r"[A-Za-z0-9_ ()./-]+", path)
                 or any(part in (".", "..") or part.endswith((" ", ".")) for part in path.split("/"))
                 or len(parts) != len(path.split("/"))
                 or PurePosixPath(path).suffix not in SUFFIXES
@@ -47,12 +50,16 @@ def read_manifest():
                 or type(size) is not int or not 0 < size <= MAX_BYTES
                 or not re.fullmatch(r"[0-9a-f]{64}", digest)
                 or bool(vessel) != path.startswith(VESSEL_PREFIX)
+                or (certificate and ("/" in path[len(CERTIFICATE_PREFIX):] or PurePosixPath(path).suffix not in {".jpg", ".pdf"}))
                 or (vessel and not re.fullmatch(r"v0[1-9]", vessel))):
             raise ValueError(f"Invalid preview manifest entry: {path}")
         seen.add(path.casefold())
-        endpoint = f"/vessel-sample.php?{urlencode({'id': vessel})}" if vessel else (
-            f"/artifact.php?{urlencode({'path': path})}"
-        )
+        if certificate:
+            endpoint = "/" + quote(path.removeprefix("web/public/"))
+        elif vessel:
+            endpoint = f"/vessel-sample.php?{urlencode({'id': vessel})}"
+        else:
+            endpoint = f"/artifact.php?{urlencode({'path': path})}"
         yield ROOT.joinpath(*parts), size, digest, ORIGIN + endpoint
 
 

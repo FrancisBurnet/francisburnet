@@ -21,7 +21,7 @@ Publish the same ZIP using the checksum from that review, not by rebuilding it:
 
 The publisher rejects mismatched checksums and destinations outside the site's web files. It verifies the uploaded bytes over SFTP before extraction, uses the assigned site account and release lock, and backs up the listed files before replacing them. It preserves permissions on existing files and makes new files under `httpdocs` readable by the web server. Keep the local archive and the printed remote backup path with the release record. For rollback, first compare each current live file against the `incoming` copy for that release. Restore matching paths from `original` and remove only matching files that the release added. Do not replace a newer deployment. Rerun the public checks after recovery.
 
-The `release/portfolio-remediation-2026-12-30` Git branch is a reviewed source checkpoint for the December 30 live changes. Its scope is the checked release files and tooling, not a full artifact mirror or a snapshot of all uncommitted course and model work. Use Plesk's existing project artifacts with a reviewed-file release; do not ship the entire working tree from a partial checkout.
+The `release/portfolio-remediation-2026-12-30` Git branch records the December 30 reviewed source and tooling. Its commits can be merged into `main` without publishing to Plesk. Neither branch is a full artifact mirror or a snapshot of uncommitted course and model work. Use Plesk's existing project artifacts with a reviewed-file release; do not ship the entire working tree from a partial checkout.
 
 To reproduce the smoke tests without the original working tree, follow the reviewed preview restore steps in `docs/HERD_SETUP.md`. This uses only already-public fixtures and does not write to Plesk.
 
@@ -75,3 +75,4 @@ Also confirm:
 
 - `Permission denied (password)` means the wrong SSH password was entered for `fb123@plesk.bententerprise.com`.
 - `Archive SHA-256 does not match` means the ZIP is not the one that was reviewed. Inspect the intended ZIP and checksum instead of rebuilding during publish.
+- A missing destination directory stops the release before any application file is replaced. Verify the parent path and create only the intended directory under this site's document root before retrying the inspected package.
