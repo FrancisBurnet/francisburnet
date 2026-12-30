@@ -1,0 +1,89 @@
+# Site Hardening
+
+Keep accessibility, SEO, security headers, and responsive safeguards in the site source so they survive redeploys.
+
+## Shared source files
+
+- `web/includes/header.php`
+  - Canonical URLs
+  - Description, Open Graph, and Twitter metadata
+  - Security-related response headers
+  - Default robots behavior with page-level override support
+  - Skip link entry point
+- `web/includes/page-metadata.php`
+  - Indexable portfolio routes and their distinct page titles and descriptions
+- `web/includes/nav.php`
+  - Primary navigation labeling
+  - `aria-current` support for active items
+- `web/includes/footer.php`
+  - Conditional Chart.js loading
+  - Safer external-link rel attributes
+- `web/includes/page-hero.php`
+  - Shared hero heading level control for correct `h1` structure
+- `web/public/assets/css/styles.css`
+  - Focus visibility
+  - Reduced-motion support
+  - Mobile layout tightening
+  - Skip-link styling
+- `web/public/assets/js/main.js`
+  - External-link rel hardening
+  - Main-content focus fallback
+- `web/public/robots.txt`
+  - Search crawler guidance
+- `web/public/sitemap.php`
+  - XML sitemap generated from the indexable route registry; standalone demo embeds stay out of search
+
+## Environment values
+
+Optional environment values:
+
+```text
+SITE_BASE_URL=https://francisburnet.com
+```
+
+If this is not set, the application falls back to `https://francisburnet.com`.
+
+## Verification checklist
+
+After deploy, verify:
+
+1. `https://francisburnet.com/`
+2. `https://francisburnet.com/projects.php`
+3. `https://francisburnet.com/incremental-capstone.php`
+4. `https://francisburnet.com/robots.txt`
+5. `https://francisburnet.com/sitemap.php`
+
+Check for:
+
+- visible keyboard focus
+- working skip link
+- one clear top-level `h1`
+- canonical and description metadata
+- redirect from HTTPS `www` and `/index.php` to the apex homepage, preserving query strings
+- no first-party project thumbnails missing and no third-party iframe on the homepage
+- `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, and `X-Robots-Tag` headers
+
+## Demo Release Check
+
+Run the read-only Chromium smoke check with an installed Chrome and Python Playwright:
+
+```powershell
+py -3.12 scripts/verify-portfolio.py
+py -3.12 scripts/verify-portfolio.py --url http://127.0.0.1:8080
+```
+
+On the driving, face mask, and vessel demo pages, test 320px and 390px portrait, then resize to desktop and back. The same-origin iframe should fit its container and follow its content height without clipping. Check built-in samples, valid and invalid uploads, camera allow and deny, and stopping camera capture. The alternate Teachable Machine link should run a local model without requesting the camera. Verify that status and still-image results are announced without repeatedly announcing live video frames.
+
+The December 30, 2026 reviewed releases passed public Chromium reflow, sample selection, and image upload checks, plus simulated camera allow, deny, and stop on the three flagship demos. Chromium also passed invalid video upload, playback and prediction, natural finish, repeat upload, and Stop for driving and vessel demos. The alternate Teachable Machine and ResNet50 comparison models predict when opened and unload when closed. WebKit with an emulated iPhone viewport passed homepage and flagship demo reflow and sample inference.
+
+The public crawl passed all 29 sitemap pages for HTTP 200, unique titles and descriptions, self-canonicals, and one main heading. Automated axe checks reported no violations on those 29 pages plus four standalone demo views at 390px in Chromium. Keyboard checks covered the skip link, submenu focus return, certificate carousel, notebook scrolling, and an external Playground preset. These checks are not a site-wide conformance assessment. Physical-phone and screen-reader checks, deeper document accessibility checks, and Search Console validation still need coverage.
+
+The certificate gallery's 16 unique image and PDF links returned 200. The three featured projects' 46 artifact links returned 200 after replacing unsupported archive links with dataset attribution and retaining the working PDF writeup. HTTP availability does not establish that a PDF itself is accessible.
+
+The driving writeup has an HTML alternative because its PDF has no document structure tree. The three flagship demos also passed Chromium checks for keyboard sample selection, accessibility-tree status, late camera permission after cancellation, permission denial, and keyboard Stop. The camera tests use simulated input and do not substitute for screen-reader or physical-phone testing.
+
+Throttled Chromium lab samples measured homepage resource transfer at 2.27 MB before and 0.163 MB after. Desktop LCP moved from 8.34 s to 2.48 s in single samples. Prioritizing the first case-study image reduced the mobile LCP median from 3.06 s to 2.16 s across three runs per version with the same throttling. These are lab observations, not field Core Web Vitals.
+
+## Known server-level gap
+
+`X-Powered-By: PleskLin` is still added by the hosting layer. That value is not controlled by this repository and must be changed in the Plesk/nginx configuration if it is to be removed.

@@ -1,7 +1,22 @@
 document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('a[target="_blank"]').forEach((link) => {
+        const existingRel = (link.getAttribute('rel') || '')
+            .split(/\s+/)
+            .filter(Boolean);
+        const relValues = new Set(existingRel);
+        relValues.add('noopener');
+        relValues.add('noreferrer');
+        link.setAttribute('rel', Array.from(relValues).join(' '));
+    });
+
+    const mainContent = document.getElementById('main-content');
+    if (mainContent && !mainContent.hasAttribute('tabindex')) {
+        mainContent.setAttribute('tabindex', '-1');
+    }
+
     const chartCanvas = document.getElementById('demoChart');
 
-    if (!chartCanvas) {
+    if (!chartCanvas || typeof Chart === 'undefined') {
         return;
     }
 

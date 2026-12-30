@@ -1,0 +1,22 @@
+<?php
+
+declare(strict_types=1);
+
+require_once __DIR__ . '/../includes/config.php';
+require __DIR__ . '/../includes/page-metadata.php';
+
+$siteBaseUrl = rtrim((string) ($siteBaseUrl ?? 'https://francisburnet.com'), '/');
+$paths = array_keys($portfolioPages);
+
+header('Content-Type: application/xml; charset=utf-8');
+header_remove('X-Powered-By');
+
+echo "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
+?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<?php foreach ($paths as $path): ?>
+    <url>
+        <loc><?php echo htmlspecialchars($siteBaseUrl . $path, ENT_XML1, 'UTF-8'); ?></loc>
+    </url>
+<?php endforeach; ?>
+</urlset>

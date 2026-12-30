@@ -65,12 +65,12 @@ if (!empty($colabConfig['publicNotebookSourceUrl'])) {
     ];
 }
 
-if ($infographicAvailable) {
-    $heroImagePath = project_artifact_url($infographicPath);
-    $heroTitle = 'Capstone 4 Infographic';
-    $heroImageAlt = 'Capstone 4 infographic';
-    require __DIR__ . '/../page-hero.php';
-}
+$heroImagePath = 'assets/images/hero-capstone-default.png';
+$heroEyebrow = 'Applied Data Science';
+$heroTitle = 'Capstone 4';
+$heroSubtitle = 'Visualization, correlation review, and healthcare trend reporting using the updated NSMES analysis dataset.';
+$heroImageAlt = 'Modern AI engineering workspace hero image for Capstone 4';
+require __DIR__ . '/../page-hero.php';
 
 $assetLinks = [
     [
@@ -113,6 +113,14 @@ if ($infographicAvailable) {
         'viewHref' => project_artifact_url($infographicPath, true, false, $artifactSectionReturnPath),
         'downloadHref' => project_artifact_url($infographicPath, false, true),
     ];
+}
+if ($infographicAvailable) {
+    echo project_render_infographic_section(
+        $infographicPath,
+        'Capstone 4 Infographic',
+        'This infographic provides the quick visual version of the plotting and reporting workflow before the page moves into the saved charts, observations, and notebook evidence.',
+        $artifactSectionReturnPath
+    );
 }
 foreach ($plotArtifacts as $plotFile => $label) {
     $plotPath = $capstoneRoot . '/outputs/plots/' . $plotFile;
@@ -466,7 +474,7 @@ foreach ($plotArtifacts as $plotFile => $label) {
                     <div class="console-panel">
                         <span class="artifact-label mb-2">Embedded Notebook Preview</span>
                         <?php if ($previewNotebookHtml !== null): ?>
-                            <div class="console-notebook-preview">
+                            <div class="console-notebook-preview" role="region" aria-label="Notebook preview" tabindex="0">
                                 <?php echo $previewNotebookHtml; ?>
                             </div>
                         <?php else: ?>

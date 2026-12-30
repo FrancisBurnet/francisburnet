@@ -8,6 +8,7 @@ $contactLinkedInUrl = $contactLinkedInUrl ?? 'https://linkedin.com';
 $contactLinkedInLabel = $contactLinkedInLabel ?? 'linkedin.com';
 $contactMailingAddress = $contactMailingAddress ?? 'Mailing address unavailable';
 $pageScripts = $pageScripts ?? '';
+$loadChartJs = (bool) ($loadChartJs ?? false);
 ?>
 <footer class="footer-shell mt-5">
     <div class="container py-4">
@@ -15,7 +16,7 @@ $pageScripts = $pageScripts ?? '';
             <div class="col-md-6">
                 <h2 class="footer-title">Contact Info</h2>
                 <p class="mb-1">Email: <a href="mailto:<?php echo htmlspecialchars($contactEmail, ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($contactEmail, ENT_QUOTES, 'UTF-8'); ?></a></p>
-                <p class="mb-1">LinkedIn: <a href="<?php echo htmlspecialchars($contactLinkedInUrl, ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noreferrer"><?php echo htmlspecialchars($contactLinkedInLabel, ENT_QUOTES, 'UTF-8'); ?></a></p>
+                <p class="mb-1">LinkedIn: <a href="<?php echo htmlspecialchars($contactLinkedInUrl, ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noopener noreferrer"><?php echo htmlspecialchars($contactLinkedInLabel, ENT_QUOTES, 'UTF-8'); ?></a></p>
                 <p class="mb-0">Mailing Address: <?php echo htmlspecialchars($contactMailingAddress, ENT_QUOTES, 'UTF-8'); ?></p>
             </div>
             <div class="col-md-6">
@@ -31,9 +32,11 @@ $pageScripts = $pageScripts ?? '';
         </div>
     </div>
 </footer>
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
-<script src="assets/js/main.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" defer></script>
+<?php if ($loadChartJs): ?>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js" defer></script>
+<?php endif; ?>
+<script src="assets/js/main.js" defer></script>
 <?php echo $pageScripts; ?>
 </body>
 </html>

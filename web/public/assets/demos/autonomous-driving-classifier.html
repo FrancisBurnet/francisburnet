@@ -1,0 +1,829 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Autonomous Driving Vehicle Classifier</title>
+    <meta name="robots" content="noindex, follow">
+    <style>
+        :root {
+            --bg: #f4f8fb;
+            --card: #ffffff;
+            --card-soft: #f8fbff;
+            --ink: #0f1f2f;
+            --muted: #506176;
+            --brand: #0d4e68;
+            --brand-soft: #d9eef5;
+            --line: #d7e3f0;
+            --accent: #ecf7ef;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+            background: radial-gradient(circle at top left, #eef7ff 0%, var(--bg) 50%, #eef8f1 100%);
+            color: var(--ink);
+            min-height: 100vh;
+        }
+
+        .shell {
+            max-width: 980px;
+            margin: 0 auto;
+            padding: 1rem;
+        }
+
+        .card {
+            background: var(--card);
+            border: 1px solid var(--line);
+            border-radius: 18px;
+            padding: 1rem;
+            box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+        }
+
+        .eyebrow {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            padding: 0.35rem 0.65rem;
+            border-radius: 999px;
+            background: var(--brand-soft);
+            color: var(--brand);
+            font-size: 0.78rem;
+            font-weight: 700;
+            letter-spacing: 0.03em;
+            text-transform: uppercase;
+        }
+
+        h1 {
+            margin: 0.7rem 0 0.35rem;
+            font-size: 1.5rem;
+            color: var(--brand);
+        }
+
+        p {
+            margin: 0.35rem 0;
+            color: var(--muted);
+            line-height: 1.5;
+        }
+
+        .controls {
+            margin-top: 0.95rem;
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, max-content));
+            gap: 0.65rem;
+            align-items: stretch;
+        }
+
+        button {
+            border: 1px solid var(--brand);
+            background: var(--brand);
+            color: #fff;
+            font-weight: 700;
+            padding: 0.6rem 1rem;
+            border-radius: 10px;
+            cursor: pointer;
+        }
+
+        button.secondary {
+            background: #fff;
+            color: var(--brand);
+        }
+
+        button:focus-visible {
+            outline: 3px solid var(--brand);
+            outline-offset: 3px;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .status, .disclosure {
+            margin-top: 0.9rem;
+            padding: 0.8rem 0.9rem;
+            border-radius: 12px;
+            font-size: 0.94rem;
+        }
+
+        .status {
+            background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
+            border: 1px dashed #cbd5e1;
+        }
+
+        .disclosure {
+            background: #f7fbff;
+            border: 1px solid #c9dff6;
+            color: var(--muted);
+        }
+
+        .disclosure strong {
+            color: var(--brand);
+        }
+
+        .stage {
+            margin-top: 1rem;
+            display: grid;
+            grid-template-columns: minmax(260px, 320px) 1fr;
+            gap: 1rem;
+            align-items: start;
+        }
+
+        .viewer-panel,
+        .results-panel,
+        .sample-panel {
+            background: var(--card-soft);
+            border: 1px solid var(--line);
+            border-radius: 14px;
+            padding: 0.85rem;
+        }
+
+        .panel-title {
+            margin: 0 0 0.65rem;
+            font-size: 0.9rem;
+            font-weight: 700;
+            color: var(--brand);
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+        }
+
+        #viewer {
+            display: grid;
+            place-items: center;
+            min-height: 280px;
+            border-radius: 12px;
+            border: 1px solid var(--line);
+            background: #fff;
+            overflow: hidden;
+        }
+
+        #viewer > * { grid-area: 1 / 1; }
+
+        #viewer canvas,
+        #viewer img,
+        #viewer video {
+            width: 100%;
+            max-width: 320px;
+            height: auto;
+            display: block;
+            object-fit: cover;
+        }
+
+        .result-card {
+            border: 1px solid var(--line);
+            border-radius: 14px;
+            background: #fff;
+            padding: 0.85rem;
+        }
+
+        .result-head {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 0.75rem;
+            margin-bottom: 0.65rem;
+        }
+
+        .result-title {
+            margin: 0;
+            font-size: 1rem;
+            color: var(--brand);
+        }
+
+        .result-copy {
+            margin: 0.2rem 0 0;
+            font-size: 0.88rem;
+        }
+
+        .result-badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 0.3rem 0.6rem;
+            border-radius: 999px;
+            background: var(--brand-soft);
+            color: var(--brand);
+            font-size: 0.75rem;
+            font-weight: 700;
+            letter-spacing: 0.03em;
+            text-transform: uppercase;
+            white-space: nowrap;
+        }
+
+        .lane-status {
+            margin: 0 0 0.7rem;
+            font-size: 0.88rem;
+            color: var(--muted);
+        }
+
+        .prediction {
+            border: 1px solid var(--line);
+            border-radius: 12px;
+            background: #fff;
+            padding: 0.75rem;
+        }
+
+        .prediction--top {
+            background: linear-gradient(180deg, #f8fbff 0%, #eef7ff 100%);
+            border-color: #bfd5ef;
+        }
+
+        .prediction-eyebrow {
+            display: block;
+            margin-bottom: 0.25rem;
+            font-size: 0.73rem;
+            font-weight: 700;
+            color: #1d4ed8;
+            letter-spacing: 0.03em;
+            text-transform: uppercase;
+        }
+
+        .prediction-topline,
+        .prediction-minor {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+        }
+
+        .prediction-label {
+            font-size: 1.02rem;
+            font-weight: 800;
+            color: var(--brand);
+        }
+
+        .prediction-score {
+            font-size: 1rem;
+            font-weight: 700;
+            color: #1d4ed8;
+        }
+
+        .prediction-meter {
+            margin-top: 0.5rem;
+            height: 10px;
+            border-radius: 999px;
+            background: #dbeafe;
+            overflow: hidden;
+        }
+
+        .prediction-meter-bar {
+            display: block;
+            height: 100%;
+            border-radius: inherit;
+            background: linear-gradient(90deg, #2563eb 0%, #0ea5e9 100%);
+        }
+
+        .prediction-list {
+            display: grid;
+            gap: 0.55rem;
+            margin-top: 0.65rem;
+        }
+
+        .sample-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 0.75rem;
+        }
+
+        .sample-card {
+            display: flex;
+            flex-direction: column;
+            gap: 0.6rem;
+            width: 100%;
+            padding: 0.55rem;
+            background: #fff;
+            color: inherit;
+            border: 1px solid var(--line);
+            border-radius: 14px;
+            text-align: left;
+        }
+
+        .sample-card.active {
+            border-color: #1d4ed8;
+            box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.12);
+        }
+
+        .sample-card img {
+            width: 100%;
+            aspect-ratio: 4 / 3;
+            object-fit: cover;
+            border-radius: 10px;
+            border: 1px solid var(--line);
+        }
+
+        .sample-card-title {
+            font-size: 0.92rem;
+            font-weight: 700;
+            color: var(--brand);
+        }
+
+        .sample-card-note {
+            font-size: 0.82rem;
+            color: var(--muted);
+        }
+
+        @media (max-width: 820px) {
+            .controls {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+
+            .stage {
+                grid-template-columns: 1fr;
+            }
+
+            #viewer {
+                min-height: 220px;
+            }
+        }
+    </style>
+</head>
+<body>
+<main class="shell">
+    <div class="card">
+        <span id="eyebrow" class="eyebrow">Live Demo</span>
+        <h1 id="demoTitle">Autonomous Driving Vehicle Classifier</h1>
+        <p id="demoDescription">Use your phone camera, upload an image, or upload a video clip to test the published autonomous-driving vehicle classifier directly in your browser.</p>
+
+        <div class="controls">
+            <button id="uploadBtn" type="button">Upload Image</button>
+            <button id="videoBtn" type="button" class="secondary">Upload Video</button>
+            <button id="startBtn" type="button" class="secondary">Use Camera</button>
+            <button id="stopBtn" type="button" class="secondary" disabled>Stop Live Input</button>
+            <input id="imageInput" type="file" accept="image/*" hidden>
+            <input id="videoInput" type="file" accept="video/*" hidden>
+        </div>
+
+        <div id="status" class="status" role="status" aria-atomic="true">Loading the published autonomous-driving model and preparing the default sample...</div>
+        <div class="disclosure"><strong>Important note:</strong> this browser demo is a probability-based vehicle classifier derived from the published image-backed capstone model. It does not draw YOLO bounding boxes in real time. The true detection evidence still lives on the project page and notebook.</div>
+
+        <div class="stage">
+            <div class="viewer-panel">
+                <div class="panel-title">Preview</div>
+                <div id="viewer"></div>
+            </div>
+            <div class="results-panel">
+                <div class="panel-title">Live Result</div>
+                <div class="result-card">
+                    <div class="result-head">
+                        <div>
+                            <h2 class="result-title">Published MobileNetV2 Classifier</h2>
+                            <p class="result-copy">Browser inference from the saved autonomous-driving image-backed classifier, presented as a fast phone-friendly probability demo.</p>
+                        </div>
+                        <span class="result-badge">Phone Ready</span>
+                    </div>
+                    <p id="laneStatus" class="lane-status">Waiting for a sample, upload, or live frame.</p>
+                    <div id="predictionList"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="sample-panel">
+            <div class="panel-title">Try Built-In Samples</div>
+            <p class="sample-panel-copy">These sample images come from the staged autonomous-driving project folder and give the demo a quick starting point before you enable the phone camera.</p>
+            <div id="sampleGrid" class="sample-grid"></div>
+        </div>
+    </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/onnxruntime-web/dist/ort.min.js"></script>
+<script src="../js/demo-camera.js"></script>
+<script>
+    const params = new URLSearchParams(window.location.search);
+    const frameId = params.get('frameId') || '';
+    const modelBaseUrl = '/assets/models/autonomous-driving-capstone-onnx/';
+    const sampleImages = [
+        { id: 'car', label: 'Car Sample', note: 'Staged project sample', src: '/artifact.php?path=Projects%2FDeep%20Learning%20Specialization%2FAutonomous%20Driving%20Capstone%2Fdemo_samples%2Fsample_car_00000000.jpg' },
+        { id: 'pickup_truck', label: 'Pickup Truck Sample', note: 'Staged project sample', src: '/artifact.php?path=Projects%2FDeep%20Learning%20Specialization%2FAutonomous%20Driving%20Capstone%2Fdemo_samples%2Fsample_pickup_truck_00000008.jpg' },
+        { id: 'bus', label: 'Bus Sample', note: 'Staged project sample', src: '/artifact.php?path=Projects%2FDeep%20Learning%20Specialization%2FAutonomous%20Driving%20Capstone%2Fdemo_samples%2Fsample_bus_00000001.jpg' },
+        { id: 'articulated_truck', label: 'Articulated Truck Sample', note: 'Staged project sample', src: '/artifact.php?path=Projects%2FDeep%20Learning%20Specialization%2FAutonomous%20Driving%20Capstone%2Fdemo_samples%2Fsample_articulated_truck_00000005.jpg' },
+        { id: 'work_van', label: 'Work Van Sample', note: 'Staged project sample', src: '/artifact.php?path=Projects%2FDeep%20Learning%20Specialization%2FAutonomous%20Driving%20Capstone%2Fdemo_samples%2Fsample_work_van_00000015.jpg' },
+        { id: 'motorcycle', label: 'Motorcycle Sample', note: 'Staged project sample', src: '/artifact.php?path=Projects%2FDeep%20Learning%20Specialization%2FAutonomous%20Driving%20Capstone%2Fdemo_samples%2Fsample_motorcycle_00000257.jpg' }
+    ];
+
+    let session = null;
+    let modelMetadata = null;
+    let inputName = null;
+    let outputName = null;
+    let cameraRequest = null;
+    let activeElement = null;
+    let activeVideoUrl = null;
+    let isRunning = false;
+    let loopBusy = false;
+
+    const viewer = document.getElementById('viewer');
+    const sampleGrid = document.getElementById('sampleGrid');
+    const startBtn = document.getElementById('startBtn');
+    const stopBtn = document.getElementById('stopBtn');
+    const uploadBtn = document.getElementById('uploadBtn');
+    const videoBtn = document.getElementById('videoBtn');
+    const imageInput = document.getElementById('imageInput');
+    const videoInput = document.getElementById('videoInput');
+    const statusEl = document.getElementById('status');
+    const laneStatusEl = document.getElementById('laneStatus');
+    const predictionListEl = document.getElementById('predictionList');
+
+    function escapeHtml(value) {
+        return String(value)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function formatLabel(label) {
+        return String(label)
+            .replace(/[_-]+/g, ' ')
+            .replace(/\b\w/g, (letter) => letter.toUpperCase());
+    }
+
+    function notifyParentHeight() {
+        const height = Math.max(
+            document.body ? document.body.scrollHeight : 0,
+            document.documentElement ? document.documentElement.scrollHeight : 0
+        );
+        if (window.parent && window.parent !== window) {
+            window.parent.postMessage({ type: 'autonomous-driving-demo-height', frameId, height }, '*');
+        }
+    }
+
+    function clearViewer() {
+        viewer.innerHTML = '';
+        activeElement = null;
+        notifyParentHeight();
+    }
+
+    function setActiveSample(sourceUrl) {
+        document.querySelectorAll('.sample-card').forEach((card) => {
+            const active = card.getAttribute('data-src') === sourceUrl;
+            card.classList.toggle('active', active);
+            card.setAttribute('aria-pressed', String(active));
+        });
+    }
+
+    function renderWaiting(copy) {
+        laneStatusEl.textContent = copy;
+        predictionListEl.innerHTML = '<div class="prediction"><strong>Waiting</strong><br>' + escapeHtml(copy) + '</div>';
+        notifyParentHeight();
+    }
+
+    function renderError(copy) {
+        laneStatusEl.textContent = copy;
+        predictionListEl.innerHTML = '<div class="prediction"><strong>Unavailable</strong><br>' + escapeHtml(copy) + '</div>';
+        notifyParentHeight();
+    }
+
+    function renderPredictions(prediction) {
+        const orderedPrediction = prediction.slice().sort((left, right) => right.probability - left.probability);
+        const topPrediction = orderedPrediction[0];
+
+        if (!topPrediction) {
+            renderError('No predictions were returned for the selected input.');
+            return;
+        }
+
+        const topConfidence = topPrediction.probability;
+        const confidenceText = (topConfidence * 100).toFixed(1) + '% confidence';
+        if (topConfidence < 0.45) {
+            laneStatusEl.textContent = 'Low-confidence result: ' + topPrediction.className + ' (' + confidenceText + '). Try a closer or clearer frame.';
+        } else {
+            laneStatusEl.textContent = 'Top result: ' + topPrediction.className + ' (' + confidenceText + ').';
+        }
+        predictionListEl.innerHTML = '';
+
+        const topRow = document.createElement('div');
+        topRow.className = 'prediction prediction--top';
+        topRow.innerHTML = '<span class="prediction-eyebrow">Top Result</span><div class="prediction-topline"><span class="prediction-label">' + escapeHtml(topPrediction.className) + '</span><span class="prediction-score">' + (topPrediction.probability * 100).toFixed(1) + '%</span></div><div class="prediction-meter"><span class="prediction-meter-bar" style="width:' + Math.max(0, Math.min(100, topPrediction.probability * 100)).toFixed(1) + '%"></span></div>';
+        predictionListEl.appendChild(topRow);
+
+        if (orderedPrediction.length > 1) {
+            const list = document.createElement('div');
+            list.className = 'prediction-list';
+            orderedPrediction.slice(1, 5).forEach((item) => {
+                const row = document.createElement('div');
+                row.className = 'prediction prediction-minor';
+                row.innerHTML = '<strong>' + escapeHtml(item.className) + '</strong><span>' + (item.probability * 100).toFixed(1) + '% confidence</span>';
+                list.appendChild(row);
+            });
+            predictionListEl.appendChild(list);
+        }
+
+        notifyParentHeight();
+    }
+
+    function createInputTensorFromElement(element) {
+        const imageSize = Array.isArray(modelMetadata && modelMetadata.imageSize) ? modelMetadata.imageSize : [160, 160];
+        const canvas = document.createElement('canvas');
+        canvas.width = imageSize[0];
+        canvas.height = imageSize[1];
+        const context = canvas.getContext('2d', { willReadFrequently: true });
+        context.drawImage(element, 0, 0, canvas.width, canvas.height);
+        const imageData = context.getImageData(0, 0, canvas.width, canvas.height).data;
+        const floatData = new Float32Array(canvas.width * canvas.height * 3);
+
+        for (let pixelIndex = 0, tensorIndex = 0; pixelIndex < imageData.length; pixelIndex += 4) {
+            floatData[tensorIndex++] = (imageData[pixelIndex] / 127.5) - 1;
+            floatData[tensorIndex++] = (imageData[pixelIndex + 1] / 127.5) - 1;
+            floatData[tensorIndex++] = (imageData[pixelIndex + 2] / 127.5) - 1;
+        }
+
+        return new ort.Tensor('float32', floatData, [1, canvas.height, canvas.width, 3]);
+    }
+
+    async function ensureModelLoaded() {
+        if (session && modelMetadata) {
+            return;
+        }
+
+        renderWaiting('Loading the published autonomous-driving model...');
+        const metadataUrl = modelBaseUrl + 'metadata.json?v=' + Date.now();
+        const modelUrl = modelBaseUrl + 'model.onnx?v=' + Date.now();
+
+        const metadataResponse = await fetch(metadataUrl, { cache: 'no-store' });
+        if (!metadataResponse.ok) {
+            throw new Error('The autonomous-driving model metadata could not be loaded.');
+        }
+
+        modelMetadata = await metadataResponse.json();
+        inputName = modelMetadata.inputName || 'input_image';
+        outputName = modelMetadata.outputName || null;
+        session = await ort.InferenceSession.create(modelUrl, { executionProviders: ['wasm'] });
+        if (!outputName) {
+            outputName = session.outputNames[0];
+        }
+        renderWaiting('Model ready. Choose a sample, upload an image or video, or start the phone camera.');
+    }
+
+    async function predictElement(element) {
+        await ensureModelLoaded();
+        const tensor = createInputTensorFromElement(element);
+        const feeds = {};
+        feeds[inputName] = tensor;
+        const results = await session.run(feeds);
+        const outputTensor = results[outputName];
+        const probabilities = Array.from(outputTensor.data);
+        const labels = Array.isArray(modelMetadata.labels) ? modelMetadata.labels : [];
+        return labels.map((label, index) => ({
+            className: formatLabel(label),
+            probability: probabilities[index] || 0
+        }));
+    }
+
+    async function predictAndRender(element, statusMessage) {
+        const prediction = await predictElement(element);
+        renderPredictions(prediction);
+        statusEl.textContent = statusMessage + ' ' + laneStatusEl.textContent;
+    }
+
+    function stopLiveInput() {
+        cameraRequest?.abort();
+        cameraRequest = null;
+        isRunning = false;
+        startBtn.disabled = false;
+        stopBtn.disabled = true;
+        loopBusy = false;
+
+        if (activeElement && activeElement.tagName === 'VIDEO') {
+            activeElement.pause();
+            activeElement.srcObject = null;
+            activeElement.removeAttribute('src');
+            activeElement.load();
+        }
+
+        if (activeVideoUrl) {
+            URL.revokeObjectURL(activeVideoUrl);
+            activeVideoUrl = null;
+        }
+
+        activeElement = null;
+    }
+
+
+    async function loopVideoPredictions(videoElement) {
+        if (!isRunning || activeElement !== videoElement) {
+            return;
+        }
+
+        if (loopBusy || videoElement.paused || videoElement.ended || videoElement.readyState < 2) {
+            window.requestAnimationFrame(() => loopVideoPredictions(videoElement));
+            return;
+        }
+
+        loopBusy = true;
+        try {
+            const prediction = await predictElement(videoElement);
+            if (!isRunning || activeElement !== videoElement) return;
+            renderPredictions(prediction);
+        } catch (error) {
+            if (activeElement !== videoElement) return;
+            renderError(error && error.message ? error.message : String(error));
+            statusEl.textContent = 'Video inference stopped: ' + laneStatusEl.textContent;
+            stopLiveInput();
+            return;
+        } finally {
+            loopBusy = false;
+        }
+
+        window.requestAnimationFrame(() => loopVideoPredictions(videoElement));
+    }
+
+    async function predictFromSample(sample) {
+        stopLiveInput();
+        setActiveSample(sample.src);
+        clearViewer();
+
+        const image = new Image();
+        image.alt = sample.label;
+        await new Promise((resolve, reject) => {
+            image.onload = resolve;
+            image.onerror = reject;
+            image.src = sample.src;
+        });
+
+        viewer.appendChild(image);
+        activeElement = image;
+        await predictAndRender(image, 'Prediction complete for built-in sample: ' + sample.label + '.');
+        notifyParentHeight();
+    }
+
+    async function predictFromUploadedImage(file) {
+        if (!file) return;
+
+        stopLiveInput();
+        setActiveSample('');
+        clearViewer();
+
+        const objectUrl = URL.createObjectURL(file);
+        const image = new Image();
+        image.alt = 'Uploaded vehicle image';
+
+        try {
+            await new Promise((resolve, reject) => {
+                image.onload = resolve;
+                image.onerror = reject;
+                image.src = objectUrl;
+            });
+
+            viewer.appendChild(image);
+            activeElement = image;
+            await predictAndRender(image, 'Prediction complete for the uploaded image.');
+            notifyParentHeight();
+        } finally {
+            URL.revokeObjectURL(objectUrl);
+        }
+    }
+
+    async function predictFromUploadedVideo(file) {
+        if (!file) return;
+
+        stopLiveInput();
+        setActiveSample('');
+        clearViewer();
+
+        const video = document.createElement('video');
+        activeElement = video;
+        startBtn.disabled = true;
+        stopBtn.disabled = false;
+        statusEl.textContent = 'Preparing uploaded video...';
+        try {
+            await ensureModelLoaded();
+            if (activeElement !== video) return;
+            activeVideoUrl = URL.createObjectURL(file);
+            video.controls = true;
+            video.muted = true;
+            video.playsInline = true;
+            video.src = activeVideoUrl;
+            viewer.appendChild(video);
+            await video.play();
+            if (activeElement !== video) return;
+            isRunning = true;
+            statusEl.textContent = 'Uploaded video inference running.';
+            notifyParentHeight();
+            window.requestAnimationFrame(() => loopVideoPredictions(video));
+
+            video.addEventListener('ended', () => {
+                if (activeElement !== video) return;
+                stopLiveInput();
+                statusEl.textContent = 'Uploaded video finished. ' + laneStatusEl.textContent;
+            }, { once: true });
+        } catch (error) {
+            if (activeElement !== video) return;
+            stopLiveInput();
+            const errorText = error && error.message ? error.message : String(error);
+            renderError('Could not run uploaded video inference: ' + errorText);
+            statusEl.textContent = 'Could not run uploaded video inference: ' + errorText;
+        }
+    }
+
+    async function startCamera() {
+        stopLiveInput();
+        clearViewer();
+        setActiveSample('');
+
+        const request = new AbortController();
+        cameraRequest = request;
+        startBtn.disabled = true;
+        stopBtn.disabled = false;
+        statusEl.textContent = 'Requesting camera permission...';
+        try {
+            await ensureModelLoaded();
+            if (request.signal.aborted) return;
+            const video = document.createElement('video');
+            video.muted = true;
+            video.defaultMuted = true;
+            video.playsInline = true;
+            video.setAttribute('aria-label', 'Live camera preview');
+            activeElement = video;
+            viewer.appendChild(video);
+            const stream = await openDemoCamera(video, 'environment', request.signal);
+            if (!stream) return;
+            isRunning = true;
+            stream.getVideoTracks().forEach((track) => track.addEventListener('ended', () => {
+                if (cameraRequest !== request) return;
+                stopLiveInput();
+                statusEl.textContent = 'Camera disconnected. Try a built-in sample or upload.';
+            }, { once: true }));
+            statusEl.textContent = 'Live camera inference running.';
+            notifyParentHeight();
+            window.requestAnimationFrame(() => loopVideoPredictions(video));
+        } catch (error) {
+            if (request.signal.aborted) return;
+            stopLiveInput();
+            const errorText = error && error.message ? error.message : String(error);
+            renderError('Could not start the camera: ' + errorText);
+            statusEl.textContent = 'Could not start the camera: ' + errorText;
+        }
+    }
+
+    function renderSampleGallery() {
+        sampleGrid.innerHTML = '';
+        sampleImages.forEach((sample) => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'sample-card secondary';
+            button.setAttribute('aria-pressed', 'false');
+            button.setAttribute('data-src', sample.src);
+            button.innerHTML = '<img src="' + sample.src + '" alt="' + sample.label + '"><span class="sample-card-title">' + sample.label + '</span><span class="sample-card-note">' + sample.note + '</span>';
+            button.addEventListener('click', () => {
+                predictFromSample(sample).catch((error) => {
+                    const errorText = error && error.message ? error.message : String(error);
+                    renderError('Could not load sample image: ' + errorText);
+                    statusEl.textContent = 'Could not load sample image: ' + errorText;
+                });
+            });
+            sampleGrid.appendChild(button);
+        });
+        notifyParentHeight();
+    }
+
+    document.getElementById('eyebrow').textContent = params.get('eyebrow') || 'Live Demo';
+    document.getElementById('demoTitle').textContent = params.get('title') || 'Autonomous Driving Vehicle Classifier';
+    document.getElementById('demoDescription').textContent = params.get('description') || 'Use your phone camera, upload an image, or upload a video clip to test the published autonomous-driving vehicle classifier directly in your browser.';
+
+    uploadBtn.addEventListener('click', () => imageInput.click());
+    videoBtn.addEventListener('click', () => videoInput.click());
+    imageInput.addEventListener('change', () => {
+        const selectedFile = imageInput.files && imageInput.files[0] ? imageInput.files[0] : null;
+        imageInput.value = '';
+        predictFromUploadedImage(selectedFile).catch((error) => {
+            const errorText = error && error.message ? error.message : String(error);
+            renderError('Could not run uploaded image inference: ' + errorText);
+            statusEl.textContent = 'Could not run uploaded image inference: ' + errorText;
+        });
+    });
+    videoInput.addEventListener('change', () => {
+        const selectedFile = videoInput.files && videoInput.files[0] ? videoInput.files[0] : null;
+        videoInput.value = '';
+        predictFromUploadedVideo(selectedFile);
+    });
+    startBtn.addEventListener('click', startCamera);
+    window.addEventListener('pagehide', stopLiveInput);
+    stopBtn.addEventListener('click', () => {
+        const wasVideoUpload = Boolean(activeVideoUrl);
+        stopLiveInput();
+        (wasVideoUpload ? videoBtn : startBtn).focus();
+        statusEl.textContent = 'Live input stopped. Choose a built-in sample, upload an image, upload a video, or restart the camera.';
+        renderWaiting('Waiting for a sample, upload, or live frame.');
+    });
+
+    renderWaiting('Loading the published autonomous-driving model...');
+    renderSampleGallery();
+    predictFromSample(sampleImages[0]).catch((error) => {
+        const errorText = error && error.message ? error.message : String(error);
+        renderError('Could not load the default sample: ' + errorText);
+        statusEl.textContent = 'Could not load the default sample: ' + errorText;
+    });
+
+    if ('ResizeObserver' in window) {
+        const resizeObserver = new ResizeObserver(() => notifyParentHeight());
+        resizeObserver.observe(document.body);
+    }
+
+    window.addEventListener('load', notifyParentHeight);
+    window.addEventListener('resize', notifyParentHeight);
+</script>
+</body>
+</html>

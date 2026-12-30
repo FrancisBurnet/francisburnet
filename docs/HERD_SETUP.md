@@ -10,11 +10,8 @@ Verified local Herd state:
 
 - Herd config root exists at `%USERPROFILE%\.config\herd`
 - Herd CLI is available as `herd`
-- The linked site can be exposed as `https://francisburnet.test`
-- The Herd-linked site currently uses:
-   `%USERPROFILE%\.config\herd\bin\php84\php.exe`
-- The fallback script-based server currently uses:
-   `%USERPROFILE%\.config\herd\bin\php85\php.exe`
+- On December 30, 2026, Windows canceled Herd's elevation for the site link and certificate trust. The relocated project was verified instead with a loopback PHP 8.4 preview.
+- Use the project-specific link command below when elevation is available, then verify the actual target using `herd links` and a request to `https://francisburnet.test/`.
 
 ## Preferred Local URL
 
@@ -27,7 +24,7 @@ https://francisburnet.test
 This Herd link must point to:
 
 ```text
-X:\SIMPLILEARN\FrancisBurnetCom\web\public
+X:\Dev\FrancisBurnetCom\web\public
 ```
 
 Do not link the repository root directly for the production-style Herd domain, because this app serves from `web/public`.
@@ -70,6 +67,8 @@ Optional custom host or port:
 ```
 
 Use the fallback server only for troubleshooting or quick checks. Prefer `https://francisburnet.test` for normal development.
+
+The fallback uses Herd PHP 8.4 by default and scopes `SITE_BASE_URL` to the preview address, so canonical URLs and redirects stay on the preview while it runs. Select another installed runtime with `-PhpVersion 85` only when testing that specific version.
 
 ## Deployability Rule
 

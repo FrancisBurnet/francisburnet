@@ -1,0 +1,21 @@
+{
+  "labels": [
+    "articulated_truck",
+    "bus",
+    "car",
+    "motorcycle",
+    "motorized_vehicle",
+    "pickup_truck",
+    "single_unit_truck",
+    "work_van"
+  ],
+  "imageSize": [
+    160,
+    160
+  ],
+  "preprocessing": "mobilenet_v2_preprocess_input",
+  "inputName": "input_image",
+  "outputName": "class_output",
+  "modelType": "classification_only_from_part1_vehicle_detector",
+  "sourceModel": "part1_vehicle_detector.keras"
+}

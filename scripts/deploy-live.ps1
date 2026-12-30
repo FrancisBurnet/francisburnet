@@ -5,6 +5,7 @@ param(
     [string]$RemoteExtractRoot = '/',
     [string]$ArchivePath = (Join-Path $env:TEMP ('francisburnet-live-{0}.zip' -f [guid]::NewGuid().ToString('N'))),
     [string]$CredentialPath = (Join-Path $env:USERPROFILE '.francisburnet-live.credential.clixml'),
+    [string[]]$ReviewedFile = @(),
     [switch]$SaveCredential,
     [switch]$PackageOnly
 )
@@ -78,7 +79,8 @@ function Copy-DeployPayload {
 }
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
-$stagingRoot = Join-Path $env:TEMP 'francisburnet-live-staging'
+$releaseId = [guid]::NewGuid().ToString('N')
+$stagingRoot = Join-Path $env:TEMP "francisburnet-live-staging-$releaseId"
 $archiveFileName = Split-Path -Leaf $ArchivePath
 $remoteArchivePath = ($RemoteUploadDir.TrimEnd('/') + '/' + $archiveFileName)
 
@@ -89,29 +91,61 @@ $payloads = @(
     @{ Source = (Join-Path $repoRoot 'Projects'); Target = 'Projects' }
 )
 
-if (Test-Path -LiteralPath $stagingRoot) {
-    Remove-Item -LiteralPath $stagingRoot -Recurse -Force
+if ($ReviewedFile.Count) {
+    if ($HostName -ne 'plesk.bententerprise.com' -or $UserName -ne 'fb123' -or $RemoteExtractRoot -ne '/' -or $RemoteUploadDir -ne '/tmp') {
+        throw 'Reviewed releases must use the verified francisburnet.com deployment account and paths.'
+    }
+    if ($archiveFileName -cnotmatch '^francisburnet-live-[a-zA-Z0-9_-]+\.zip$') {
+        throw 'Reviewed archive must be named francisburnet-live-<id>.zip.'
+    }
+    $payloads = @(foreach ($file in ($ReviewedFile | Select-Object -Unique)) {
+        if ($file -cnotmatch '^web/(public|includes)/(([a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+)$') {
+            throw "Invalid reviewed release path: $file"
+        }
+        $targetRoot = if ($Matches[1] -eq 'public') { 'httpdocs' } else { 'includes' }
+        $target = "$targetRoot/$($Matches[2])"
+        $source = Join-Path $repoRoot $file
+        if (!(Test-Path -LiteralPath $source -PathType Leaf)) {
+            throw "Reviewed file does not exist: $file"
+        }
+        $item = Get-Item -LiteralPath $source
+        while ($item.FullName -ne $repoRoot) {
+            if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+                throw "Reviewed file traverses a link: $file"
+            }
+            $item = if ($item -is [IO.FileInfo]) { $item.Directory } else { $item.Parent }
+        }
+        @{ Source = $source; Target = $target }
+    })
 }
 
 New-Item -ItemType Directory -Path $stagingRoot -Force | Out-Null
 
-foreach ($payload in $payloads) {
-    $destinationPath = Join-Path $stagingRoot $payload.Target
-    Copy-DeployPayload -Source $payload.Source -Destination $destinationPath
-}
+try {
+    foreach ($payload in $payloads) {
+        $destinationPath = Join-Path $stagingRoot $payload.Target
+        Copy-DeployPayload -Source $payload.Source -Destination $destinationPath
+    }
 
-if (Test-Path -LiteralPath $ArchivePath) {
-    Remove-Item -LiteralPath $ArchivePath -Force
-}
+    if (Test-Path -LiteralPath $ArchivePath) {
+        throw "Deployment archive already exists: $ArchivePath"
+    }
 
-if (!(Get-Command tar.exe -ErrorAction SilentlyContinue)) {
-    throw 'tar.exe is required to build the live deployment archive.'
-}
+    if (!(Get-Command tar.exe -ErrorAction SilentlyContinue)) {
+        throw 'tar.exe is required to build the live deployment archive.'
+    }
 
-& tar.exe -a -c -f $ArchivePath -C $stagingRoot 'httpdocs' 'includes' 'Incremental Capstones' 'Projects'
-
-if (!(Test-Path -LiteralPath $ArchivePath)) {
-    throw "Deployment archive was not created: $ArchivePath"
+    $targets = @($payloads | ForEach-Object { $_.Target })
+    & tar.exe -a -c -f $ArchivePath -C $stagingRoot @targets
+    if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $ArchivePath)) {
+        throw "Deployment archive was not created: $ArchivePath"
+    }
+} finally {
+    $resolvedStage = (Resolve-Path -LiteralPath $stagingRoot).Path
+    $resolvedTemp = (Resolve-Path -LiteralPath $env:TEMP).Path
+    if ((Split-Path -Parent $resolvedStage) -eq $resolvedTemp -and (Split-Path -Leaf $resolvedStage) -eq "francisburnet-live-staging-$releaseId") {
+        Remove-Item -LiteralPath $resolvedStage -Recurse -Force
+    }
 }
 
 Write-Host "Created deployment archive: $ArchivePath"
@@ -129,12 +163,79 @@ $sftpSession = $null
 $sshSession = $null
 
 try {
-    $sftpSession = New-SFTPSession -ComputerName $HostName -Credential $credential -AcceptKey
+    $sftpSession = New-SFTPSession -ComputerName $HostName -Credential $credential -ErrorOnUntrusted
     Set-SFTPItem -SessionId $sftpSession.SessionId -Path $ArchivePath -Destination $RemoteUploadDir
     Write-Host "Uploaded archive to $remoteArchivePath"
 
-    $sshSession = New-SSHSession -ComputerName $HostName -Credential $credential -AcceptKey
-    $deployCommand = "unzip -oq '$remoteArchivePath' -d '$RemoteExtractRoot' && rm -f '$remoteArchivePath'"
+    $sshSession = New-SSHSession -ComputerName $HostName -Credential $credential -ErrorOnUntrusted
+    if ($ReviewedFile.Count) {
+        $deployCommand = @'
+set -eu
+test "$(id -un)" = fb123
+test -f /httpdocs/index.php
+test -f /includes/config.php
+umask 077
+release=/tmp/francisburnet-release-__ID__
+archive=__ARCHIVE__
+lock=/tmp/francisburnet-reviewed-release.lock
+mkdir "$lock"
+trap 'rm -f "$archive"; rmdir "$lock"' EXIT
+mkdir "$release" "$release/incoming" "$release/original"
+unzip -oq "$archive" -d "$release/incoming"
+set -- __TARGETS__
+for file do
+    parent=${file%/*}
+    test "$(cd -P "/$parent" && pwd -P)" = "/$parent"
+    test -f "$release/incoming/$file"
+    test ! -L "/$file"
+    mkdir -p "$release/original/$parent"
+    if test -f "/$file"; then
+        cp -p "/$file" "$release/original/$file"
+    else
+        test ! -e "/$file"
+    fi
+done
+
+applied=
+stage=
+rollback() {
+    result=$?
+    trap - EXIT
+    test -z "$stage" || rm -f "$stage"
+    for file in $applied; do
+        if test -f "$release/original/$file"; then
+            restore="/$file.francisburnet-__ID__.restore"
+            cp -p "$release/original/$file" "$restore" && mv -f "$restore" "/$file" || result=1
+        else
+            rm -f "/$file" || result=1
+        fi
+    done
+    rm -f "$archive"
+    rmdir "$lock"
+    printf 'Release failed; rollback source: %s/original\n' "$release" >&2
+    exit "$result"
+}
+trap rollback EXIT
+umask 022
+for file do
+    stage="/$file.francisburnet-__ID__"
+    if test -f "$release/original/$file"; then
+        cp -p "$release/original/$file" "$stage"
+    fi
+    cp "$release/incoming/$file" "$stage"
+    mv -f "$stage" "/$file"
+    applied="$file $applied"
+    stage=
+done
+trap - EXIT
+rm -f "$archive"
+rmdir "$lock"
+printf 'Backup: %s/original\n' "$release"
+'@
+        $deployCommand = ($deployCommand -replace "\r\n", "`n").Replace('__ID__', $releaseId).Replace('__ARCHIVE__', $remoteArchivePath).Replace('__TARGETS__', ($targets -join ' '))
+    } else {
+        $deployCommand = "unzip -oq '$remoteArchivePath' -d '$RemoteExtractRoot' && rm -f '$remoteArchivePath'"
+    }
     $deployResult = Invoke-SSHCommand -SessionId $sshSession.SessionId -Command $deployCommand
 
     if ($deployResult.ExitStatus -ne 0) {
@@ -145,6 +246,7 @@ try {
         throw "Remote deploy failed with exit status $($deployResult.ExitStatus): $remoteError"
     }
 
+    $deployResult.Output | Write-Host
     Write-Host 'Live deployment completed successfully.'
 }
 finally {
