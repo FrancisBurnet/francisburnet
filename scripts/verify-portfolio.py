@@ -518,6 +518,7 @@ def verify_demo_recovery(browser, origin):
                 assert failed_runtime.value.status == 503
                 expect(status).to_contain_text("The browser inference library did not load.")
                 expect(status).to_contain_text("Choose the input again to retry")
+                expect(page.locator("#sampleFeedback p")).to_have_text(status.inner_text())
                 page.unroute(runtime_url)
 
             page.route(manifest, fail_model)
@@ -712,6 +713,9 @@ def verify_demos(page, origin):
         expect(demo.get_by_text(re.compile("camera frames stay in your browser"))).to_be_visible()
         expect(status).to_contain_text("Choose a sample")
         first = demo.locator(".sample-card").first
+        feedback = demo.locator("#sampleFeedback")
+        result_section = demo.locator("#demo-predictions")
+        expect(feedback).to_be_hidden()
         expect(first).to_have_attribute("aria-pressed", "false")
         assert not runtime_requests, (path, runtime_requests)
         if path == "/face-mask-demo.php":
@@ -725,6 +729,7 @@ def verify_demos(page, origin):
         else:
             first.press("Enter")
         expect(status).to_have_text(RESULT, timeout=60_000)
+        expect(first.locator("+ #sampleFeedback p")).to_have_text(status.inner_text())
         assert any("/demo-runtime.php?" in url for url in runtime_requests)
         page.remove_listener("request", watch_runtime)
         expect(first).to_have_attribute("aria-pressed", "true")
@@ -745,13 +750,41 @@ def verify_demos(page, origin):
                 }"""
             )
         previous_result = status.inner_text()
-        second = demo.locator(".sample-card").nth(1)
+        demo.get_by_role("button", name="Try a built-in sample").press("Enter")
+        expect(demo.get_by_role("region", name="Built-in samples")).to_be_focused()
+        second = demo.locator(".sample-card").last
+        second.scroll_into_view_if_needed()
         second.focus()
         page.keyboard.press("Enter")
         expect(second).to_have_attribute("aria-pressed", "true")
         expect(status).not_to_have_text(previous_result)
         expect(status).to_have_text(RESULT)
-        print(f"PASS {path}: mobile reflow, keyboard samples, accessible result")
+        expect(second).to_be_focused()
+        summary = second.locator("+ #sampleFeedback p")
+        expect(summary).to_have_text(status.inner_text())
+        expect(summary).to_be_in_viewport()
+        page.keyboard.press("Tab")
+        details = feedback.get_by_role("button", name="View full predictions")
+        expect(details).to_be_focused()
+        page.keyboard.press("Enter")
+        expect(result_section).to_be_focused()
+        expect(result_section).to_be_in_viewport()
+        page.keyboard.press("Tab")
+        expect(demo.get_by_role("button", name="Back to selected sample")).to_be_focused()
+        page.keyboard.press("Enter")
+        expect(second).to_be_focused()
+        expect(second).to_be_in_viewport()
+
+        page.set_viewport_size({"width": 320, "height": 720})
+        demo.get_by_role("button", name="Try a built-in sample").tap()
+        first.tap()
+        expect(first.locator("+ #sampleFeedback p")).to_have_text(RESULT)
+        expect(first.locator("+ #sampleFeedback p")).to_be_in_viewport()
+        details.tap()
+        expect(result_section).to_be_in_viewport()
+        demo.get_by_role("button", name="Back to selected sample").tap()
+        expect(first).to_be_in_viewport()
+        print(f"PASS {path}: mobile reflow, inline sample feedback, keyboard and touch prediction round trips")
 
 
 def verify_case_studies(page, origin):
