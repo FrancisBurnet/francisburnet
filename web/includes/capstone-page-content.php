@@ -15,7 +15,6 @@ $heroSubtitle = $capstoneProject['heroCaption'];
 $heroImageAlt = $capstoneProject['label'] . ' technology hero image';
 $capstoneRoot = capstone_relative_root($capstoneProject);
 $artifactLinks = build_capstone_artifact_links($capstoneProject);
-$infographicPath = project_infographic_path($capstoneRoot);
 $interactiveLab = is_array($capstoneProject['interactiveLab'] ?? null) ? $capstoneProject['interactiveLab'] : null;
 $interactiveLabEnabled = !empty($interactiveLab['enabled']) && !empty($interactiveLab['embedUrl']);
 $interactiveLabPresets = $interactiveLabEnabled && !empty($interactiveLab['presets']) && is_array($interactiveLab['presets'])
@@ -140,15 +139,6 @@ if (!empty($colabConfig['publicDatasetMirrorUrl'])) {
 $publicDatasetRepoNote = 'The notebook opens in Google Colab, and the project files and outputs remain available here on the site.';
 require __DIR__ . '/page-hero.php';
 ?>
-
-<?php if ($infographicPath !== null): ?>
-    <?php echo project_render_infographic_section(
-        $infographicPath,
-        $capstoneProject['label'] . ' Infographic',
-        'This infographic provides the quick visual summary for the capstone before the page moves into the requirement mapping, notebook evidence, and outputs.',
-        anchored_return_path('data-artifact-links')
-    ); ?>
-<?php endif; ?>
 
 <section class="content-card p-4 p-lg-5 mb-4">
     <h2 class="section-title"><?php echo htmlspecialchars($capstoneProject['label'], ENT_QUOTES, 'UTF-8'); ?></h2>

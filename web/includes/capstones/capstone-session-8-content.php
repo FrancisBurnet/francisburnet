@@ -49,14 +49,13 @@ $walkthrough = [
     [
         'id' => '8c',
         'title' => 'Evaluate The Model-Based Recommendation Workflows',
-        'notebookSection' => 'KNN-style MSD, SVD, and NMF evaluation cells',
+        'notebookSection' => 'KNNBasic with MSD similarity, SVD, and NMF evaluation cells',
         'requirement' => 'Evaluate the model-based recommendation approaches and compare the best RMSE result.',
-        'summary' => 'The notebook records a compatible environment fallback for the unavailable scikit-surprise wheel, then evaluates KNN-style MSD, SVD, and NMF over 5-fold RMSE using the staged ratings matrix.',
+        'summary' => 'The notebook uses scikit-surprise to compare KNNBasic, SVD, and NMF on the same five rating folds.',
         'results' => [
             'Current best model by average RMSE: ' . $bestModel . '.',
-            'The environment note explains why scikit-surprise could not be built in the current Windows Python 3.12 environment.',
         ],
-        'code' => "kf = KFold(n_splits=5, shuffle=True, random_state=42)\nfold_results = pd.DataFrame(fold_records)\nsummary_results = fold_results.groupby(['model', 'parameters'], as_index=False)['rmse'].mean()",
+        'code' => "surprise_cv = SurpriseKFold(n_splits=5, random_state=42, shuffle=True)\ncv_result = cross_validate(algorithm, surprise_data, measures=['RMSE'], cv=surprise_cv, n_jobs=1)\nrmse_scores = cv_result['test_rmse']\nmean_rmse = float(np.mean(rmse_scores))",
     ],
 ];
 
@@ -71,7 +70,7 @@ $verificationFlow = [
     'Merged ratings matrix and pivot-table setup.',
     'User-based rating prediction for movieId 32.',
     'Item-based similar-movie search for Jurassic Park (1993).',
-    'Model-based RMSE comparison with environment-note fallback.',
+    'Five-fold RMSE comparison using scikit-surprise.',
 ];
 
 $verificationInputs = [
@@ -90,7 +89,7 @@ $keyOutputs = [
 $keyFindings = [
     'MovieId 32 maps to ' . (string) ($summaryData['movie_id_32_title'] ?? 'n/a') . '.',
     'The current best model-based recommendation result is ' . $bestModel . '.',
-    'The environment note is preserved in the outputs so the site explains the scikit-surprise build constraint directly instead of hiding it.',
+    'The saved metrics distinguish each model\'s mean RMSE across folds from its lowest individual fold error.',
 ];
 
 require __DIR__ . '/session-custom-renderer.php';

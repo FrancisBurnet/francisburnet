@@ -112,22 +112,6 @@ $colabLaunchReady = !empty($colabConfig['launchUrl']);
 $previewNotebookHtml = $notebookPath !== null && project_artifact_exists($notebookPath)
     ? project_render_notebook_html($notebookPath)
     : null;
-$infographicPath = project_infographic_path($capstoneRoot);
-
-$heroImageCandidates = [
-    project_first_matching_relative_path($capstoneRoot, ['infographic*.png', 'infographic*.jpg', 'infographic*.jpeg', 'infographic*.webp']),
-    project_first_matching_relative_path($capstoneRoot . '/outputs/plots', ['*.png', '*.jpg', '*.jpeg', '*.webp', '*.gif', '*.svg']),
-    project_first_matching_relative_path($capstoneRoot . '/Screenshots', ['*.png', '*.jpg', '*.jpeg', '*.webp', '*.gif', '*.svg']),
-    project_first_matching_relative_path($capstoneRoot, ['*.png', '*.jpg', '*.jpeg', '*.webp', '*.gif', '*.svg']),
-];
-
-$heroImageRelativePath = null;
-foreach ($heroImageCandidates as $candidate) {
-    if ($candidate !== null && project_artifact_exists($candidate)) {
-        $heroImageRelativePath = $candidate;
-        break;
-    }
-}
 
 $heroImagePath = $heroImagePath ?? 'assets/images/hero-capstone-default.png';
 if (!isset($heroImagePath) || $heroImagePath === 'assets/images/hero-capstone-default.png') {
@@ -143,6 +127,7 @@ $heroSubtitle = $heroSubtitle ?? (string) ($capstoneProject['summary'] ?? 'Requi
 $heroImageAlt = $heroImageAlt ?? ($capstoneProject['label'] . ' technology hero image');
 require __DIR__ . '/../page-hero.php';
 require __DIR__ . '/page-outline.php';
+require __DIR__ . '/project-overview.php';
 
 $requirements = $requirementsPath !== null ? session_custom_parse_requirements($requirementsPath) : [];
 $assetLinks = build_capstone_artifact_links($capstoneProject);
@@ -161,15 +146,6 @@ foreach ($extraAssetLinks as $asset) {
         <p class="mb-1"><?php echo htmlspecialchars((string) $detail, ENT_QUOTES, 'UTF-8'); ?></p>
     <?php endforeach; ?>
 </section>
-
-<?php if ($infographicPath !== null): ?>
-    <?php echo project_render_infographic_section(
-        $infographicPath,
-        $capstoneProject['label'] . ' Infographic',
-        'This visual summary sits alongside the detailed walkthrough so the project can be understood quickly before drilling into the notebook, metrics, and exported artifacts.',
-        $artifactSectionReturnPath
-    ); ?>
-<?php endif; ?>
 
 <?php if ($projectPdfPath !== null): ?>
     <?php echo project_render_embedded_pdf_section($projectPdfPath); ?>

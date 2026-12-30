@@ -12,13 +12,11 @@ $colabConfig = $colabVerificationConfig['capstone-3'] ?? [];
 $requirementsPath = $capstoneRoot . '/requirements/capstone_3_requirements.md';
 $projectPdfPath = $capstoneRoot . '/Capstone_Session_3.pdf';
 $notebookPath = $capstoneRoot . '/capstone_3.ipynb';
-$infographicPath = $capstoneRoot . '/infographic_capstone_3.png';
 $referenceDatasetPath = $capstoneRoot . '/NSMES1988.csv';
 $inputDatasetPath = 'Incremental Capstones/Applied Data Science with Python/Capstone 2/outputs/NSMES1988updated.csv';
 
 $colabLaunchReady = !empty($colabConfig['launchUrl']);
 $notebookAvailable = project_artifact_exists($notebookPath);
-$infographicAvailable = project_artifact_exists($infographicPath);
 $inputDatasetAvailable = project_artifact_exists($inputDatasetPath);
 $previewNotebookHtml = $notebookAvailable ? project_render_notebook_html($notebookPath) : null;
 
@@ -62,6 +60,7 @@ $heroSubtitle = 'Categorical analysis, pivot tables, grouped reporting, and heal
 $heroImageAlt = 'Modern AI engineering workspace hero image for Capstone 3';
 require __DIR__ . '/../page-hero.php';
 require __DIR__ . '/page-outline.php';
+require __DIR__ . '/project-overview.php';
 
 $assetLinks = [
     [
@@ -97,24 +96,6 @@ if ($inputDatasetAvailable) {
         'downloadHref' => project_artifact_url($inputDatasetPath, false, true),
     ];
 }
-if ($infographicAvailable) {
-    $assetLinks[] = [
-        'label' => 'Project Infographic',
-        'summary' => 'Open the user-supplied Capstone 3 infographic asset.',
-        'viewHref' => project_artifact_url($infographicPath, true, false, $artifactSectionReturnPath),
-        'downloadHref' => project_artifact_url($infographicPath, false, true),
-    ];
-}
-
-if ($infographicAvailable) {
-    echo project_render_infographic_section(
-        $infographicPath,
-        'Capstone 3 Infographic',
-        'This infographic gives a quick visual explanation of the Capstone 3 analysis before the detailed tables, notebook sections, and screenshot evidence below.',
-        $artifactSectionReturnPath
-    );
-}
-
 $requirements = [
     ['id' => '3a', 'text' => 'Import relevant Python libraries necessary for Python and Pandas analysis.', 'section' => 'Notebook setup and imports', 'evidence' => 'The notebook imports `pandas` after the runtime path setup and uses it across pivot, crosstab, and grouped summary sections.'],
     ['id' => '3b', 'text' => 'Import the CSV file `NSMES1988updated.csv` and create a new dataframe for working with Pandas.', 'section' => 'Notebook load step', 'evidence' => 'The notebook loads the Capstone 2 updated handoff dataset and confirms the working dataframe shape as `(4406, 20)`.'],
