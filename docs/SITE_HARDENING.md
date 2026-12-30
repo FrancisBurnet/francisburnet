@@ -1,0 +1,130 @@
+# Site Hardening
+
+Keep accessibility, SEO, security headers, and responsive safeguards in the site source so they survive redeploys.
+
+## Shared source files
+
+- `web/includes/header.php`
+  - Canonical URLs
+  - Description, Open Graph, and Twitter metadata
+  - Security-related response headers
+  - Default robots behavior with page-level override support
+  - Skip link entry point
+- `web/includes/page-metadata.php`
+  - Indexable portfolio routes and their distinct page titles and descriptions
+- `web/includes/nav.php`
+  - Primary navigation labeling
+  - `aria-current` support for active items
+- `web/includes/footer.php`
+  - Safer external-link rel attributes
+- `web/includes/page-hero.php`
+  - Shared hero heading level control for correct `h1` structure
+- `web/public/assets/css/styles.css`
+  - Focus visibility
+  - Reduced-motion support
+  - Mobile layout tightening
+  - Skip-link styling
+- `web/public/assets/js/main.js`
+  - External-link rel hardening
+  - Main-content focus fallback
+- `web/public/robots.txt`
+  - Search crawler guidance; artifact and demo sample routes can be crawled so engines can read their `noindex` directives
+- `web/public/sitemap.php`
+  - XML sitemap generated from the indexable route registry; standalone demo embeds stay out of search
+
+## Environment values
+
+Optional environment values:
+
+```text
+SITE_BASE_URL=https://francisburnet.com
+```
+
+If this is not set, the application falls back to `https://francisburnet.com`.
+
+## Verification checklist
+
+After deploy, verify:
+
+1. `https://francisburnet.com/`
+2. `https://francisburnet.com/projects.php`
+3. `https://francisburnet.com/incremental-capstone.php`
+4. `https://francisburnet.com/robots.txt`
+5. `https://francisburnet.com/sitemap.php`
+
+Check for:
+
+- visible keyboard focus
+- working skip link
+- one clear top-level `h1`
+- canonical and description metadata
+- redirect from HTTPS `www` and `/index.php` to the apex homepage, preserving query strings
+- no first-party project thumbnails missing and no third-party iframe on the homepage
+- `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, and `X-Robots-Tag` headers
+
+The public crawler check confirms all sitemap pages are crawlable and that artifact previews (embedded and standalone), raw files, downloads, and demo sample endpoints return `X-Robots-Tag: noindex, nofollow`. Standalone browser demos carry a robots meta directive instead. `noindex` controls indexing, not access to public resources. Actual Google indexing and sitemap submission require the authenticated Search Console property; the anonymous property URL redirected to the public sign-in page.
+
+Thirteen core routes use nine purpose-built JPEG share images. Landscape cards are 1200 by 627 pixels; the profile uses a square portrait. Other pages retain the branded fallback. The homepage has a `WebSite` record linked to the portfolio owner's `Person` on the `ProfilePage`. The production smoke suite checks metadata, image URLs, and decoded dimensions. Public requests with LinkedIn, X, and Facebook crawler user agents fetched all 29 pages and decoded all advertised images; this does not verify platform card caches or search indexing. Rebuild the cards with `py -3.12 scripts/build-share-images.py` (Pillow and the staged driving sample fixtures).
+
+On December 30, 2026, verified TLS for the apex and `www`: both names serve the same trusted Let's Encrypt certificate through March 25, 2027 at 16:08 UTC. The active certificate matched Plesk's domain certificate record, and the SSL It! renewal task was scheduled hourly. The older, expired standalone Certbot copy was not the certificate being served. No forced issuance, renewal, DNS change, or shared-server configuration change was made. Both HTTP variants redirected to the canonical HTTPS site and preserved the query string.
+
+## Demo Release Check
+
+Run the read-only Chromium smoke check with an installed Chrome and Python Playwright:
+
+```powershell
+py -3.12 scripts/verify-portfolio.py
+py -3.12 scripts/verify-portfolio.py --url http://127.0.0.1:8080
+py -3.12 scripts/verify-portfolio.py --comparison
+py -3.12 scripts/verify-portfolio.py --comparison --media
+```
+
+On the driving, face mask, and vessel demo pages, test 320px and 390px portrait, then resize to desktop and back. The same-origin iframe should fit its container and follow its content height without clipping. Check built-in samples, valid and invalid uploads, camera allow and deny, and stopping camera capture. The alternate Teachable Machine link should run a local model without requesting the camera. Verify that status and still-image results are announced without repeatedly announcing live video frames.
+
+The December 30, 2026 reviewed releases passed public Chromium reflow, sample selection, and image upload checks, plus simulated camera allow, deny, and stop on the three flagship demos. Chromium also passed invalid video upload, playback and prediction, natural finish, repeat upload, and Stop for driving and vessel demos. The alternate Teachable Machine and ResNet50 comparison models predict when opened and unload when closed. WebKit with an emulated iPhone viewport passed homepage and flagship demo reflow and sample inference.
+
+The public crawl passed all 29 sitemap pages for HTTP 200, unique titles and descriptions, self-canonicals, and one main heading. Automated axe checks reported no violations on those 29 pages plus four standalone demo views at 390px in Chromium. Keyboard checks covered the skip link, submenu focus return, certificate carousel, notebook scrolling, and an external Playground preset. A scoped NVDA 2026.3.3 test in headed Chrome confirmed announcements for the homepage skip link, a live sample prediction in each flagship demo and the lightweight mask benchmark, and the named dataset and artifact return links. These checks are not a site-wide conformance assessment. Physical-phone testing, broader assistive-technology and document coverage, and Search Console validation remain separate checks.
+
+The subsequent 320px scan covered all 29 sitemap pages and four additional demo views in Chromium and WebKit. It found no violations under the selected axe A/AA rules or overflow in the checked page and control bounds after repairs. With a WCAG-style text-spacing override, Capstone 11's workbook name and inline notebook reflowed, and the mask demo's sample captions retained their padding and visible keyboard focus. The smoke suite also checks that each flagship sample button announces its title once. This scan did not cover every interaction state, third-party page, or document.
+
+The shared navigation no longer sticks on narrow or short viewports. On desktop, keyboard focus is moved into view when a sticky header would cover it. Local and public browser checks covered short-viewport navigation, Escape focus return, the skip link, and reverse tabbing. The capstone hub links directly to all three tracks and no longer loads Chart.js for placeholder data. The Landsc8pe prototype marks its sample quote and launch offer as illustrative and routes inquiries to the portfolio contact page, without accepting bookings.
+
+The certificate gallery's 16 unique image and PDF links returned 200. The three featured projects' 46 artifact links returned 200 after replacing unsupported archive links with dataset attribution and retaining the working PDF writeup. HTTP availability does not establish that a PDF itself is accessible.
+
+All eight certificate records now expose the recipient, issuer, date, and any printed certificate code or project count in HTML. A featured certificate links directly to its named record with keyboard focus. The joint Microsoft and Simplilearn program completion and the Simplilearn Azure AI Fundamentals course completion are described as such in the gallery, profile, and search metadata. The original images and PDFs remain available; only one of the eight PDFs has a structure tree, and the PDFs themselves were not modified. Public Chromium and WebKit passed keyboard, reflow, and targeted axe checks for the certificates page at 320px and 1440px. Shared footer policy links now have a minimum 24 CSS pixel target.
+
+A crawl of the main content on all 29 live sitemap pages found 505 unique same-origin link, iframe, and image targets after repair; all 505 returned HTTP 200 to HEAD requests. Capstone 10 links to the Teachable Machine JSON manifest rather than its non-listable directory. Capstones 11 and 12 link to the published GitHub file pages for the source workbook and dataset archive, without expanding the site's artifact allowlist. The portfolio smoke suite checks all three evidence links.
+
+All 13 live Colab links opened their expected notebook in an anonymous Chrome session. That verifies viewing, not execution in a hosted runtime. The 11 code cells of the Capstone 1 verification notebook also ran locally in an isolated temporary directory using live inputs and generated the JSON, cleaned CSV, and chart. The vessel notebook is labeled as a viewing link: retraining requires the project checkout and original images, which are not published. All four linked TensorFlow Playground presets loaded their expected dataset, activation and layer count and advanced training in Chrome; the noisy preset now explicitly enables L2 at 0.001. The external Playground's layout was 1024 CSS pixels wide at a 390px viewport, so Capstones 9-12 link directly to their first-party notebook evidence as an alternative.
+
+Live CSV, notebook, Markdown, PDF, and PNG previews fit a 320px Chromium viewport without page-level horizontal scrolling, exposed one main heading, and passed the automated axe checks used for this audit. Keyboard testing verified the CSV skip link, column headers, horizontal scrolling, and return to the driving project section. All four pages of the driving PDF rendered with expandable, selectable text; blocking the renderer left the original and download available. Extracted text does not replace tagged PDFs or equivalent HTML for complex documents.
+
+The homepage links eight named datasets or attributions to their first-party previews and corresponding capstone pages. Public Chromium and WebKit checks verified the preview links, keyboard return to the dataset section, and 320px reflow for the homepage, contact page, and profile. The profile page exposes `ProfilePage` and `Person` structured data with the verified GitHub profile and public headshot. Structured data was checked in the public HTML, not in Search Console. The domain publishes no MX records and Plesk had no record for the listed portfolio mailbox; no delivery or forwarding destination was established. Access to the LinkedIn profile was limited by LinkedIn's anonymous response.
+
+The demo and privacy pages distinguish visitor media from model downloads and model caching. Instrumented Chromium tests with generated images, short clips where supported, and simulated camera input observed no request bodies, non-read HTTP requests or WebSockets during the tested inference flows, and no microphone tracks.
+
+The driving demo serializes ONNX inference and discards inputs replaced before their turn. The extended smoke test holds the initial inference open, changes the sample twice, and verifies only the final sample is processed next. That test passed against the live site in both Chromium and WebKit.
+
+The portfolio smoke test compares the homepage and port-operations case study against the saved model comparison, and checks the browser export figure separately against its metadata. At this release the comparison reported 86.32% for MobileNetV2 and 39.66% for the custom CNN; the browser export metadata recorded 84.33% for its source model. The driving case study adds text summaries for its prediction grids and crash-record charts, an expandable list of the state counts shown, and three linked CSV previews with verified return links to the chart section.
+
+The driving writeup has an HTML alternative because its PDF has no document structure tree. The three flagship demos also passed Chromium checks for keyboard sample selection, accessibility-tree status, late camera permission after cancellation, permission denial, and keyboard Stop. The camera tests use simulated input and do not substitute for screen-reader or physical-phone testing.
+
+The camera controls request permission independently of model initialization. A permission denial does not start another model request, and a failed model load releases an opened stream and offers a retry. Still-image failures clear the previous prediction. The `--media` production check injects model HTTP 503 responses, corrupt and valid images, and simulated camera denial, permission after cancellation, and successful capture. It passed for the driving, vessel, ResNet50, and lightweight mask views and confirmed video tracks ended with audio disabled. WebKit on Windows also passed the embedded denial flow with a simulated camera API; it has no native camera API in that test environment.
+
+The noindex Session 10 comparison page runs the ResNet50, experimental MobileNetV2, and Teachable Machine exports on demand. It exposes the same built-in fixtures to each independent panel. All three recognized the three checked classes in mobile-sized Chromium and WebKit; the fixture check is not an accuracy benchmark or evidence that MobileNetV2 should replace the flagship model.
+
+The demos pin their browser inference libraries and share one in-flight model load per frame. A failed model request can be retried by selecting a sample again. The driving demo caches only the current revision of its ONNX model on the visitor's device, where Cache Storage is available. In a live Chromium test, the first visit transferred 10.37 MB for the model and the next visit transferred no model bytes (3.24 s and 0.40 s to first result in that run). When replacing the ONNX binary, update `modelRevision` to the first 12 hexadecimal characters of its SHA-256 and release the model and wrapper together. Uploaded media and camera frames are not part of that cache.
+
+The face-mask demo does not download runtimes or model files before the visitor chooses a sample, upload, or camera. ResNet50 remains the published model; the smaller Teachable Machine link is a separate benchmark. In a Chromium lab run at 390px and 25 Mbps, the idle view transferred no model bytes, the first ResNet50 result took 34.58 s after activation (94.49 MB in model requests), the repeat result took 1.28 s with no weight bytes, and the lightweight benchmark took 5.48 s (2.16 MB in model requests). Vessel and supported TensorFlow.js mask variants cache only their own versioned same-origin weight files where supported, not sample images or user media. Live WebKit returned predictions but requested the weights again after reloading the embedded frames. For updated TensorFlow.js exports, replace the corresponding revision constant when releasing the model: hash the UTF-8 lines `<lowercase SHA-256 of each file>  <filename>\n` in filename order, and use the first 12 hexadecimal characters of that SHA-256.
+
+Throttled Chromium lab samples measured homepage resource transfer at 2.27 MB before and 0.163 MB after. Desktop LCP moved from 8.34 s to 2.48 s in single samples. Prioritizing the first case-study image reduced the mobile LCP median from 3.06 s to 2.16 s across three runs per version with the same throttling. These are lab observations, not field Core Web Vitals.
+
+The shared page banner uses responsive WebP derivatives with the original PNG as a fallback. Regenerate the derivatives with `py -3.12 scripts/build-hero-webp.py` in an environment with Pillow and WebP support. The mobile layout keeps the title and description in normal document flow below the image, and long artifact filenames and requirement headings can wrap. Chromium and WebKit selected 480w, 800w, and 1536w assets at 320px (1x), 390px (2x), and 1440px (1x) respectively on the nine checked public routes.
+
+For cold Chromium mobile lab runs at 390px (2x), with 120 ms latency, 1.6 Mbps downstream and 4x CPU throttling, median LCP over three runs per version went from 17.38 s to 2.52 s on driving, 16.54 s to 3.24 s on vessel, and 30.98 s to 3.21 s on Session 10. The corresponding banner bodies fell from 2.67 MB, 2.66 MB and 2.20 MB to 73 KB, 85 KB and 56 KB. These measurements do not establish field performance.
+
+The 12 capstone pages serve 70-101 KB WebP infographic previews inline and only request the full-size PNG when opened or downloaded. The shared walkthrough renderer lazy-loads its plot images. Regenerate the previews with `py -3.12 scripts/build-infographic-previews.py` (Pillow with WebP support); deploy the generated files with the PHP template changes when applicable. At the same mobile lab settings, the infographic requests fell from 4.63 MB to 87 KB on Session 10 and from 4.77 MB to 72 KB on Session 12. By the time the infographic request completed, browser-reported resource transfers fell from 5.30 MB to 232 KB and from 7.78 MB to 236 KB respectively (one before run and three consistent after runs per page; excludes the page response and any cross-origin resources without transfer timing). The production viewer and download links still serve the original PNG.
+
+## Known server-level gap
+
+`X-Powered-By: PleskLin` is still added by the hosting layer. That value is not controlled by this repository and must be changed in the Plesk/nginx configuration if it is to be removed.

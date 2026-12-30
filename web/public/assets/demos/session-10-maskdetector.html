@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Session 10 Mask Detector</title>
+    <meta name="robots" content="noindex, follow">
     <style>
         :root {
             --bg: #f5f8fc;
@@ -91,6 +92,11 @@
             color: var(--brand);
         }
 
+        button:focus-visible {
+            outline: 3px solid var(--brand);
+            outline-offset: 3px;
+        }
+
         button:disabled {
             opacity: 0.5;
             cursor: not-allowed;
@@ -132,9 +138,8 @@
         }
 
         #viewer {
-            display: flex;
-            align-items: center;
-            justify-content: center;
+            display: grid;
+            place-items: center;
             min-height: 280px;
             border-radius: 12px;
             border: 1px solid var(--line);
@@ -142,8 +147,13 @@
             overflow: hidden;
         }
 
+        #viewer > * {
+            grid-area: 1 / 1;
+        }
+
         #viewer canvas,
-        #viewer img {
+        #viewer img,
+        #viewer video {
             width: 100%;
             max-width: 300px;
             height: auto;
@@ -190,8 +200,8 @@
         }
 
         .sample-card.active {
-            outline: 2px solid #2563eb;
-            outline-offset: 2px;
+            border-color: #1d4ed8;
+            box-shadow: 0 0 0 2px #2563eb;
         }
 
         .sample-card img {
@@ -202,7 +212,9 @@
         }
 
         .sample-card-body {
+            display: block;
             padding: 0.65rem 0.7rem 0.8rem;
+            overflow-wrap: anywhere;
         }
 
         .sample-card-title {
@@ -237,11 +249,12 @@
     </style>
 </head>
 <body>
-<div class="shell">
+<main class="shell">
     <div class="card">
         <span id="eyebrow" class="eyebrow">Live Demo</span>
         <h1 id="demoTitle">Mask Detection Demo</h1>
         <p id="demoDescription">This panel lets visitors test the Session 10 model without needing their own dataset. Try one of the built-in samples, upload a single image, or optionally use a webcam.</p>
+        <p>Selected images and camera frames stay in your browser.</p>
 
         <div class="controls">
             <button id="uploadBtn" type="button">Upload An Image</button>
@@ -250,7 +263,7 @@
             <input id="imageInput" type="file" accept="image/*" hidden>
         </div>
 
-        <div id="status" class="status">Loading model and preparing the default sample...</div>
+        <div id="status" class="status" role="status" aria-atomic="true">Choose a sample, upload an image, or start the camera.</div>
 
         <div class="stage">
             <div class="viewer-panel">
@@ -259,7 +272,7 @@
             </div>
             <div class="results-panel">
                 <div class="panel-title">Predictions</div>
-                <div id="label-container"></div>
+                <div id="label-container">Waiting for an image or camera frame.</div>
             </div>
         </div>
 
@@ -268,73 +281,77 @@
             <div id="sampleGrid" class="sample-grid"></div>
         </div>
     </div>
-</div>
+</main>
 
-<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+<script src="../js/demo-camera.js?v=2"></script>
+<script src="../js/demo-input.js"></script>
+<script src="../js/demo-model-cache.js"></script>
 <script>
     const sampleImages = [
         {
             label: 'With Mask Sample A',
             note: 'Generated test image',
-            src: '/artifact.php?path=Incremental%20Capstones%2FDeep%20Learning%20Specialization%2FCapstone%20Session%2010%2Foutputs%2Fgenerated_split%2Ftest%2Fwith_mask%2Fwith_mask_1128.jpg'
+            src: '/artifact.php?path=Incremental%20Capstones%2FDeep%20Learning%20Specialization%2FCapstone%20Session%2010%2Foutputs%2Fgenerated_split%2Ftest%2Fwith_mask%2Fwith_mask_1132.jpg'
         },
         {
             label: 'With Mask Sample B',
             note: 'Generated test image',
-            src: '/artifact.php?path=Incremental%20Capstones%2FDeep%20Learning%20Specialization%2FCapstone%20Session%2010%2Foutputs%2Fgenerated_split%2Ftest%2Fwith_mask%2Fwith_mask_1659.jpg'
+            src: '/artifact.php?path=Incremental%20Capstones%2FDeep%20Learning%20Specialization%2FCapstone%20Session%2010%2Foutputs%2Fgenerated_split%2Ftest%2Fwith_mask%2Fwith_mask_1762.jpg'
         },
         {
             label: 'With Mask Sample C',
             note: 'Generated test image',
-            src: '/artifact.php?path=Incremental%20Capstones%2FDeep%20Learning%20Specialization%2FCapstone%20Session%2010%2Foutputs%2Fgenerated_split%2Ftest%2Fwith_mask%2Fwith_mask_3334.jpg'
+            src: '/artifact.php?path=Incremental%20Capstones%2FDeep%20Learning%20Specialization%2FCapstone%20Session%2010%2Foutputs%2Fgenerated_split%2Ftest%2Fwith_mask%2Fwith_mask_3333.jpg'
         },
         {
             label: 'Without Mask Sample A',
             note: 'Generated test image',
-            src: '/artifact.php?path=Incremental%20Capstones%2FDeep%20Learning%20Specialization%2FCapstone%20Session%2010%2Foutputs%2Fgenerated_split%2Ftest%2Fwithout_mask%2Fwithout_mask_1066.jpg'
+            src: '/artifact.php?path=Incremental%20Capstones%2FDeep%20Learning%20Specialization%2FCapstone%20Session%2010%2Foutputs%2Fgenerated_split%2Ftest%2Fwithout_mask%2Fwithout_mask_1060.jpg'
         },
         {
             label: 'Without Mask Sample B',
             note: 'Generated test image',
-            src: '/artifact.php?path=Incremental%20Capstones%2FDeep%20Learning%20Specialization%2FCapstone%20Session%2010%2Foutputs%2Fgenerated_split%2Ftest%2Fwithout_mask%2Fwithout_mask_1762.jpg'
+            src: '/artifact.php?path=Incremental%20Capstones%2FDeep%20Learning%20Specialization%2FCapstone%20Session%2010%2Foutputs%2Fgenerated_split%2Ftest%2Fwithout_mask%2Fwithout_mask_1659.jpg'
         },
         {
             label: 'Without Mask Sample C',
             note: 'Generated test image',
-            src: '/artifact.php?path=Incremental%20Capstones%2FDeep%20Learning%20Specialization%2FCapstone%20Session%2010%2Foutputs%2Fgenerated_split%2Ftest%2Fwithout_mask%2Fwithout_mask_3224.jpg'
+            src: '/artifact.php?path=Incremental%20Capstones%2FDeep%20Learning%20Specialization%2FCapstone%20Session%2010%2Foutputs%2Fgenerated_split%2Ftest%2Fwithout_mask%2Fwithout_mask_3228.jpg'
         },
         {
             label: 'Mask Worn Incorrectly Sample A',
             note: 'Generated test image',
-            src: '/artifact.php?path=Incremental%20Capstones%2FDeep%20Learning%20Specialization%2FCapstone%20Session%2010%2Foutputs%2Fgenerated_split%2Ftest%2Fmask_worn_incorrect%2F1010.png'
+            src: '/artifact.php?path=Incremental%20Capstones%2FDeep%20Learning%20Specialization%2FCapstone%20Session%2010%2Foutputs%2Fgenerated_split%2Ftest%2Fmask_worn_incorrect%2F1004.png'
         },
         {
             label: 'Mask Worn Incorrectly Sample B',
             note: 'Generated test image',
-            src: '/artifact.php?path=Incremental%20Capstones%2FDeep%20Learning%20Specialization%2FCapstone%20Session%2010%2Foutputs%2Fgenerated_split%2Ftest%2Fmask_worn_incorrect%2F1059.png'
+            src: '/artifact.php?path=Incremental%20Capstones%2FDeep%20Learning%20Specialization%2FCapstone%20Session%2010%2Foutputs%2Fgenerated_split%2Ftest%2Fmask_worn_incorrect%2F1010.png'
         },
         {
             label: 'Mask Worn Incorrectly Sample C',
             note: 'Generated test image',
-            src: '/artifact.php?path=Incremental%20Capstones%2FDeep%20Learning%20Specialization%2FCapstone%20Session%2010%2Foutputs%2Fgenerated_split%2Ftest%2Fmask_worn_incorrect%2F1146.png'
+            src: '/artifact.php?path=Incremental%20Capstones%2FDeep%20Learning%20Specialization%2FCapstone%20Session%2010%2Foutputs%2Fgenerated_split%2Ftest%2Fmask_worn_incorrect%2F1138.png'
         }
     ];
 
     let model;
     let modelMetadata;
+    let modelReady = false;
     let webcam;
-    let labelContainer;
-    let maxPredictions = 0;
+    let stillImage = null;
+    let cameraRequest = null;
     let isRunning = false;
+    let loopBusy = false;
     const params = new URLSearchParams(window.location.search);
-    const frameId = params.get('frameId') || '';
-    const modelEngine = (params.get('engine') || (params.get('model') ? 'tm' : 'capstone')).toLowerCase();
-    const defaultTitle = modelEngine === 'capstone' ? 'Capstone ResNet50 Demo' : 'Teachable Machine Demo';
-    const defaultEyebrow = modelEngine === 'capstone' ? 'Our Model' : 'Teachable Machine';
-    const defaultDescription = modelEngine === 'capstone'
-        ? 'This panel runs the exported Session 10 ResNet50 capstone model in the browser so visitors can compare it directly against the Teachable Machine version.'
-        : 'This panel runs the hosted Teachable Machine version so visitors can compare it against the formal capstone export.';
+    const engines = new Map([
+        ['capstone', { title: 'ResNet50 Mask Classifier', folder: 'session-10-capstone-resnet50', eyebrow: 'Capstone Export', revision: '16fd6c6f5777', size: '94 MB' }],
+        ['optimized', { title: 'MobileNetV2 Mask Classifier', folder: 'session-10-capstone-optimized', eyebrow: 'Experimental Export', revision: '9ba36687aaef', size: '9 MB' }],
+        ['tm', { title: 'Teachable Machine Mask Classifier', folder: 'session-10-tm', eyebrow: 'Benchmark', size: '2 MB' }]
+    ]);
+    const requestedEngine = (params.get('engine') || (params.get('model') === 'tm' ? 'tm' : 'capstone')).toLowerCase();
+    const modelEngine = engines.has(requestedEngine) ? requestedEngine : 'capstone';
+    const modelConfig = engines.get(modelEngine);
 
     const viewer = document.getElementById('viewer');
     const sampleGrid = document.getElementById('sampleGrid');
@@ -343,6 +360,7 @@
     const uploadBtn = document.getElementById('uploadBtn');
     const imageInput = document.getElementById('imageInput');
     const statusEl = document.getElementById('status');
+    const labelContainer = document.getElementById('label-container');
 
     function formatLabel(label) {
         return String(label)
@@ -351,209 +369,273 @@
     }
 
     function applyFrameConfig() {
-        document.getElementById('eyebrow').textContent = params.get('eyebrow') || defaultEyebrow;
-        document.getElementById('demoTitle').textContent = params.get('title') || defaultTitle;
-        document.getElementById('demoDescription').textContent = params.get('description') || defaultDescription;
+        document.title = modelConfig.title;
+        document.getElementById('eyebrow').textContent = modelConfig.eyebrow;
+        document.getElementById('demoTitle').textContent = modelConfig.title;
     }
 
-    function notifyParentHeight() {
-        const height = Math.max(
-            document.body ? document.body.scrollHeight : 0,
-            document.documentElement ? document.documentElement.scrollHeight : 0
-        );
-        if (window.parent && window.parent !== window) {
-            window.parent.postMessage({ type: 'session10-demo-height', frameId, height }, '*');
+    function loadingModelMessage() {
+        return 'Loading ' + modelConfig.title + ' (about ' + modelConfig.size + ' on the first run)...';
+    }
+
+    function loadMaskScript(url) {
+        return new Promise((resolve, reject) => {
+            const script = document.createElement('script');
+            script.src = url;
+            script.onload = resolve;
+            script.onerror = () => {
+                script.remove();
+                reject(new Error('The browser inference library did not load.'));
+            };
+            document.head.appendChild(script);
+        });
+    }
+
+    const loadMaskRuntime = retryableDemoLoader(async () => {
+        if (typeof tf === 'undefined') {
+            await loadMaskScript('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js');
         }
-    }
-
-    function getModelBaseUrl() {
-        const sharedModelUrl = params.get('model');
-        if (sharedModelUrl && sharedModelUrl.trim()) {
-            return sharedModelUrl.endsWith('/') ? sharedModelUrl : sharedModelUrl + '/';
+        if (modelEngine === 'tm' && typeof tmImage === 'undefined') {
+            await loadMaskScript('https://cdn.jsdelivr.net/npm/@teachablemachine/image@0.8.5/dist/teachablemachine-image.min.js');
         }
-        return modelEngine === 'capstone'
-            ? '/assets/models/session-10-capstone-resnet50/'
-            : '/assets/models/session-10-tm/';
-    }
+        if (typeof tf === 'undefined' || (modelEngine === 'tm' && typeof tmImage === 'undefined')) {
+            throw new Error('The browser inference library could not initialize. Reload this page to retry.');
+        }
+    });
 
-    async function predictWithCapstoneModel(element) {
-        const imageSize = Array.isArray(modelMetadata && modelMetadata.imageSize) ? modelMetadata.imageSize : [128, 128];
-        const labels = Array.isArray(modelMetadata && modelMetadata.labels) ? modelMetadata.labels : ['with_mask', 'without_mask', 'mask_worn_incorrect'];
+    async function predictMask(element) {
+        if (modelEngine === 'tm') return model.predict(element);
+
+        const { imageSize, labels, outputOrder = labels, preprocessing } = modelMetadata;
         const probabilities = tf.tidy(() => {
-            const imageTensor = tf.browser.fromPixels(element)
-                .resizeBilinear(imageSize)
-                .toFloat()
-                .reverse(-1)           // RGB → BGR
-                .sub(tf.tensor1d([103.939, 116.779, 123.68]))  // subtract ImageNet means (0-255 scale)
-                .expandDims(0);
-            const output = model.predict(imageTensor);
+            const pixels = tf.browser.fromPixels(element).resizeBilinear(imageSize).toFloat();
+            // MobileNetV2 uses normalized RGB; the original ResNet50 export uses ImageNet-centered BGR.
+            const input = preprocessing === 'mobilenet_v2_neg1_to_1'
+                ? pixels.div(127.5).sub(1)
+                : pixels.reverse(-1).sub(tf.tensor1d([103.939, 116.779, 123.68]));
+            const output = model.predict(input.expandDims(0));
             return Array.from(output.dataSync());
         });
 
-        return labels.map((label, index) => ({
+        if (probabilities.length !== outputOrder.length) {
+            throw new Error('The model outputs do not match its class labels.');
+        }
+        const probabilityByLabel = new Map(
+            outputOrder.map((label, index) => [label, probabilities[index]])
+        );
+
+        return labels.map((label) => ({
             className: formatLabel(label),
-            probability: probabilities[index] || 0
+            probability: probabilityByLabel.get(label)
         }));
     }
 
-    async function ensureModelLoaded() {
-        if (model) {
-            return;
-        }
+    const ensureModelLoaded = retryableDemoLoader(async () => {
+        await loadMaskRuntime();
 
-        const baseUrl = getModelBaseUrl();
-        const modelURL = baseUrl + 'model.json';
+        const baseUrl = '/assets/models/' + modelConfig.folder + '/';
+        const modelURL = baseUrl + 'model.json' + (modelConfig.revision ? '?v=' + modelConfig.revision : '');
         const metadataURL = baseUrl + 'metadata.json';
 
-        if (modelEngine === 'capstone') {
-            const metadataResponse = await fetch(metadataURL, { cache: 'no-store' });
+        if (modelEngine !== 'tm') {
+            const metadataResponse = await fetch(metadataURL);
             if (!metadataResponse.ok) {
                 throw new Error('Could not load capstone metadata.');
             }
             modelMetadata = await metadataResponse.json();
-            model = await tf.loadLayersModel(modelURL, { onProgress: null });
-            maxPredictions = Array.isArray(modelMetadata.labels) ? modelMetadata.labels.length : 2;
+            const { imageSize, labels, outputOrder = labels, preprocessing } = modelMetadata;
+            if (!Array.isArray(imageSize) || imageSize.length !== 2 || !imageSize.every((size) => Number.isInteger(size) && size > 0)
+                || !Array.isArray(labels) || labels.length !== 3 || !Array.isArray(outputOrder)
+                || outputOrder.length !== labels.length || !labels.every((label) => outputOrder.includes(label))
+                || !['resnet50_caffe', 'mobilenet_v2_neg1_to_1'].includes(preprocessing)) {
+                throw new Error('The published model metadata is incomplete or unsupported.');
+            }
+            const weights = cachedDemoWeights(baseUrl, modelConfig.revision);
+            model = await tf.loadLayersModel(modelURL, weights.options);
+            weights.pruneOldVersions().catch(() => {});
         } else {
             model = await tmImage.load(modelURL, metadataURL);
-            maxPredictions = model.getTotalClasses();
         }
-
-        labelContainer = document.getElementById('label-container');
-        labelContainer.innerHTML = '';
-        for (let index = 0; index < maxPredictions; index += 1) {
-            const row = document.createElement('div');
-            row.className = 'prediction';
-            row.innerHTML = '<strong>Loading</strong><br>Waiting for prediction...';
-            labelContainer.appendChild(row);
-        }
-    }
+        modelReady = true;
+    });
 
     function renderPredictions(prediction) {
+        if (labelContainer.children.length !== prediction.length) {
+            labelContainer.replaceChildren(...prediction.map(() => {
+                const row = document.createElement('div');
+                row.className = 'prediction';
+                return row;
+            }));
+        }
         prediction.forEach((item, index) => {
-            labelContainer.childNodes[index].innerHTML = '<strong>' + item.className + '</strong><br>' + (item.probability * 100).toFixed(1) + '% confidence';
+            const label = document.createElement('strong');
+            label.textContent = formatLabel(item.className);
+            labelContainer.children[index].replaceChildren(label, document.createElement('br'), (item.probability * 100).toFixed(1) + '% confidence');
         });
-        notifyParentHeight();
     }
 
     function clearViewer() {
         viewer.innerHTML = '';
-        notifyParentHeight();
     }
 
+
     function stopWebcam() {
-        if (!isRunning) {
-            return;
-        }
+        stillImage = null;
+        cameraRequest?.abort();
+        cameraRequest = null;
         isRunning = false;
+        loopBusy = false;
         startBtn.disabled = false;
         stopBtn.disabled = true;
+
         if (webcam) {
-            webcam.stop();
+            webcam.pause();
+            webcam.srcObject = null;
+            webcam = null;
         }
+
     }
 
     function setActiveSample(sourceUrl) {
         document.querySelectorAll('.sample-card').forEach((card) => {
-            card.classList.toggle('active', card.getAttribute('data-src') === sourceUrl);
+            const active = card.getAttribute('data-src') === sourceUrl;
+            card.classList.toggle('active', active);
+            card.setAttribute('aria-pressed', String(active));
         });
     }
 
     async function predictFromElement(element, statusMessage) {
+        if (!modelReady) statusEl.textContent = loadingModelMessage();
         await ensureModelLoaded();
-        const prediction = modelEngine === 'capstone'
-            ? await predictWithCapstoneModel(element)
-            : await model.predict(element);
+        if (stillImage !== element) return;
+        const prediction = await predictMask(element);
+        if (stillImage !== element) return;
         renderPredictions(prediction);
-        statusEl.textContent = statusMessage;
+        const top = prediction.reduce((best, item) => !best || item.probability > best.probability ? item : best, null);
+        statusEl.textContent = top
+            ? statusMessage + ' Top result: ' + formatLabel(top.className) + ' (' + (top.probability * 100).toFixed(1) + '% confidence).'
+            : 'No predictions were returned for the selected image.';
+    }
+
+    async function predictStillImage(src, alt, selectedSample, statusMessage, errorPrefix) {
+        stopWebcam();
+        setActiveSample(selectedSample);
+        clearViewer();
+
+        const image = new Image();
+        image.alt = alt;
+        stillImage = image;
+        labelContainer.textContent = 'Waiting for a prediction.';
+        statusEl.textContent = 'Preparing ' + alt + '...';
+        try {
+            await loadDemoImage(image, src);
+            if (stillImage !== image) return;
+            viewer.appendChild(image);
+        } catch (error) {
+            if (stillImage !== image) return;
+            labelContainer.textContent = 'No prediction for this input.';
+            statusEl.textContent = errorPrefix + ': ' + error.message;
+            return;
+        }
+        try {
+            await predictFromElement(image, statusMessage);
+        } catch (error) {
+            if (stillImage !== image) return;
+            labelContainer.textContent = 'No prediction for this input.';
+            statusEl.textContent = 'Could not complete the prediction: ' + (error.message || String(error)) + ' Choose the input again to retry.';
+        }
     }
 
     async function predictFromSample(sourceUrl, label) {
-        stopWebcam();
-        setActiveSample(sourceUrl);
-        clearViewer();
-
-        const image = new Image();
-        image.alt = label;
-
-        await new Promise((resolve, reject) => {
-            image.onload = resolve;
-            image.onerror = reject;
-            image.src = sourceUrl;
-        });
-
-        viewer.appendChild(image);
-        await predictFromElement(image, 'Showing built-in sample: ' + label + '.');
-        notifyParentHeight();
+        await predictStillImage(sourceUrl, label, sourceUrl, 'Showing built-in sample: ' + label + '.', 'Could not load sample image');
     }
 
     async function predictFromUploadedImage(file) {
-        if (!file) {
-            return;
-        }
-
-        stopWebcam();
-        clearViewer();
-        setActiveSample('');
-
+        if (!file) return;
         const objectUrl = URL.createObjectURL(file);
-        const image = new Image();
-        image.alt = 'Uploaded sample';
-
         try {
-            await new Promise((resolve, reject) => {
-                image.onload = resolve;
-                image.onerror = reject;
-                image.src = objectUrl;
-            });
-
-            viewer.appendChild(image);
-            await predictFromElement(image, 'Prediction complete for uploaded image.');
-            notifyParentHeight();
+            await predictStillImage(objectUrl, 'Uploaded sample', '', 'Prediction complete for uploaded image.', 'Could not run uploaded image inference');
         } finally {
             URL.revokeObjectURL(objectUrl);
         }
     }
 
     async function startWebcam() {
-        if (isRunning) {
-            return;
-        }
+        stopWebcam();
+        clearViewer();
+        setActiveSample('');
 
+        const request = new AbortController();
+        cameraRequest = request;
+        startBtn.disabled = true;
+        stopBtn.disabled = false;
+        labelContainer.textContent = 'Waiting for a camera frame.';
+        statusEl.textContent = 'Requesting webcam permission...';
+        let cameraOpened = false;
         try {
+            const video = document.createElement('video');
+            video.muted = true;
+            video.defaultMuted = true;
+            video.playsInline = true;
+            video.setAttribute('aria-label', 'Live camera preview');
+            webcam = video;
+            viewer.appendChild(video);
+            const stream = await openDemoCamera(video, 'user', request.signal);
+            if (!stream) return;
+            cameraOpened = true;
+            stream.getVideoTracks().forEach((track) => track.addEventListener('ended', () => {
+                if (cameraRequest !== request) return;
+                stopWebcam();
+                clearViewer();
+                labelContainer.textContent = 'No live prediction.';
+                statusEl.textContent = 'Camera disconnected. Try a built-in sample or upload.';
+            }, { once: true }));
+            if (!modelReady) statusEl.textContent = loadingModelMessage();
             await ensureModelLoaded();
-            clearViewer();
-            setActiveSample('');
-            statusEl.textContent = 'Requesting webcam permission...';
-
-            webcam = new tmImage.Webcam(300, 300, true);
-            await webcam.setup();
-            await webcam.play();
-
-            viewer.appendChild(webcam.canvas);
+            if (request.signal.aborted) return;
             isRunning = true;
-            startBtn.disabled = true;
-            stopBtn.disabled = false;
             statusEl.textContent = 'Live webcam inference running.';
-            notifyParentHeight();
             window.requestAnimationFrame(loop);
         } catch (error) {
-            startBtn.disabled = false;
-            stopBtn.disabled = true;
-            const errorText = error && error.message ? error.message : String(error);
-            statusEl.textContent = 'Could not start webcam: ' + errorText;
-            notifyParentHeight();
+            if (request.signal.aborted) return;
+            stopWebcam();
+            clearViewer();
+            labelContainer.textContent = 'No live prediction.';
+            statusEl.textContent = cameraOpened
+                ? 'The camera connected, but the model could not load. Try the camera again or choose a sample to retry.'
+                : demoCameraErrorMessage(error);
+            if (document.activeElement === document.body) startBtn.focus();
         }
     }
 
     async function loop() {
-        if (!isRunning || !webcam) {
+        const video = webcam;
+        if (!isRunning || !video) {
             return;
         }
-        webcam.update();
-        const prediction = modelEngine === 'capstone'
-            ? await predictWithCapstoneModel(webcam.canvas)
-            : await model.predict(webcam.canvas);
-        renderPredictions(prediction);
+
+        if (loopBusy || video.paused || video.ended || video.readyState < 2) {
+            window.requestAnimationFrame(loop);
+            return;
+        }
+
+        loopBusy = true;
+        try {
+            const prediction = await predictMask(video);
+            if (!isRunning || webcam !== video) return;
+            renderPredictions(prediction);
+        } catch (error) {
+            if (webcam !== video) return;
+            stopWebcam();
+            clearViewer();
+            labelContainer.textContent = 'No live prediction.';
+            const errorText = error && error.message ? error.message : String(error);
+            statusEl.textContent = 'Could not continue webcam inference: ' + errorText;
+            return;
+        } finally {
+            if (webcam === video) loopBusy = false;
+        }
+
         window.requestAnimationFrame(loop);
     }
 
@@ -563,14 +645,10 @@
             const button = document.createElement('button');
             button.type = 'button';
             button.className = 'sample-card secondary';
+            button.setAttribute('aria-pressed', 'false');
             button.setAttribute('data-src', sample.src);
-            button.innerHTML = '<img src="' + sample.src + '" alt="' + sample.label + '"><span class="sample-card-body"><span class="sample-card-title">' + sample.label + '</span><span class="sample-card-note">' + sample.note + '</span></span>';
-            button.addEventListener('click', () => {
-                predictFromSample(sample.src, sample.label).catch((error) => {
-                    const errorText = error && error.message ? error.message : String(error);
-                    statusEl.textContent = 'Could not load sample image: ' + errorText;
-                });
-            });
+            button.innerHTML = '<img src="' + sample.src + '" alt=""><span class="sample-card-body"><span class="sample-card-title">' + sample.label + '</span><span class="sample-card-note">' + sample.note + '</span></span>';
+            button.addEventListener('click', () => predictFromSample(sample.src, sample.label));
             sampleGrid.appendChild(button);
         });
     }
@@ -578,32 +656,21 @@
     uploadBtn.addEventListener('click', () => imageInput.click());
     imageInput.addEventListener('change', () => {
         const selectedFile = imageInput.files && imageInput.files[0] ? imageInput.files[0] : null;
-        predictFromUploadedImage(selectedFile).catch((error) => {
-            const errorText = error && error.message ? error.message : String(error);
-            statusEl.textContent = 'Could not run uploaded image inference: ' + errorText;
-        });
+        imageInput.value = '';
+        predictFromUploadedImage(selectedFile);
     });
     startBtn.addEventListener('click', startWebcam);
+    window.addEventListener('pagehide', stopWebcam);
     stopBtn.addEventListener('click', () => {
         stopWebcam();
+        clearViewer();
+        labelContainer.textContent = 'Waiting for an image or camera frame.';
+        startBtn.focus();
         statusEl.textContent = 'Webcam stopped. Choose a built-in sample, upload an image, or restart the camera.';
     });
 
     applyFrameConfig();
     renderSampleGallery();
-    predictFromSample(sampleImages[0].src, sampleImages[0].label).catch((error) => {
-        const errorText = error && error.message ? error.message : String(error);
-        statusEl.textContent = 'Could not load the default sample: ' + errorText;
-        notifyParentHeight();
-    });
-
-    if ('ResizeObserver' in window) {
-        const resizeObserver = new ResizeObserver(() => notifyParentHeight());
-        resizeObserver.observe(document.body);
-    }
-
-    window.addEventListener('load', notifyParentHeight);
-    window.addEventListener('resize', notifyParentHeight);
 </script>
 </body>
 </html>

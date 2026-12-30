@@ -1,0 +1,700 @@
+"""Run read-only browser smoke checks against the live site or local PHP preview."""
+
+import argparse
+import json
+from math import isclose
+import re
+from urllib.parse import parse_qs, urlencode, urljoin, urlsplit
+from urllib.robotparser import RobotFileParser
+from xml.etree import ElementTree
+
+from playwright.sync_api import expect, sync_playwright
+
+
+DEMO_PATHS = (
+    "/autonomous-driving-demo.php",
+    "/face-mask-demo.php",
+    "/vessel-demo.php",
+)
+RESULT = re.compile("Top result|Low-confidence result")
+SITEMAP_NS = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
+
+
+def verify_pages(page, origin):
+    sitemap = page.request.get(origin + "/sitemap.php")
+    assert sitemap.ok, sitemap.status
+    urls = [entry.text for entry in ElementTree.fromstring(sitemap.body()).iter(SITEMAP_NS + "loc")]
+    assert urls and len(urls) == len(set(urls))
+    assert origin + "/who-is-francis-burnet.php" in urls
+    robots_response = page.request.get(origin + "/robots.txt")
+    assert robots_response.ok
+    robots = RobotFileParser()
+    robots.parse(robots_response.text().splitlines())
+    expected_sitemap = (origin if origin.startswith("https://") else "https://francisburnet.com") + "/sitemap.php"
+    assert expected_sitemap in (robots.site_maps() or []), expected_sitemap
+    seen_titles = set()
+    seen_descriptions = set()
+    for url in urls:
+        assert url.startswith(origin + "/") and robots.can_fetch("Googlebot", url), url
+        reply = page.request.get(url, max_redirects=0)
+        assert reply.status == 200, (url, reply.status)
+        title, canonical, description, headings = page.evaluate(
+            """html => {
+                const doc = new DOMParser().parseFromString(html, 'text/html');
+                return [doc.title, doc.querySelector('link[rel=canonical]')?.href,
+                    doc.querySelector('meta[name=description]')?.content, doc.querySelectorAll('main h1').length];
+            }""",
+            reply.text(),
+        )
+        assert title and title not in seen_titles and canonical == url and description and headings == 1, url
+        assert description not in seen_descriptions and "noindex" not in reply.headers.get("x-robots-tag", ""), url
+        seen_titles.add(title)
+        seen_descriptions.add(description)
+    print(f"PASS {len(urls)} canonical sitemap pages")
+    return robots
+
+
+def verify_index_boundaries(page, origin, robots):
+    artifact = "/artifact.php?" + urlencode(
+        {"path": "Incremental Capstones/Machine Learning Using Python/Capstone Session 8/ratings.csv"}
+    )
+    for path, status, content_type in (
+        (artifact, 200, "text/csv"),
+        (artifact + "&download=1", 200, "text/csv"),
+        (artifact + "&mode=view", 200, "text/html"),
+        (artifact + "&mode=view&embed=1", 200, "text/html"),
+        ("/session-10-sample.php?id=s01", 200, "image/"),
+        ("/vessel-sample.php?id=v01", 200, "image/"),
+        ("/artifact.php", 400, None),
+        ("/session-10-sample.php?id=invalid", 404, None),
+        ("/vessel-sample.php?id=invalid", 404, None),
+        ("/session-10-mask-test.php", 200, "text/html"),
+    ):
+        url = origin + path
+        assert robots.can_fetch("Googlebot", url), path
+        reply = page.request.head(url)
+        assert reply.status == status and "noindex" in reply.headers.get("x-robots-tag", ""), (path, reply.status)
+        if content_type:
+            assert reply.headers.get("content-type", "").startswith(content_type), (path, reply.headers)
+        if "&download=1" in path:
+            assert reply.headers.get("content-disposition", "").startswith("attachment"), path
+
+    for path in (
+        "/assets/demos/autonomous-driving-classifier.html",
+        "/assets/demos/automating-port-operations-detector.html",
+        "/assets/demos/session-10-maskdetector.html",
+    ):
+        url = origin + path
+        assert robots.can_fetch("Googlebot", url)
+        reply = page.request.get(url)
+        assert reply.ok
+        rule = page.evaluate(
+            """html => new DOMParser().parseFromString(html, 'text/html')
+                .querySelector('meta[name=robots]')?.content""",
+            reply.text(),
+        )
+        assert rule and "noindex" in rule, path
+    print("PASS discoverable noindex directives on artifact, sample, and embed routes")
+
+
+def verify_share_metadata(page, origin, robots):
+    routes = {
+        "/": "portfolio", "/about.php": "portfolio", "/projects.php": "portfolio",
+        "/who-is-francis-burnet.php": "francis-burnet", "/certificates.php": "certificates",
+        "/incremental-capstone.php": "capstones", "/autonomous-driving-capstone.php": "road-scene",
+        "/autonomous-driving-demo.php": "vehicle-classifier", "/automating-port-operations.php": "vessel",
+        "/vessel-demo.php": "vessel", "/capstone-session-10.php": "face-mask",
+        "/face-mask-demo.php": "face-mask", "/landsc8pe.php": "landsc8pe", "/privacy.php": None,
+    }
+    images = set()
+    schemas = {}
+    for path, expected in routes.items():
+        url = origin + path
+        response = page.request.get(url, max_redirects=0)
+        assert response.ok, url
+        og, twitter, schema = page.evaluate("""html => {
+            const doc = new DOMParser().parseFromString(html, 'text/html');
+            const tags = (attribute, prefix) => Object.fromEntries([...doc.querySelectorAll(`meta[${attribute}^="${prefix}:"]`)]
+                .map(tag => [tag.getAttribute(attribute).slice(prefix.length + 1), tag.content]));
+            return [tags('property', 'og'), tags('name', 'twitter'),
+                [...doc.querySelectorAll('script[type="application/ld+json"]')].map(el => JSON.parse(el.textContent))];
+        }""", response.text())
+        image = origin + (f"/assets/images/share/{expected}.jpg" if expected else "/assets/images/fb-monogram.png")
+        size = (600, 600) if expected == "francis-burnet" else (1200, 627) if expected else (1000, 1000)
+        card = "summary" if size[0] == size[1] else "summary_large_image"
+        assert og["url"] == url and og["site_name"] == "Francis Burnet", url
+        assert og["image"] == twitter["image"] == image and og["image:alt"] == twitter["image:alt"], url
+        assert og["image:alt"] and (int(og["image:width"]), int(og["image:height"])) == size and twitter["card"] == card, url
+        assert all(og[key] == twitter[key] for key in ("title", "description")), url
+        assert robots.can_fetch("Googlebot", image) and robots.can_fetch("Twitterbot", image), image
+        schemas[path] = schema
+        if image not in images:
+            head = page.request.head(image, max_redirects=0)
+            assert head.ok and head.headers["content-type"] == og["image:type"], image
+            assert 0 < int(head.headers["content-length"]) < 300_000, image
+            assert page.evaluate("""async url => {
+                const image = new Image();
+                image.src = url;
+                await image.decode();
+                return [image.naturalWidth, image.naturalHeight];
+            }""", image) == list(size), image
+            images.add(image)
+    website, = schemas["/"]
+    profile, = schemas["/who-is-francis-burnet.php"]
+    assert website["@type"] == "WebSite" and website["@id"] == origin + "/#website"
+    assert website["url"] == origin + "/" and website["name"] == "Francis Burnet"
+    assert profile["@type"] == "ProfilePage" and profile["isPartOf"]["@id"] == website["@id"]
+    assert website["publisher"]["@id"] == profile["mainEntity"]["@id"]
+    print(f"PASS {len(routes)} share previews, {len(images)} public images, and linked site/profile metadata")
+
+
+def verify_capstone_evidence(page, origin):
+    manifest = "/assets/models/session-10-tm/model.json"
+    page.goto(origin + "/capstone-session-10.php", wait_until="domcontentloaded")
+    expect(page.get_by_role("link", name="View Model Manifest (JSON)")).to_have_attribute("href", manifest)
+    response = page.request.get(origin + manifest)
+    assert response.ok and response.headers["content-type"].split(";")[0] == "application/json"
+    assert response.json()["weightsManifest"], manifest
+
+    source_base = "https://github.com/FrancisBurnet/francisburnet/blob/main/Incremental%20Capstones/Deep%20Learning%20Specialization"
+    for session, label, filename in (
+        (11, "Open Source Workbook on GitHub", "GrammarandProductReviews.xlsx"),
+        (12, "Open Source NPZ on GitHub", "Dental-Panaromic-Autoencoder.npz"),
+    ):
+        page.goto(f"{origin}/capstone-session-{session}.php", wait_until="domcontentloaded")
+        expect(page.get_by_role("link", name=label)).to_have_attribute(
+            "href", f"{source_base}/Capstone%20Session%20{session}/{filename}"
+        )
+    print("PASS capstone 10 model manifest and capstones 11-12 source file links")
+
+
+def verify_playground_handoff(page, origin):
+    expected = {"circle": ("tanh", "4,2"), "spiral": ("tanh", "8,6,4"), "xor": ("relu", "6,3"), "gauss": ("tanh", "6,3")}
+    for session in range(9, 13):
+        url = f"{origin}/capstone-session-{session}.php"
+        assert page.goto(url, wait_until="domcontentloaded").ok
+        presets = page.locator('main a[href^="https://playground.tensorflow.org/#"]')
+        expect(presets).to_have_count(len(expected))
+        actual = {}
+        for href in presets.evaluate_all("links => links.map(link => link.href)"):
+            state = {key: values[0] for key, values in parse_qs(urlsplit(href).fragment).items()}
+            dataset = state["dataset"]
+            actual[dataset] = (state["activation"], state["networkShape"])
+            if dataset == "gauss":
+                assert (state["regularization"], state["regularizationRate"], state["noise"], state["showTestData"]) == ("L2", "0.001", "15", "true"), href
+        assert actual == expected, (session, actual)
+        page.get_by_role("link", name="project notebook", exact=True).press("Enter")
+        expect(page).to_have_url(url + "#notebook-evidence")
+        expect(page.get_by_role("region", name="Colab Notebook")).to_be_focused()
+    print("PASS four Playground presets and first-party keyboard notebook handoffs on capstones 9-12")
+
+
+def verify_infographics(page, origin):
+    for session in range(1, 13):
+        prefix = "capstone" if session < 5 else "capstone-session"
+        url = f"{origin}/{prefix}-{session}.php"
+        response = page.request.get(url)
+        assert response.ok, url
+        preview, view, download = page.evaluate(
+            """html => {
+                const doc = new DOMParser().parseFromString(html, 'text/html');
+                const img = doc.querySelector('img[src*="/capstone-infographics/"]');
+                const section = img?.closest('section');
+                const links = [...(section?.querySelectorAll('a') ?? [])];
+                return [img?.getAttribute('src'), ...links.map(a => a.getAttribute('href'))];
+            }""",
+            response.text(),
+        )
+        assert preview == f"assets/images/capstone-infographics/infographic_capstone_{session}-960.webp", url
+        image = page.request.head(urljoin(url, preview))
+        assert image.ok and image.headers["content-type"] == "image/webp", image.url
+        assert 0 < int(image.headers["content-length"]) < 120_000, image.url
+        original = page.request.head(urljoin(url, download))
+        assert original.ok and original.headers["content-type"] == "image/png", original.url
+        assert original.headers["content-disposition"].startswith("attachment"), original.url
+        assert parse_qs(urlsplit(view).query)["path"] == parse_qs(urlsplit(download).query)["path"], url
+    print("PASS 12 lightweight infographic previews and unchanged original download links")
+
+
+def verify_text_spacing(page, origin):
+    spacing = """
+        * { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; }
+        p { margin-bottom: 2em !important; }
+    """
+    page.set_viewport_size({"width": 320, "height": 844})
+    assert page.goto(origin + "/capstone-session-11.php", wait_until="domcontentloaded").ok
+    page.add_style_tag(content=spacing)
+    page.evaluate("() => document.fonts.ready")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth && document.body.scrollWidth <= innerWidth")
+    notebook = page.get_by_role("region", name="Notebook preview")
+    expect(notebook).to_be_visible()
+    assert notebook.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+    assert notebook.locator(".notebook-cell").evaluate_all(
+        "cells => cells.length > 0 && cells.every(el => el.scrollWidth <= el.clientWidth + 1)"
+    )
+
+    assert page.goto(origin + "/assets/demos/session-10-maskdetector.html", wait_until="domcontentloaded").ok
+    cards = page.locator(".sample-card")
+    expect(cards).to_have_count(9)
+    for theme in (None, spacing):
+        if theme:
+            page.add_style_tag(content=theme)
+        assert cards.evaluate_all("""cards => cards.every(card => {
+            const frame = card.getBoundingClientRect();
+            const note = card.querySelector('.sample-card-note').getBoundingClientRect();
+            return card.scrollHeight <= card.clientHeight + 1 && note.bottom + 8 <= frame.bottom;
+        })""")
+    print("PASS narrow reflow with custom text spacing and unclipped mask sample cards")
+
+
+def verify_demo_recovery(browser, origin):
+    camera = """() => {
+        const test = window.cameraCheck = { calls: [], tracks: [], mode: 'deny' };
+        navigator.mediaDevices.getUserMedia = async constraints => {
+            test.calls.push(constraints);
+            if (test.mode === 'deny') throw new DOMException('Denied by test', 'NotAllowedError');
+            const canvas = document.createElement('canvas');
+            canvas.width = canvas.height = 160;
+            const context = canvas.getContext('2d');
+            context.fillStyle = '#417b98';
+            context.fillRect(0, 0, 160, 160);
+            const stream = canvas.captureStream(12);
+            const track = stream.getVideoTracks()[0];
+            test.tracks.push(track);
+            const timer = setInterval(() => {
+                if (track.readyState === 'ended') return clearInterval(timer);
+                context.fillRect(0, 0, 160, 160);
+            }, 80);
+            if (test.mode === 'hold') await new Promise(resolve => { test.release = resolve; });
+            return stream;
+        };
+    }"""
+    paths = (
+        "autonomous-driving-classifier.html",
+        "automating-port-operations-detector.html",
+        "session-10-maskdetector.html?engine=capstone",
+        "session-10-maskdetector.html?engine=tm",
+    )
+    for path in paths:
+        ctx = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+        ctx.add_init_script(f"({camera})()")
+        try:
+            page = ctx.new_page()
+            manifest = re.compile(r"/assets/models/[^/]+/(?:model|metadata)\.json(?:\?|$)")
+            requests = []
+
+            def fail_model(route):
+                requests.append(route.request.url)
+                route.fulfill(status=503, body="Model unavailable during this test")
+
+            page.route(manifest, fail_model)
+            assert page.goto(origin + "/assets/demos/" + path, wait_until="domcontentloaded").ok
+            status = page.get_by_role("status")
+            start = page.locator("#startBtn")
+            stop = page.locator("#stopBtn")
+            sample = page.locator(".sample-card").first
+            if "?engine=" not in path:
+                expect(status).to_contain_text("Choose the input again to retry", timeout=25_000)
+
+            before_deny = len(requests)
+            start.press("Enter")
+            expect(status).to_contain_text("Camera permission was denied")
+            expect(start).to_be_enabled()
+            expect(stop).to_be_disabled()
+            assert page.evaluate("cameraCheck.calls.length") == 1 and len(requests) == before_deny
+
+            page.evaluate("cameraCheck.mode = 'allow'")
+            start.press("Enter")
+            expect(status).to_contain_text("The camera connected, but the model could not load", timeout=25_000)
+            expect(stop).to_be_disabled()
+            assert len(requests) > before_deny
+            assert page.evaluate("cameraCheck.tracks.map(track => track.readyState)") == ["ended"]
+            expect(page.locator("#viewer video")).to_have_count(0)
+
+            page.unroute(manifest, fail_model)
+            sample.press("Enter")
+            expect(status).to_have_text(RESULT, timeout=60_000)
+            preview = page.request.get(urljoin(page.url, sample.locator("img").get_attribute("src")))
+            assert preview.ok and preview.headers["content-type"].startswith("image/"), preview.url
+            image = page.locator("#imageInput")
+            image.set_input_files({"name": "broken.png", "mimeType": "image/png", "buffer": b"not a PNG"})
+            expect(status).to_contain_text("The image could not be decoded")
+            expect(page.locator("#label-container, #predictionList")).not_to_contain_text("% confidence")
+            image.set_input_files({"name": "sample", "mimeType": preview.headers["content-type"], "buffer": preview.body()})
+            expect(status).to_have_text(re.compile(r"Prediction complete for .*uploaded.*(?:Top|Low-confidence) result"))
+
+            page.evaluate("cameraCheck.mode = 'hold'")
+            start.press("Enter")
+            page.wait_for_function("Boolean(cameraCheck.release)")
+            stop.press("Enter")
+            expect(start).to_be_focused()
+            page.evaluate("cameraCheck.release()")
+            page.wait_for_function("cameraCheck.tracks.at(-1).readyState === 'ended'")
+            expect(status).to_contain_text("stopped")
+
+            page.evaluate("cameraCheck.mode = 'allow'")
+            start.press("Enter")
+            expect(status).to_contain_text("inference running")
+            expect(page.locator("#label-container, #predictionList")).to_contain_text("%", timeout=20_000)
+            stop.press("Enter")
+            expect(start).to_be_focused()
+            expect(page.locator("#label-container, #predictionList")).not_to_contain_text("% confidence")
+            assert page.evaluate("cameraCheck.calls.every(call => call.audio === false) && cameraCheck.tracks.every(track => track.readyState === 'ended')")
+            print(f"PASS {path}: model retry, corrupt and valid uploads, camera deny/allow, and late cancellation")
+        finally:
+            ctx.close()
+
+
+def verify_demos(page, origin):
+    for path in DEMO_PATHS:
+        page.goto(origin + path, wait_until="domcontentloaded")
+        iframe = page.locator("iframe.live-demo-frame")
+        iframe.scroll_into_view_if_needed()
+        demo = iframe.content_frame
+        status = demo.get_by_role("status")
+        privacy = page.get_by_role("link", name="Demo privacy details")
+        expect(privacy).to_have_attribute("href", "privacy.php#demo-privacy")
+        expect(demo.get_by_text(re.compile("camera frames stay in your browser"))).to_be_visible()
+        if path == "/face-mask-demo.php":
+            expect(status).to_contain_text("Choose a sample")
+            expect(demo.get_by_role("heading", level=1)).to_have_text("ResNet50 Mask Classifier")
+            assert urlsplit(page.get_by_role("link", name="Try Lightweight Benchmark").get_attribute("href")).query == "engine=tm"
+            demo.locator(".sample-card").first.press("Enter")
+        expect(status).to_have_text(RESULT, timeout=60_000)
+        first = demo.locator(".sample-card").first
+        expect(first).to_have_attribute("aria-pressed", "true")
+        label = first.locator(".sample-card-title").inner_text()
+        note = first.locator(".sample-card-note").inner_text()
+        expect(first).to_have_accessible_name(f"{label} {note}")
+        assert "status:" in status.aria_snapshot()
+        for width in (320, 390):
+            page.set_viewport_size({"width": width, "height": 844})
+            page.wait_for_function(
+                """() => {
+                    const frame = document.querySelector('iframe.live-demo-frame');
+                    const shell = frame?.contentDocument?.querySelector('main.shell');
+                    return shell && frame.clientWidth >= 200 &&
+                        document.documentElement.scrollWidth === document.documentElement.clientWidth &&
+                        frame.contentDocument.documentElement.scrollWidth <= frame.clientWidth + 1 &&
+                        Math.abs(frame.clientHeight - shell.getBoundingClientRect().height) <= 2;
+                }"""
+            )
+        previous_result = status.inner_text()
+        second = demo.locator(".sample-card").nth(1)
+        second.focus()
+        page.keyboard.press("Enter")
+        expect(second).to_have_attribute("aria-pressed", "true")
+        expect(status).not_to_have_text(previous_result)
+        expect(status).to_have_text(RESULT)
+        print(f"PASS {path}: mobile reflow, keyboard samples, accessible result")
+
+
+def verify_case_studies(page, origin):
+    page.set_viewport_size({"width": 320, "height": 844})
+    vessel_url = origin + "/automating-port-operations.php"
+    assert page.goto(vessel_url).ok
+    notebook = page.get_by_role("link", name="Read Saved Notebook")
+    preview = page.request.head(urljoin(vessel_url, notebook.get_attribute("href")))
+    assert preview.ok and preview.headers["content-type"].startswith("text/html")
+    expect(page.get_by_role("link", name="View in Colab (new tab)")).to_have_attribute(
+        "href", re.compile(r"^https://colab\.research\.google\.com/github/FrancisBurnet/francisburnet/blob/main/.+\.ipynb$")
+    )
+    expect(page.get_by_text("Retraining requires", exact=False)).to_contain_text("original training images")
+    results = page.locator("#model-results")
+    metrics_link = results.get_by_role("link", name="View model comparison JSON")
+    params = parse_qs(urlsplit(metrics_link.get_attribute("href")).query)
+    raw_metrics = page.request.get(origin + "/artifact.php?" + urlencode({"path": params["path"][0]}))
+    assert raw_metrics.ok
+    metrics = raw_metrics.json()
+    baseline = f"{metrics['custom_cnn']['accuracy']:.2%}"
+    transfer = f"{metrics['transfer_learning']['accuracy']:.2%}"
+    expect(results.get_by_role("row", name=re.compile("Custom CNN baseline"))).to_contain_text(baseline)
+    expect(results.get_by_role("row", name=re.compile("MobileNetV2 transfer learning"))).to_contain_text(transfer)
+    metadata_link = results.get_by_role("link", name=re.compile("browser export"))
+    metadata = page.request.get(origin + "/" + metadata_link.get_attribute("href"))
+    assert metadata.ok
+    expect(results).to_contain_text(f"{metadata.json()['testAccuracy']:.2%} test accuracy for its source model")
+    assert page.evaluate("document.documentElement.scrollWidth === 320")
+    metrics_link.click()
+    expect(page.get_by_role("heading", level=1)).to_contain_text("model_comparison_summary.json")
+    page.get_by_role("link", name=re.compile(r"^Back to .*Port Operations")).click()
+    expect(page).to_have_url(vessel_url + "#model-results")
+
+    assert page.goto(origin + "/").ok
+    home_card = page.get_by_role("article").filter(has_text="Vessel classification for port operations")
+    expect(home_card).to_contain_text(f"{transfer} test accuracy for MobileNetV2 versus {baseline} for the baseline")
+
+    driving_url = origin + "/autonomous-driving-capstone.php"
+    assert page.goto(driving_url).ok
+    charts = page.locator("#crash-record-charts")
+    for position, value in enumerate(("2022", "California", "22 deaths")):
+        expect(charts.locator("figure").nth(position).locator("figcaption")).to_contain_text(value)
+    state_summary = charts.locator("summary")
+    state_summary.focus()
+    page.keyboard.press("Enter")
+    expect(charts.get_by_text(re.compile("^California 91;"))).to_be_visible()
+    assert page.evaluate("document.documentElement.scrollWidth === 320")
+    for label in ("yearly event counts", "country event counts", "Autopilot death distribution"):
+        charts.get_by_role("link", name=re.compile(label)).click()
+        expect(page.get_by_role("table", name=re.compile("CSV preview"))).to_be_visible()
+        page.get_by_role("link", name=re.compile("Back to Autonomous Driving")).click()
+        expect(page).to_have_url(driving_url + "#crash-record-charts")
+    print("PASS case studies: source-backed metrics, keyboard chart data, and mobile reflow")
+
+
+def verify_project_banners(page, origin):
+    page.set_viewport_size({"width": 320, "height": 844})
+    for path in (
+        "/autonomous-driving-capstone.php",
+        "/automating-port-operations.php",
+        "/capstone-session-10.php",
+        "/capstone-1.php",
+    ):
+        assert page.goto(origin + path, wait_until="load").ok
+        banner = page.locator("main .hero-visual").first
+        assert banner.evaluate(
+            """async (banner) => {
+                await document.fonts.ready;
+                const img = banner.querySelector('img');
+                await img.decode();
+                const imageUrl = new URL(img.currentSrc);
+                const frame = banner.getBoundingClientRect();
+                const copy = banner.querySelector('.hero-overlay').getBoundingClientRect();
+                const page = document.documentElement;
+                return imageUrl.pathname.endsWith('-480.webp') && img.naturalWidth > 0 &&
+                    copy.top >= frame.top && copy.bottom <= frame.bottom &&
+                    page.clientWidth === 320 && page.scrollWidth === page.clientWidth;
+            }"""
+        ), path
+    print("PASS project banners: mobile WebP selection, visible copy, and page reflow")
+
+
+def verify_datasets_and_profile(page, origin):
+    page.set_viewport_size({"width": 320, "height": 844})
+    assert page.goto(origin + "/#datasets", wait_until="load").ok
+    datasets = page.locator("#datasets")
+    links = datasets.get_by_role("link", name=re.compile(r"^(Preview CSV|Read attribution)\s*:"))
+    expect(links).to_have_count(8)
+    expect(datasets.get_by_role("link", name=re.compile(r"^View capstone\s*:"))).to_have_count(8)
+    for link in links.all():
+        href = link.get_attribute("href")
+        assert page.request.head(origin + "/" + href, timeout=12_000).status == 200, href
+    datasets.get_by_role("link", name=re.compile(r"^Preview CSV\s*: Movie Ratings$")).press("Enter")
+    expect(page.get_by_role("table", name=re.compile("CSV preview"))).to_be_visible()
+    page.get_by_role("link", name="Back to Portfolio").press("Enter")
+    expect(page).to_have_url(origin + "/#datasets")
+    assert page.evaluate("document.documentElement.scrollWidth === 320")
+
+    assert page.goto(origin + "/contact.php").ok
+    profile_link = page.get_by_role("main").get_by_role("link", name="Francis Burnet on GitHub")
+    github_profile = profile_link.get_attribute("href")
+    assert github_profile == "https://github.com/FrancisBurnet"
+    expect(page.get_by_role("main").get_by_role("link", name="hello@francisburnet.com")).to_have_attribute(
+        "href", "mailto:hello@francisburnet.com"
+    )
+    profile_url = origin + "/who-is-francis-burnet.php"
+    assert page.goto(profile_url).ok
+    profile = json.loads(page.locator('script[type="application/ld+json"]').text_content())
+    assert profile["@type"] == "ProfilePage" and profile["url"] == profile_url
+    person = profile["mainEntity"]
+    assert person["@type"] == "Person" and person["name"] == "Francis Burnet"
+    assert person["sameAs"] == [github_profile]
+    expect(page.get_by_role("img", name="Francis Burnet headshot").first).to_be_visible()
+    assert page.request.head(person["image"]).ok
+    print("PASS dataset links, keyboard preview return, contact links, and profile structured data")
+
+
+def verify_certificates(page, origin):
+    url = origin + "/certificates.php"
+    for width in (320, 1440):
+        page.set_viewport_size({"width": width, "height": 900})
+        assert page.goto(url, wait_until="load").ok
+        carousel = page.get_by_role("region", name="Featured certificates")
+        carousel.get_by_role("button", name="Next certificate").press("Enter")
+        carousel.get_by_role("link", name="Read Certificate Record: Microsoft Azure AI Fundamentals (AI-900)").press("Enter")
+        expect(page).to_have_url(url + "#certificate-ai-900")
+        record = page.get_by_role("article", name="Microsoft Azure AI Fundamentals (AI-900)")
+        expect(record).to_be_focused()
+        expect(record).to_contain_text("course completion, not a Microsoft exam result")
+        assert record.evaluate("el => el.getBoundingClientRect().top >= Math.max(0, document.querySelector('nav').getBoundingClientRect().bottom)")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert page.locator("footer .policy-list a").evaluate_all(
+            "links => links.length > 0 && links.every(link => { const r = link.getBoundingClientRect(); return r.width >= 24 && r.height >= 24; })"
+        )
+
+    gallery = page.get_by_role("region", name="All Certificate Records")
+    expect(gallery.get_by_role("article")).to_have_count(8)
+    assert gallery.locator("time").evaluate_all("items => items.map(el => el.dateTime)") == [
+        "2026-04-16", "2026-05-28", "2026-05-26", "2026-03-16",
+        "2026-04-17", "2026-02-03", "2026-01-27", "2026-02-04",
+    ]
+    assert gallery.get_by_text("Francis Burnet", exact=True).count() == 8
+    assert gallery.get_by_text("Certificate code", exact=True).count() == 6
+    flagship = gallery.get_by_role("article", name="Microsoft AI Engineer Program")
+    expect(flagship.get_by_text("Microsoft and Simplilearn", exact=True)).to_be_visible()
+    original_files = gallery.get_by_role("link", name=re.compile(r"^Open (?:PDF|Image): "))
+    expect(original_files).to_have_count(16)
+    for link in original_files.all():
+        response = page.request.head(origin + "/" + link.get_attribute("href"))
+        assert response.ok and response.headers["content-type"].split(";")[0] in ("image/jpeg", "application/pdf"), response.url
+    print("PASS eight HTML certificate records, keyboard navigation, mobile reflow, and original files")
+
+
+def verify_driving_input_switch(page, origin):
+    # Hold the default prediction in flight, then activate two newer inputs.
+    hook = """
+        window.drivingRunCheck = { calls: 0, overlaps: 0, started: false };
+        const sessionRun = ort.InferenceSession.prototype.run;
+        let busy = false;
+        ort.InferenceSession.prototype.run = async function (...args) {
+            const check = window.drivingRunCheck;
+            if (busy) {
+                check.overlaps++;
+                throw new Error('Concurrent session run');
+            }
+            busy = true;
+            try {
+                if (++check.calls === 1) {
+                    await new Promise(resolve => {
+                        check.release = resolve;
+                        check.started = true;
+                    });
+                }
+                return await sessionRun.apply(this, args);
+            } finally { busy = false; }
+        };
+    """
+    anchor = "    const modelBaseUrl = "
+
+    def inject_regression_hook(route):
+        reply = route.fetch()
+        html = reply.text()
+        assert anchor in html
+        # Insert into the existing inline script, after the ONNX runtime was loaded.
+        html = html.replace(anchor, hook + anchor, 1)
+        route.fulfill(response=reply, body=html)
+
+    url = origin + "/assets/demos/autonomous-driving-classifier.html"
+    page.route(url, inject_regression_hook)
+    try:
+        assert page.goto(url, wait_until="domcontentloaded").ok
+        page.wait_for_function("window.drivingRunCheck?.started", timeout=60_000)
+        samples = page.locator(".sample-card")
+        samples.nth(1).press("Enter")
+        samples.nth(2).press("Enter")
+        selected_label = samples.nth(2).locator(".sample-card-title").inner_text()
+        page.wait_for_function("document.querySelector('#viewer img')?.complete")
+        page.evaluate("window.drivingRunCheck.release()")
+        expect(page.get_by_role("status")).to_contain_text(f"Prediction complete for built-in sample: {selected_label}.")
+        assert page.evaluate("[drivingRunCheck.calls, drivingRunCheck.overlaps]") == [2, 0]
+    finally:
+        page.unroute(url, inject_regression_hook)
+    print("PASS driving model serializes inference and discards a superseded input")
+
+
+def verify_navigation_and_prototypes(page, origin):
+    for width, height, position in ((320, 256, "static"), (1280, 400, "static"), (1440, 880, "sticky")):
+        page.set_viewport_size({"width": width, "height": height})
+        assert page.goto(origin + "/", wait_until="load").ok
+        nav = page.get_by_role("navigation", name="Primary")
+        assert nav.evaluate("el => getComputedStyle(el).position") == position
+        # Start at the dataset list and move backward across the viewport boundary.
+        page.get_by_role("link", name="Browse Capstones on GitHub").focus()
+        for _ in range(23):
+            page.keyboard.press("Shift+Tab")
+            hidden = page.evaluate(
+                """() => new Promise(resolve => requestAnimationFrame(() => {
+                    const nav = document.querySelector('nav.sticky-top').getBoundingClientRect();
+                    const focused = document.activeElement;
+                    const r = focused.getBoundingClientRect();
+                    resolve(Boolean(focused.closest('main') && nav.top < 1 &&
+                        r.bottom > 0 && r.bottom <= nav.bottom && nav.bottom < innerHeight));
+                }))"""
+            )
+            assert not hidden, (width, height)
+
+    page.set_viewport_size({"width": 320, "height": 256})
+    assert page.goto(origin + "/incremental-capstone.php").ok
+    tracks = page.get_by_role("region", name="Capstone Tracks")
+    expect(tracks.get_by_role("link")).to_have_count(3)
+    tracks.get_by_role("link", name="Deep Learning").press("Enter")
+    expect(page).to_have_url(origin + "/incremental-capstone.php#deep-learning")
+    assert page.locator('script[src*="chart.js"], #demoChart').count() == 0
+    alias = page.request.get(origin + "/landsc8pe/", max_redirects=0)
+    assert alias.status == 301 and alias.headers["location"] == origin + "/landsc8pe.php"
+    assert page.goto(origin + "/landsc8pe.php").ok
+    page.get_by_role("link", name="View launch pricing concept").press("Enter")
+    expect(page).to_have_url(origin + "/landsc8pe.php#launch-offer")
+    expect(page.locator("#launch-offer")).to_contain_text("not a redeemable offer")
+    assert page.evaluate("document.documentElement.scrollWidth === 320")
+    page.get_by_role("link", name="Discuss the project").press("Enter")
+    expect(page).to_have_url(origin + "/contact.php")
+    print("PASS keyboard focus visibility, capstone tracks, and Landsc8pe concept links")
+
+
+def verify_mask_comparison(page, origin):
+    page.set_viewport_size({"width": 320, "height": 844})
+    response = page.goto(origin + "/session-10-mask-test.php", wait_until="domcontentloaded")
+    assert "noindex" in response.headers.get("x-robots-tag", ""), response.url
+    panels = page.locator("details[data-demo-disclosure]")
+    expect(panels).to_have_count(3)
+    assert panels.locator("iframe[src]").count() == 0
+
+    for title in ("ResNet50", "MobileNetV2", "Teachable Machine"):
+        summary = page.locator("summary").get_by_text(title, exact=True)
+        summary.focus()
+        page.keyboard.press("Enter")
+        panel = page.locator("details[data-demo-disclosure][open]")
+        iframe = panel.locator("iframe")
+        frame = iframe.content_frame
+        expect(frame.get_by_role("heading", level=1)).to_contain_text(title, timeout=20_000)
+        status = frame.get_by_role("status")
+        expect(status).to_contain_text("Choose a sample")
+        frame.locator(".sample-card").first.press("Enter")
+        expect(status).to_contain_text("Top result: With Mask", timeout=60_000)
+        assert iframe.evaluate("(f) => f.contentDocument.documentElement.scrollWidth <= f.clientWidth + 1")
+        for sample, label in ((3, "Without Mask"), (6, "Mask Worn Incorrect")):
+            frame.locator(".sample-card").nth(sample).click()
+            expect(status).to_contain_text("Top result: " + label)
+            rows = frame.locator("#label-container .prediction").all_inner_texts()
+            scores = [float(re.search(r"([\d.]+)%", row)[1]) for row in rows]
+            assert len(scores) == 3 and isclose(sum(scores), 100, abs_tol=0.2), (title, scores)
+        summary.focus()
+        page.keyboard.press("Enter")
+        expect(page.locator("details[data-demo-disclosure] iframe[src]")).to_have_count(0)
+        print(f"PASS {title}: mask comparison fixtures, keyboard and mobile reflow")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--url", default="https://francisburnet.com")
+    parser.add_argument("--comparison", action="store_true", help="also test the driving input race and all three mask comparison models")
+    parser.add_argument("--media", action="store_true", help="also test model outages, image uploads, and simulated camera recovery")
+    args = parser.parse_args()
+    origin = args.url.rstrip("/")
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel="chrome")
+        page = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+        robots = verify_pages(page, origin)
+        verify_index_boundaries(page, origin, robots)
+        verify_share_metadata(page, origin, robots)
+        verify_capstone_evidence(page, origin)
+        verify_playground_handoff(page, origin)
+        verify_infographics(page, origin)
+        verify_text_spacing(page, origin)
+        verify_case_studies(page, origin)
+        verify_project_banners(page, origin)
+        verify_datasets_and_profile(page, origin)
+        verify_certificates(page, origin)
+        verify_navigation_and_prototypes(page, origin)
+        verify_demos(page, origin)
+        if args.comparison:
+            verify_driving_input_switch(page, origin)
+            verify_mask_comparison(page, origin)
+        if args.media:
+            verify_demo_recovery(browser, origin)
+        browser.close()
+
+
+if __name__ == "__main__":
+    main()

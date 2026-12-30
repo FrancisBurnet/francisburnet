@@ -2,10 +2,11 @@
 
 declare(strict_types=1);
 
-$siteName = 'MICROSOFT AI ENGINEERING PROGRAM 2026';
-$siteKicker = 'Microsoft AI Engineering Portfolio';
-$siteTagline = 'Capstone portfolio spanning AI engineering, applied data science, machine learning, and deep learning.';
-$headerHeadshotPath = 'assets/images/francis-burnet-headshot.png';
+$siteName = 'Francis Burnet';
+$siteKicker = 'AI Engineering Portfolio';
+$siteTagline = 'AI engineering, machine learning, and applied data science';
+$siteBaseUrl = getenv('SITE_BASE_URL') ?: 'https://francisburnet.com';
+$headerHeadshotPath = 'assets/images/francis-burnet-portrait.webp';
 $headerHeadshotAlt = 'Francis Burnet headshot';
 
 $appliedDataScienceProjects = [
@@ -14,36 +15,36 @@ $appliedDataScienceProjects = [
         'label' => 'Capstone 1',
         'href' => 'capstone-1.php',
         'sourceFolder' => 'Capstone 1',
-        'heroTitle' => 'Capstone 1 Infographic',
-        'heroCaption' => 'Objective, data profile, and grading-aligned outputs for Capstone 1.',
-        'summary' => 'Initial incremental capstone page for requirement-first walkthrough and outputs.',
+        'heroTitle' => 'Capstone 1',
+        'heroCaption' => 'Healthcare dataset profiling, cleanup recommendations, and first-stage output handoff.',
+        'summary' => 'Requirement-first walkthrough for data inspection, cleaning guidance, JSON export, and the first NSMES handoff dataset.',
     ],
     [
         'key' => 'capstone-2',
         'label' => 'Capstone 2',
         'href' => 'capstone-2.php',
         'sourceFolder' => 'Capstone 2',
-        'heroTitle' => 'Capstone 2 Infographic',
-        'heroCaption' => 'Objective, data profile, and grading-aligned outputs for Capstone 2.',
-        'summary' => 'Second incremental capstone page with dedicated explanation, controls, and output areas.',
+        'heroTitle' => 'Capstone 2',
+        'heroCaption' => 'Scaling, memory review, statistical analysis, and updated handoff output.',
+        'summary' => 'Focused walkthrough for feature scaling, memory comparison, statistics, and the updated NSMES healthcare dataset.',
     ],
     [
         'key' => 'capstone-3',
         'label' => 'Capstone 3',
         'href' => 'capstone-3.php',
         'sourceFolder' => 'Capstone 3',
-        'heroTitle' => 'Capstone 3 Infographic',
-        'heroCaption' => 'Objective, data profile, and grading-aligned outputs for Capstone 3.',
-        'summary' => 'Third incremental capstone page with room for notebook logic, visuals, and interaction.',
+        'heroTitle' => 'Capstone 3',
+        'heroCaption' => 'Pivot tables, grouped comparisons, and categorical healthcare analysis.',
+        'summary' => 'Detailed walkthrough of pivot analysis, grouped reporting, and distribution tables built from the NSMES handoff data.',
     ],
     [
         'key' => 'capstone-4',
         'label' => 'Capstone 4',
         'href' => 'capstone-4.php',
         'sourceFolder' => 'Capstone 4',
-        'heroTitle' => 'Capstone 4 Infographic',
-        'heroCaption' => 'Objective, data profile, and grading-aligned outputs for Capstone 4.',
-        'summary' => 'Fourth incremental capstone page prepared for requirement mapping and outputs.',
+        'heroTitle' => 'Capstone 4',
+        'heroCaption' => 'Visualization, correlation review, and saved chart outputs.',
+        'summary' => 'Chart-driven healthcare analysis page covering plotting choices, saved figures, and observation reporting.',
     ],
 ];
 
@@ -53,36 +54,36 @@ $machineLearningProjects = [
         'label' => 'Capstone 5',
         'href' => 'capstone-session-5.php',
         'sourceFolder' => 'Capstone Session 5',
-        'heroTitle' => 'Capstone Session 5 Infographic',
-        'heroCaption' => 'Objective, data profile, and grading-aligned outputs for Capstone Session 5.',
-        'summary' => 'Session 5 capstone page for bike rental modeling and related artifacts.',
+        'heroTitle' => 'Capstone 5',
+        'heroCaption' => 'Bike rental modeling, outputs, and supporting artifacts.',
+        'summary' => 'Machine learning project page for bike rental modeling, notebook evidence, and exported artifacts.',
     ],
     [
         'key' => 'capstone-session-6',
         'label' => 'Capstone 6',
         'href' => 'capstone-session-6.php',
         'sourceFolder' => 'Capstone Session 6',
-        'heroTitle' => 'Capstone Session 6 Infographic',
-        'heroCaption' => 'Objective, data profile, and grading-aligned outputs for Capstone Session 6.',
-        'summary' => 'Session 6 capstone page for income classification workflow and visuals.',
+        'heroTitle' => 'Capstone 6',
+        'heroCaption' => 'Income classification workflow, visuals, and model evidence.',
+        'summary' => 'Machine learning project page for income prediction, supporting visuals, and staged model artifacts.',
     ],
     [
         'key' => 'capstone-session-7',
         'label' => 'Capstone 7',
         'href' => 'capstone-session-7.php',
         'sourceFolder' => 'Capstone Session 7',
-        'heroTitle' => 'Capstone Session 7 Infographic',
-        'heroCaption' => 'Objective, data profile, and grading-aligned outputs for Capstone Session 7.',
-        'summary' => 'Session 7 capstone page for clustering or segmentation work and visuals.',
+        'heroTitle' => 'Capstone 7',
+        'heroCaption' => 'Clustering or segmentation workflow with notebook and artifact support.',
+        'summary' => 'Machine learning capstone page covering unsupervised analysis, visuals, and saved outputs.',
     ],
     [
         'key' => 'capstone-session-8',
         'label' => 'Capstone 8',
         'href' => 'capstone-session-8.php',
         'sourceFolder' => 'Capstone Session 8',
-        'heroTitle' => 'Capstone Session 8 Infographic',
-        'heroCaption' => 'Objective, data profile, and grading-aligned outputs for Capstone Session 8.',
-        'summary' => 'Session 8 capstone page for recommendation or ratings-based workflows.',
+        'heroTitle' => 'Capstone 8',
+        'heroCaption' => 'Recommendation-style workflow, notebook evidence, and supporting outputs.',
+        'summary' => 'Machine learning capstone page for recommendation or ratings-based analysis with walkthrough and artifacts.',
     ],
 ];
 
@@ -105,8 +106,8 @@ $capstone9PlaygroundPresets = [
     ],
     [
         'label' => 'Regularization Under Noise',
-        'summary' => 'Preloads Gaussian classification data with 15% noise, visible test points, and regularization rate `0.001`. Press Play and compare how the learned boundary stays smoother under noisy data, which is useful for explaining generalization and overfitting risk in the churn project.',
-        'url' => $tensorflowPlaygroundBaseUrl . '#activation=tanh&batchSize=10&dataset=gauss&regDataset=reg-plane&learningRate=0.03&regularizationRate=0.001&noise=15&networkShape=6,3&seed=0.11599&showTestData=true&discretize=false&percTrainData=50&x=true&y=true&xTimesY=false&xSquared=false&ySquared=false&cosX=false&sinX=false&cosY=false&sinY=false&collectStats=false&problem=classification&initZero=false&hideText=true',
+        'summary' => 'Preloads Gaussian classification data with 15% noise, visible test points, and L2 regularization at 0.001. Compare the boundary and test loss with regularization set to None to explore overfitting in the churn project.',
+        'url' => $tensorflowPlaygroundBaseUrl . '#activation=tanh&batchSize=10&dataset=gauss&regDataset=reg-plane&learningRate=0.03&regularization=L2&regularizationRate=0.001&noise=15&networkShape=6,3&seed=0.11599&showTestData=true&discretize=false&percTrainData=50&x=true&y=true&xTimesY=false&xSquared=false&ySquared=false&cosX=false&sinX=false&cosY=false&sinY=false&collectStats=false&problem=classification&initZero=false&hideText=true',
     ],
 ];
 
@@ -185,20 +186,20 @@ $deepLearningProjects = [
         'label' => 'Capstone 9',
         'href' => 'capstone-session-9.php',
         'sourceFolder' => 'Capstone Session 9',
-        'heroTitle' => 'Capstone Session 9 Infographic',
-        'heroCaption' => 'Objective, data profile, and grading-aligned outputs for Capstone Session 9.',
-        'summary' => 'Session 9 deep learning capstone page for churn modeling and related artifacts.',
+        'heroTitle' => 'Capstone 9',
+        'heroCaption' => 'Deep learning churn modeling with ANN concepts, outputs, and walkthrough support.',
+        'summary' => 'Deep learning capstone page for bank churn modeling, staged outputs, and concept-driven neural network explanations.',
         'interactiveLab' => [
             'enabled' => true,
             'heading' => 'Interactive Neural Network Lab',
-            'summary' => 'This TensorFlow Playground embed is a concept simulator for the ANN ideas behind the churn project. It does not load `Churn_Modeling.csv`; instead, it preloads small synthetic classification datasets and network settings so you can watch how hidden layers, activations, learning rate, and regularization change the learned decision boundary.',
+            'summary' => 'These TensorFlow Playground presets use synthetic data to illustrate how the network settings explored in the churn project affect a decision boundary.',
             'context' => [
-                'The embedded lab is not the graded Session 9 model and does not use the bank churn dataset from the notebook.',
-                'What is preloaded depends on the preset button you click: each preset swaps in a synthetic dataset, activation, network shape, learning rate, train split, and noise setting.',
+                'The lab is not the Session 9 model and does not use the bank churn dataset.',
+                'Each preset defines a synthetic dataset, activation, network shape, learning rate, train split, and noise setting.',
                 'The right-hand plot shows the model output over the 2D feature space, while the loss values at the top tell you whether training is improving.',
             ],
             'instructions' => [
-                'Click any preset button above the embed to load that preconfigured scenario into the playground frame.',
+                'Open a preset in TensorFlow Playground.',
                 'Press the Play button in the top-left corner of the playground to start training the network.',
                 'Watch the epoch counter, loss readout, and colored output panel update as the model learns.',
                 'Switch to another preset to compare how a different dataset or network design changes the training behavior.',
@@ -209,7 +210,7 @@ $deepLearningProjects = [
                 'ReLU On XOR: expect the network to learn a nonlinear separation that a simple linear separator cannot produce.',
                 'Regularization Under Noise: expect noisier points and a smoother boundary, which helps explain overfitting control.',
             ],
-            'note' => 'These four buttons are preset loaders, not dead tabs. Clicking one reloads the embedded playground with a different preconfigured dataset and network. The actual graded evidence for Session 9 still comes from the notebook, the training-history plot, the confusion matrix, and the exported churn-prediction outputs.',
+            'note' => 'For the actual churn results, see the notebook, training-history plot, confusion matrix, and prediction outputs.',
             'embedUrl' => $capstone9PlaygroundPresets[0]['url'],
             'launchUrl' => $tensorflowPlaygroundBaseUrl,
             'launchLabel' => 'Open Full Playground',
@@ -221,20 +222,20 @@ $deepLearningProjects = [
         'label' => 'Capstone 10',
         'href' => 'capstone-session-10.php',
         'sourceFolder' => 'Capstone Session 10',
-        'heroTitle' => 'Capstone Session 10 Infographic',
-        'heroCaption' => 'Objective, data profile, and grading-aligned outputs for Capstone Session 10.',
-        'summary' => 'Session 10 deep learning capstone page for face mask detection assets and workflows.',
+        'heroTitle' => 'Capstone 10',
+        'heroCaption' => 'Face mask detection workflow, model comparisons, and live demo support.',
+        'summary' => 'Deep learning capstone page for face mask detection, model comparison, screenshots, outputs, and demo-ready artifacts.',
         'interactiveLab' => [
             'enabled' => true,
             'heading' => 'Interactive Neural Network Lab',
-            'summary' => 'This TensorFlow Playground embed is a concept sandbox for the classification behavior behind the face-mask project. It does not load the image dataset or run the CNN notebook; instead, it preloads small synthetic problems that make depth, activation choice, and regularization easier to see before you compare them to the real Session 10 training plots and predictions.',
+            'summary' => 'These TensorFlow Playground presets use synthetic data to illustrate network depth, activation choice, and regularization. The actual mask classifiers are available in the separate live demos.',
             'context' => [
                 'The playground does not run the actual mask-detection model and does not use image pixels from the capstone dataset.',
                 'Each preset loads a different synthetic dataset and network configuration so you can compare simple versus harder classification behavior.',
                 'Use it as a visual analogy for why deeper networks and nonlinear activations matter before you return to the real CNN outputs on the page.',
             ],
             'instructions' => [
-                'Read the preset card closest to the behavior you want to compare, then click its Load button just above the playground.',
+                'Open the preset that matches the classification behavior you want to compare.',
                 'Press the top-left Play button inside the playground to start training that preset.',
                 'Watch the loss and the colored decision regions change as the model learns the class boundary.',
                 'Switch presets to compare simple separation, deeper capacity, nonlinear activations, and regularization under noisy conditions.',
@@ -257,21 +258,21 @@ $deepLearningProjects = [
         'label' => 'Capstone 11',
         'href' => 'capstone-session-11.php',
         'sourceFolder' => 'Capstone Session 11',
-        'heroTitle' => 'Capstone Session 11 Infographic',
-        'heroCaption' => 'Objective, data profile, and grading-aligned outputs for Capstone Session 11.',
-        'summary' => 'Session 11 deep learning capstone page for grammar and product review analysis.',
+        'heroTitle' => 'Capstone 11',
+        'heroCaption' => 'Grammar and product review analysis with sequence-model concept support.',
+        'summary' => 'Deep learning capstone page for text analysis, review classification, and supporting model walkthrough content.',
         'interactiveLab' => [
             'enabled' => true,
             'heading' => 'Interactive Neural Network Lab',
-            'summary' => 'This TensorFlow Playground embed is a concept sandbox for the representation-learning ideas that sit underneath the Session 11 sequence-model work. It does not load review text, embeddings, or the CNN-LSTM notebook; instead, it uses synthetic datasets to make hidden-layer capacity, nonlinearity, and regularization easier to understand before you return to the real text-model outputs.',
+            'summary' => 'These TensorFlow Playground presets use synthetic data to illustrate representation learning. They do not run the review-text or grammar models.',
             'context' => [
                 'The playground is not a sequence model and does not run the actual product-review or grammar workflow from the notebook.',
                 'What it does show well is how a network transforms inputs into more separable internal representations before a final classifier makes a decision.',
                 'That is the reason it belongs on this page: it helps explain the network behavior conceptually, even though the notebook evidence still lives in the real text-model artifacts.',
             ],
             'instructions' => [
-                'Choose a preset card above the playground based on the concept you want to see: basic separation, extra capacity, nonlinear features, or regularization.',
-                'Click the preset Load button and then press the Play button inside the playground.',
+                'Choose a preset for basic separation, extra capacity, nonlinear features, or regularization.',
+                'Open the preset and press Play in TensorFlow Playground.',
                 'Watch how the output region changes over epochs and how difficult patterns need richer internal structure to separate cleanly.',
                 'Use the presets as analogies for what the deeper review-analysis model is doing with learned features under the hood.',
             ],
@@ -293,20 +294,20 @@ $deepLearningProjects = [
         'label' => 'Capstone 12',
         'href' => 'capstone-session-12.php',
         'sourceFolder' => 'Capstone Session 12',
-        'heroTitle' => 'Capstone Session 12 Infographic',
-        'heroCaption' => 'Objective, data profile, and grading-aligned outputs for Capstone Session 12.',
-        'summary' => 'Session 12 deep learning capstone page for panoramic dental autoencoder artifacts.',
+        'heroTitle' => 'Capstone 12',
+        'heroCaption' => 'Panoramic dental denoising workflow and autoencoder evidence.',
+        'summary' => 'Deep learning capstone page for denoising autoencoder work, reconstruction outputs, and supporting explanations.',
         'interactiveLab' => [
             'enabled' => true,
             'heading' => 'Interactive Neural Network Lab',
-            'summary' => 'This TensorFlow Playground embed is a concept sandbox for the hidden-representation ideas behind the dental autoencoder capstone. It does not run the denoising autoencoder or use the panoramic image data; instead, it uses synthetic problems to make hidden-layer transformation, network depth, and stability under noise easier to inspect before you compare them to the real Session 12 reconstruction outputs.',
+            'summary' => 'These TensorFlow Playground presets use synthetic data to illustrate hidden representations and stability under noise. They do not run the dental denoising autoencoder.',
             'context' => [
                 'The playground is still a classifier demo, so it is not a direct autoencoder replica.',
                 'Its value on this page is conceptual: it lets you watch how hidden layers reshape inputs into more useful internal structure before the model produces an output.',
                 'That is closely related to the Session 12 encoder-decoder idea, where the network must learn a stable internal representation before reconstructing the cleaner image.',
             ],
             'instructions' => [
-                'Pick a preset card above the playground and load it just before the iframe.',
+                'Open a preset in TensorFlow Playground.',
                 'Press Play inside the playground to train that scenario and watch how the hidden layers change the learned output surface.',
                 'Use the deeper and noisy presets to connect what you see here to the encoder depth and denoising goals in the notebook.',
                 'Return to the Session 12 reconstruction plots afterward to connect the concept demo back to the actual autoencoder evidence.',
@@ -408,13 +409,35 @@ $publishedProjectProgramGroups = [
         'programFolder' => 'Deep Learning Specialization',
         'children' => [
             [
+                'key' => 'face-mask-detector',
+                'label' => 'Face Mask Detection',
+                'publicTitle' => '3-Class Face Mask Detector',
+                'href' => 'capstone-session-10.php',
+                'status' => 'Published',
+                'summary' => 'Published deep-learning image-classification project comparing EfficientNetB0 and ResNet50 for three-way mask detection, paired with a live browser demo for real-time testing.',
+                'available' => true,
+                'demoHref' => 'face-mask-demo.php',
+                'demoLabel' => 'Open Live Demo',
+            ],
+            [
+                'key' => 'autonomous-driving-capstone',
+                'label' => 'Autonomous Driving Capstone',
+                'publicTitle' => 'Autonomous Driving Vehicle Detection and Tesla Safety Analysis',
+                'href' => 'autonomous-driving-capstone.php',
+                'status' => 'Published',
+                'summary' => 'Dual-track autonomous driving project that compares multiple detection approaches, selects YOLOv8n for the final object-detection lane, and pairs it with a Tesla autopilot fatality analysis workflow.',
+                'available' => true,
+                'demoHref' => 'autonomous-driving-demo.php',
+            ],
+            [
                 'key' => 'automating-port-operations',
                 'label' => 'Automating Port Operations',
                 'publicTitle' => 'Vessel Type Classifier for Port Operations',
                 'href' => 'automating-port-operations.php',
-                'status' => 'In Planning',
-                'summary' => 'First published Projects entry. This deep learning project will pair the graded notebook evidence with a browser-based vessel classification demo.',
+                'status' => 'Published',
+                'summary' => 'Published vessel-classification project that compares model approaches, documents the winning transfer-learning lane, and includes a browser-based demo viewer.',
                 'available' => true,
+                'demoHref' => 'vessel-demo.php',
             ],
         ],
     ],
@@ -431,6 +454,24 @@ $publishedProjectProgramGroups = [
                 'status' => 'Planned',
                 'summary' => 'Placeholder for future published projects from the Python for AI course sequence.',
                 'available' => false,
+            ],
+        ],
+    ],
+    [
+        'label' => 'Live Class Project',
+        'anchor' => 'projects-live-class-project',
+        'summary' => 'Standalone live-class and concept-driven builds that sit outside the standard capstone course sequence.',
+        'programFolder' => 'Live Class Projects',
+        'children' => [
+            [
+                'key' => 'landsc8pe',
+                'label' => 'Landsc8pe',
+                'publicTitle' => 'Landsc8pe Instant Lawn Quote Concept',
+                'href' => 'landsc8pe.php',
+                'status' => 'Published',
+                'summary' => 'Live class concept page for a lawn-service booking product that turns a yard photo into a quote, launch offer, and scheduling flow.',
+                'available' => true,
+                'demoLabel' => 'Open Live Site',
             ],
         ],
     ],
@@ -451,10 +492,28 @@ $publishedProjects = array_merge(
 );
 
 $navItems = [
-    ['label' => 'Home', 'href' => 'index.php'],
-    ['label' => 'About', 'href' => 'about.php'],
+    ['label' => 'Home', 'href' => '/'],
+    [
+        'label' => 'About',
+        'href' => 'about.php',
+        'overviewLabel' => 'About The Platform',
+        'children' => [
+            ['label' => 'Who Is Francis Burnet', 'href' => 'who-is-francis-burnet.php'],
+            ['label' => 'Certificates', 'href' => 'certificates.php'],
+        ],
+    ],
     ['label' => 'Incremental Capstone', 'href' => 'incremental-capstone.php', 'children' => $capstoneProgramGroups],
     ['label' => 'Projects', 'href' => 'projects.php', 'children' => $publishedProjectProgramGroups, 'overviewLabel' => 'All Projects'],
+    [
+        'label' => 'Live Demos',
+        'href' => '/#live-demos',
+        'overviewLabel' => 'All Live Demos',
+        'children' => [
+            ['label' => 'Autonomous Driving Demo', 'href' => 'autonomous-driving-demo.php'],
+            ['label' => 'Face Mask', 'href' => 'face-mask-demo.php'],
+            ['label' => 'Vessel Tracker', 'href' => 'vessel-demo.php'],
+        ],
+    ],
     ['label' => 'Contact', 'href' => 'contact.php'],
 ];
 
@@ -468,6 +527,7 @@ $legalItems = [
 $contactEmail = 'hello@francisburnet.com';
 $contactLinkedInUrl = 'https://linkedin.com/in/francisburnet';
 $contactLinkedInLabel = 'linkedin.com/in/francisburnet';
+$contactGitHubUrl = 'https://github.com/FrancisBurnet';
 $contactMailingAddress = 'PO Box 1381, Bellmawr, NJ 08099';
 
 $githubNotebookBaseUrl = 'https://github.com/FrancisBurnet/francisburnet/blob/main/';

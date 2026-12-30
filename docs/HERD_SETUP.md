@@ -1,6 +1,6 @@
 # Herd PHP Runtime Setup
 
-This project is intended to be deployable from the `FrancisBurnetCom` folder alone.
+The repository contains the site's source, browser models, and local verification tools. The full course datasets and some already-public evidence files are not all in Git.
 
 ## Current State
 
@@ -10,11 +10,8 @@ Verified local Herd state:
 
 - Herd config root exists at `%USERPROFILE%\.config\herd`
 - Herd CLI is available as `herd`
-- The linked site can be exposed as `https://francisburnet.test`
-- The Herd-linked site currently uses:
-   `%USERPROFILE%\.config\herd\bin\php84\php.exe`
-- The fallback script-based server currently uses:
-   `%USERPROFILE%\.config\herd\bin\php85\php.exe`
+- On December 30, 2026, Windows canceled Herd's elevation for the site link and certificate trust. The relocated project was verified instead with a loopback PHP 8.4 preview.
+- Use the project-specific link command below when elevation is available, then verify the actual target using `herd links` and a request to `https://francisburnet.test/`.
 
 ## Preferred Local URL
 
@@ -27,7 +24,7 @@ https://francisburnet.test
 This Herd link must point to:
 
 ```text
-X:\SIMPLILEARN\FrancisBurnetCom\web\public
+X:\Dev\FrancisBurnetCom\web\public
 ```
 
 Do not link the repository root directly for the production-style Herd domain, because this app serves from `web/public`.
@@ -51,7 +48,7 @@ herd which-php francisburnet
 
 ## Fallback Local Server
 
-If you need a quick direct PHP server outside Herd routing, from the `FrancisBurnet` folder run:
+To serve a checkout without changing Herd links or certificate trust, run this from the repository root:
 
 ```powershell
 .\scripts\serve-with-herd.ps1
@@ -69,7 +66,30 @@ Optional custom host or port:
 .\scripts\serve-with-herd.ps1 -HostName localhost -Port 8081
 ```
 
-Use the fallback server only for troubleshooting or quick checks. Prefer `https://francisburnet.test` for normal development.
+Use the loopback preview for development or verification where elevation is not available.
+
+The fallback uses Herd PHP 8.4 by default and scopes `SITE_BASE_URL` to the preview address, so canonical URLs and redirects stay on the preview while it runs. Select another installed runtime with `-PhpVersion 85` only when testing that specific version.
+
+## Restore a Reviewed Preview
+
+Use the verified Git revision for a fresh preview. Leave unresolved local work in its current checkout; `git worktree add --detach <unused-preview-path> <verified-revision>` creates an isolated checkout. For smoke testing only, set `GIT_LFS_SKIP_SMUDGE=1` for that command and hydrate the single tracked fixture below. Use Git LFS normally when developing with the full course datasets.
+
+```powershell
+py -3.12 scripts/restore-preview-assets.py
+py -3.12 scripts/restore-preview-assets.py --check
+.\scripts\serve-with-herd.ps1
+```
+
+The restore command fetches 24 public demo fixtures, 17 driving case-study artifacts, and 10 missing certificate images or PDFs (about 19 MB total) from `francisburnet.com` at their original project-relative paths. It checks sizes and SHA-256 digests before writing and refuses to overwrite anything. A second run verifies what is already present without downloading it again. This is a local preview recovery step, not a deployment command or a full artifact mirror.
+
+For a preview created with Git LFS smudging disabled, hydrate the tracked image used by the online smoke check from that checkout before running the test:
+
+```powershell
+git lfs pull --include="Incremental Capstones/Deep Learning Specialization/Capstone Session 10/data/with_mask/with_mask_1.jpg" --exclude=""
+py -3.12 scripts/verify-portfolio.py --url http://127.0.0.1:8080 --comparison --media
+```
+
+The ResNet50 browser descriptor and label metadata must match the published weight bundle, including its output class order. The vessel comparison summary and notes must agree with the live case study. Verify these against the reviewed revision before publishing.
 
 ## Deployability Rule
 

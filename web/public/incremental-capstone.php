@@ -5,29 +5,25 @@ $currentPage = 'Incremental Capstone';
 require_once __DIR__ . '/../includes/header.php';
 require_once __DIR__ . '/../includes/nav.php';
 ?>
-<main class="container py-5">
+<main id="main-content" class="container py-5" tabindex="-1">
     <?php
-    $heroTitle = 'Incremental Capstone Infographic';
+    $heroEyebrow = 'Capstones';
+    $heroTitle = 'Incremental Capstone Journey';
+    $heroSubtitle = 'A step-by-step collection of course capstones, each organized with problem statements, notebooks, outputs, artifacts, and reviewer-friendly explanations.';
+    $heroImagePath = 'assets/images/incremental-capstone-hero.png';
     $heroCaption = 'Program map for applied data science, machine learning, and deep learning capstones 1 through 12.';
-    $heroImageAlt = 'Incremental capstone page infographic placeholder';
+    $heroImageAlt = 'Futuristic AI learning journey wall showing progression from data science to deep learning';
     require __DIR__ . '/../includes/page-hero.php';
     ?>
 
-    <section class="content-card p-4 p-lg-5 mb-4">
-        <h2 class="section-title">Incremental Capstone Hub</h2>
-        <p>Each session page follows the same structure: objective, requirement checklist, code walkthrough, parameter controls, and generated outputs, with source folders staged inside the production tree for FrancisBurnet.</p>
-        <div class="row g-3">
-            <div class="col-lg-7">
-                <h3 class="h5">12 Sessions — One Continuous Build</h3>
-                <p>Every capstone builds on the last. Sessions 1–4 cover applied data science, sessions 5–9 cover machine learning, and sessions 10–12 cover deep learning — each with a live results feed and linked Jupyter notebook.</p>
-                <p class="mb-0 text-muted small">Select a session below to view its objective, dataset, and live model outputs.</p>
-            </div>
-            <div class="col-lg-5">
-                <div class="chart-shell">
-                    <canvas id="demoChart"></canvas>
-                </div>
-            </div>
-        </div>
+    <section aria-labelledby="capstone-tracks" class="content-card p-4 p-lg-5 mb-4">
+        <h2 class="section-title" id="capstone-tracks">Capstone Tracks</h2>
+        <p>Explore twelve projects, from survey data analysis and predictive modeling to neural networks and computer vision. Each track links to project notebooks and saved results.</p>
+        <ul class="d-flex flex-wrap gap-2 list-unstyled mb-0">
+            <?php foreach ($capstoneProgramGroups as $group): ?>
+                <li><a class="btn btn-outline-dark" href="#<?php echo htmlspecialchars($group['anchor'], ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($group['label'], ENT_QUOTES, 'UTF-8'); ?></a></li>
+            <?php endforeach; ?>
+        </ul>
     </section>
 
     <?php foreach ($capstoneProgramGroups as $group): ?>

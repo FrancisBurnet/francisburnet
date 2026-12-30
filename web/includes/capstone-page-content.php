@@ -11,16 +11,16 @@ if (!$capstoneProject) {
 }
 
 $heroTitle = $capstoneProject['heroTitle'];
-$heroCaption = $capstoneProject['heroCaption'];
-$heroImageAlt = $capstoneProject['label'] . ' infographic placeholder';
+$heroSubtitle = $capstoneProject['heroCaption'];
+$heroImageAlt = $capstoneProject['label'] . ' technology hero image';
 $capstoneRoot = capstone_relative_root($capstoneProject);
 $artifactLinks = build_capstone_artifact_links($capstoneProject);
+$infographicPath = project_infographic_path($capstoneRoot);
 $interactiveLab = is_array($capstoneProject['interactiveLab'] ?? null) ? $capstoneProject['interactiveLab'] : null;
 $interactiveLabEnabled = !empty($interactiveLab['enabled']) && !empty($interactiveLab['embedUrl']);
 $interactiveLabPresets = $interactiveLabEnabled && !empty($interactiveLab['presets']) && is_array($interactiveLab['presets'])
     ? $interactiveLab['presets']
     : [];
-$interactiveLabFrameId = 'interactive-lab-' . trim((string) preg_replace('/[^a-z0-9]+/i', '-', (string) ($capstoneProject['key'] ?? 'capstone')), '-');
 $colabVerificationConfig = $colabVerificationConfig ?? [];
 $capstonePageKey = pathinfo((string) ($_SERVER['SCRIPT_NAME'] ?? ''), PATHINFO_FILENAME);
 $colabConfig = $colabVerificationConfig[$capstonePageKey] ?? [];
@@ -141,6 +141,15 @@ $publicDatasetRepoNote = 'The notebook opens in Google Colab, and the project fi
 require __DIR__ . '/page-hero.php';
 ?>
 
+<?php if ($infographicPath !== null): ?>
+    <?php echo project_render_infographic_section(
+        $infographicPath,
+        $capstoneProject['label'] . ' Infographic',
+        'This infographic provides the quick visual summary for the capstone before the page moves into the requirement mapping, notebook evidence, and outputs.',
+        anchored_return_path('data-artifact-links')
+    ); ?>
+<?php endif; ?>
+
 <section class="content-card p-4 p-lg-5 mb-4">
     <h2 class="section-title"><?php echo htmlspecialchars($capstoneProject['label'], ENT_QUOTES, 'UTF-8'); ?></h2>
     <p><?php echo htmlspecialchars($capstoneProject['summary'], ENT_QUOTES, 'UTF-8'); ?></p>
@@ -247,15 +256,15 @@ require __DIR__ . '/page-hero.php';
     <p><?php echo htmlspecialchars((string) ($interactiveLab['summary'] ?? 'Explore an interactive concept demo that supports this capstone.'), ENT_QUOTES, 'UTF-8'); ?></p>
     <?php if ($interactiveLabPresets !== []): ?>
         <div class="interactive-lab-presets mt-3 mb-3">
-            <?php foreach ($interactiveLabPresets as $presetIndex => $preset): ?>
+            <?php foreach ($interactiveLabPresets as $preset): ?>
                 <?php $presetUrl = (string) ($preset['url'] ?? ''); ?>
                 <?php if ($presetUrl === '') { continue; } ?>
                 <a
-                    class="btn <?php echo $presetIndex === 0 ? 'btn-primary' : 'btn-outline-dark'; ?>"
+                    class="btn btn-outline-dark"
                     href="<?php echo htmlspecialchars($presetUrl, ENT_QUOTES, 'UTF-8'); ?>"
-                    target="<?php echo htmlspecialchars($interactiveLabFrameId, ENT_QUOTES, 'UTF-8'); ?>"
+                    target="_blank" rel="noopener noreferrer"
                 >
-                    <?php echo htmlspecialchars((string) ($preset['label'] ?? 'Preset'), ENT_QUOTES, 'UTF-8'); ?>
+                    <?php echo htmlspecialchars((string) ($preset['label'] ?? 'Preset'), ENT_QUOTES, 'UTF-8'); ?> (new tab)
                 </a>
             <?php endforeach; ?>
         </div>
@@ -272,20 +281,6 @@ require __DIR__ . '/page-hero.php';
             <?php endforeach; ?>
         </div>
     <?php endif; ?>
-    <p class="embed-orientation-hint mb-2">On mobile, swipe left/right to use the full TensorFlow embed. For the best experience, rotate your phone 90 degrees to landscape.</p>
-    <div class="interactive-lab-shell js-embed-scroll-shell" id="<?php echo htmlspecialchars($interactiveLabFrameId, ENT_QUOTES, 'UTF-8'); ?>-shell">
-        <iframe
-            class="interactive-lab-frame"
-            name="<?php echo htmlspecialchars($interactiveLabFrameId, ENT_QUOTES, 'UTF-8'); ?>"
-            src="<?php echo htmlspecialchars((string) $interactiveLab['embedUrl'], ENT_QUOTES, 'UTF-8'); ?>"
-            title="<?php echo htmlspecialchars($capstoneProject['label'] . ' Interactive Lab', ENT_QUOTES, 'UTF-8'); ?>"
-            loading="lazy"
-        ></iframe>
-    </div>
-    <div class="embed-scroll-controls mt-2" aria-label="Embed horizontal scroll controls">
-        <button type="button" class="btn btn-outline-dark btn-sm js-embed-scroll" data-target="<?php echo htmlspecialchars($interactiveLabFrameId, ENT_QUOTES, 'UTF-8'); ?>-shell" data-direction="left">Scroll Left</button>
-        <button type="button" class="btn btn-outline-dark btn-sm js-embed-scroll" data-target="<?php echo htmlspecialchars($interactiveLabFrameId, ENT_QUOTES, 'UTF-8'); ?>-shell" data-direction="right">Scroll Right</button>
-    </div>
     <div class="artifact-actions mt-3">
         <?php if (!empty($interactiveLab['launchUrl'])): ?>
             <a class="btn btn-outline-dark" href="<?php echo htmlspecialchars((string) $interactiveLab['launchUrl'], ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noreferrer">
@@ -301,23 +296,6 @@ require __DIR__ . '/page-hero.php';
 </section>
 <?php endif; ?>
 
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-    var controls = document.querySelectorAll('.js-embed-scroll');
-    controls.forEach(function (button) {
-        button.addEventListener('click', function () {
-            var targetId = button.getAttribute('data-target');
-            var direction = button.getAttribute('data-direction') === 'left' ? -1 : 1;
-            var shell = document.getElementById(targetId);
-            if (!shell) {
-                return;
-            }
-            var step = Math.max(220, Math.floor(shell.clientWidth * 0.6));
-            shell.scrollBy({ left: step * direction, behavior: 'smooth' });
-        });
-    });
-});
-</script>
 
 <section class="content-card p-4 p-lg-5 mb-4">
     <h2 class="section-title">Colab Notebook</h2>
@@ -343,7 +321,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     <div class="console-panel">
                         <span class="artifact-label mb-2">Embedded Notebook Preview</span>
                         <?php if ($previewNotebookHtml !== null): ?>
-                            <div class="console-notebook-preview">
+                            <div class="console-notebook-preview" role="region" aria-label="Notebook preview" tabindex="0">
                                 <?php echo $previewNotebookHtml; ?>
                             </div>
                         <?php else: ?>

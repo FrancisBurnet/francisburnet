@@ -1,23 +1,94 @@
 <?php
 require_once __DIR__ . '/../includes/config.php';
+require_once __DIR__ . '/../includes/port-operations-results.php';
+$vesselComparison = port_operations_comparison();
+$datasetRoot = 'Incremental Capstones/';
+$portfolioDatasets = [
+    ['NSMES1988 health survey', 'Data cleaning and exploratory analysis', 'capstone-1.php', 'Applied Data Science with Python/Capstone 1/NSMES1988.csv'],
+    ['Florida Bike Rentals', 'Demand forecasting', 'capstone-session-5.php', 'Machine Learning Using Python/Capstone Session 5/FloridaBikeRentals.csv'],
+    ['Adult Census Income', 'Income classification', 'capstone-session-6.php', 'Machine Learning Using Python/Capstone Session 6/adultcensusincome.csv'],
+    ['Credit Card Customer Data', 'Customer segmentation', 'capstone-session-7.php', 'Machine Learning Using Python/Capstone Session 7/CC GENERAL.csv'],
+    ['Movie Ratings', 'Collaborative filtering', 'capstone-session-8.php', 'Machine Learning Using Python/Capstone Session 8/ratings.csv'],
+    ['Bank Customer Churn', 'Neural-network classification', 'capstone-session-9.php', 'Deep Learning Specialization/Capstone Session 9/Churn_Modeling.csv'],
+    ['Face Mask Images', 'Three-class image classification', 'capstone-session-10.php', 'Deep Learning Specialization/Capstone Session 10/requirements/DATASET_CREDITS.md'],
+    ['Grammar and Product Reviews', 'Text classification', 'capstone-session-11.php', 'Deep Learning Specialization/Capstone Session 11/outputs/GrammarandProductReviews_converted.csv'],
+];
 $currentPage = 'Home';
+$homeUrl = rtrim($siteBaseUrl, '/') . '/';
+$headExtras = '<script type="application/ld+json">' . json_encode([
+    '@context' => 'https://schema.org',
+    '@type' => 'WebSite',
+    '@id' => $homeUrl . '#website',
+    'url' => $homeUrl,
+    'name' => $siteName,
+    'alternateName' => 'Francis Burnet AI Engineering Portfolio',
+    'publisher' => ['@id' => $homeUrl . 'who-is-francis-burnet.php#francis-burnet'],
+], JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_THROW_ON_ERROR) . '</script>';
 require_once __DIR__ . '/../includes/header.php';
 require_once __DIR__ . '/../includes/nav.php';
 ?>
-<main class="container py-5">
+<main id="main-content" class="container portfolio-home py-4 py-lg-5" tabindex="-1">
 
-    <section class="content-card p-4 p-lg-5 mb-4 text-center">
-        <img
-            src="assets/images/fb-logo-long-dark.png"
-            alt="Francis Burnet – AI Engineering Portfolio"
-            class="home-hero-logo mb-4"
-        >
-        <p class="lead mb-0" style="max-width:52rem;margin:0 auto;">A production-facing portfolio that transforms class capstones into live, reviewable AI workflows across data science, machine learning, and deep learning.</p>
+    <section class="portfolio-intro pb-4 mb-4" aria-labelledby="portfolio-title">
+        <p class="portfolio-kicker mb-2">AI Engineering Portfolio</p>
+        <h1 class="site-hero-title" id="portfolio-title">Francis Burnet</h1>
+        <p class="lead">I build applied machine learning projects and browser-based AI demos, with notebooks and results that show how the work was done.</p>
+        <div class="d-flex flex-wrap gap-2">
+            <a class="btn btn-primary" href="#selected-work">Selected work</a>
+            <a class="btn btn-outline-dark" href="#live-demos">Live demos</a>
+            <a class="btn btn-outline-dark" href="contact.php">Contact</a>
+        </div>
     </section>
 
-    <section class="content-card p-4 p-lg-5 mb-4">
-        <h2 class="section-title">Built From Scratch — Full-Stack AI Portfolio</h2>
-        <p class="mb-4">Every layer of this site was designed and engineered custom — from the server infrastructure and PHP application layer to the front-end styling, AI model hosting, and CI/CD-style deploy pipeline. There is no CMS, no page builder, and no third-party template.</p>
+    <section id="selected-work" class="pb-4 mb-4" aria-labelledby="selected-work-title">
+        <h2 class="section-title mb-3" id="selected-work-title">Selected work</h2>
+        <div class="row row-cols-1 row-cols-lg-3 g-3">
+            <div class="col">
+                <article class="portfolio-project h-100">
+                    <img src="assets/images/portfolio-driving.webp" width="720" height="360" alt="Road-camera frames with detected vehicles marked by YOLOv8n bounding boxes." fetchpriority="high">
+                    <div class="p-3">
+                        <h3 class="h5">Road-scene vehicle detection</h3>
+                        <p>I compared bounding-box approaches and selected YOLOv8n. It scored 0.441 mAP@50 on the blind test. The browser demo classifies vehicles; it does not draw boxes.</p>
+                        <div class="d-flex flex-wrap gap-2">
+                            <a class="btn btn-sm btn-primary" href="autonomous-driving-capstone.php">Driving case study</a>
+                            <a class="btn btn-sm btn-outline-dark" href="autonomous-driving-demo.php">Try vehicle classifier</a>
+                        </div>
+                    </div>
+                </article>
+            </div>
+            <div class="col">
+                <article class="portfolio-project h-100">
+                    <img src="assets/images/portfolio-vessel.webp" width="720" height="360" alt="Vessel demo screenshot showing a reference photo and its ranked result, Buoy." loading="lazy" decoding="async">
+                    <div class="p-3">
+                        <h3 class="h5">Vessel classification for port operations</h3>
+                        <p>I compared a custom CNN with MobileNetV2 transfer learning.<?php if ($vesselComparison !== null): ?> The saved evaluation recorded <?php echo $vesselComparison['transfer']; ?> test accuracy for MobileNetV2 versus <?php echo $vesselComparison['baseline']; ?> for the baseline.<?php endif; ?></p>
+                        <div class="d-flex flex-wrap gap-2">
+                            <a class="btn btn-sm btn-primary" href="automating-port-operations.php">Vessel case study</a>
+                            <a class="btn btn-sm btn-outline-dark" href="vessel-demo.php">Try vessel classifier</a>
+                        </div>
+                    </div>
+                </article>
+            </div>
+            <div class="col">
+                <article class="portfolio-project h-100">
+                    <img src="assets/images/portfolio-mask.webp" width="720" height="360" alt="Test examples where the model identified masks worn incorrectly." loading="lazy" decoding="async">
+                    <div class="p-3">
+                        <h3 class="h5">Three-class face mask detection</h3>
+                        <p>I evaluated ResNet50 and EfficientNetB0 and exported a model for in-browser inference. ResNet50 recorded 98.51% accuracy on the course test split.</p>
+                        <div class="d-flex flex-wrap gap-2">
+                            <a class="btn btn-sm btn-primary" href="capstone-session-10.php">Mask case study</a>
+                            <a class="btn btn-sm btn-outline-dark" href="face-mask-demo.php">Try mask classifier</a>
+                        </div>
+                    </div>
+                </article>
+            </div>
+        </div>
+        <p class="mt-3 mb-0"><a href="projects.php">Browse all projects</a> <span class="mx-2" aria-hidden="true">|</span> <a href="incremental-capstone.php">Explore the capstone series</a></p>
+    </section>
+
+    <details class="content-card p-3 p-lg-4 mb-4">
+        <summary class="section-title h4 mb-0">How I built the portfolio</summary>
+        <p class="mt-3">I built the PHP site, front end, model hosting, and deployment workflow without a CMS or page builder.</p>
 
         <div class="row g-3">
 
@@ -55,7 +126,7 @@ require_once __DIR__ . '/../includes/nav.php';
                         <li>Bootstrap 5 (custom-configured)</li>
                         <li>Hand-authored CSS design system</li>
                         <li>Custom FB logo + monogram</li>
-                        <li>Responsive across all breakpoints</li>
+                        <li>Responsive layouts and browser testing</li>
                     </ul>
                 </div>
             </div>
@@ -126,14 +197,49 @@ require_once __DIR__ . '/../includes/nav.php';
             </div>
 
         </div>
-    </section>
+    </details>
 
     <!-- ── Training Highlights ─────────────────────────────────────────────── -->
     <section class="content-card p-4 p-lg-5 mb-4">
-        <h2 class="section-title">Training Highlights</h2>
-        <p class="mb-4">Each capstone runs a real training pipeline — raw data, cleaned splits, model fit, evaluation, and exported artefacts. Below are the standout projects.</p>
+        <h2 class="section-title">Project and Capstone Highlights</h2>
+        <p class="mb-4">Explore the notebooks, data preparation, evaluation, and saved results behind these projects.</p>
 
         <div class="row g-3">
+
+            <div class="col-md-6 col-lg-4">
+                <div class="highlight-tile h-100 p-3 rounded-3">
+                    <span class="highlight-badge">Deep Learning · Published Project</span>
+                    <h3 class="h6 fw-bold mt-2 mb-1">Autonomous Driving Vehicle Detection</h3>
+                    <p class="small mb-2">Published dual-track project combining YOLOv8n vehicle detection, baseline model comparison, and a Tesla autopilot fatality analysis lane. The notebook preserves the full trial-and-error path instead of hiding weaker earlier attempts.</p>
+                    <div class="d-flex flex-wrap gap-1 mt-auto">
+                        <a class="btn btn-sm btn-primary" href="autonomous-driving-capstone.php">View Project</a>
+                        <a class="btn btn-sm btn-outline-primary" href="autonomous-driving-demo.php">Live Demo</a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-6 col-lg-4">
+                <div class="highlight-tile h-100 p-3 rounded-3">
+                    <span class="highlight-badge">Deep Learning · Published Project</span>
+                    <h3 class="h6 fw-bold mt-2 mb-1">Vessel Type Classifier for Port Operations</h3>
+                    <p class="small mb-2">Published port-operations project comparing a custom CNN against transfer learning, preserving the metrics, training curves, and final recommendation alongside a browser-based demo.</p>
+                    <div class="d-flex flex-wrap gap-1 mt-auto">
+                        <a class="btn btn-sm btn-primary" href="automating-port-operations.php">View Project</a>
+                        <a class="btn btn-sm btn-outline-primary" href="vessel-demo.php">Live Demo</a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-6 col-lg-4">
+                <div class="highlight-tile h-100 p-3 rounded-3">
+                    <span class="highlight-badge">Live Class Project</span>
+                    <h3 class="h6 fw-bold mt-2 mb-1">Landsc8pe Instant Lawn Quote Concept</h3>
+                    <p class="small mb-2">Standalone live-class concept page that turns a yard photo into a lawn-service quote, launch promotion, and booking flow with a more product-style presentation than the capstone pages.</p>
+                    <div class="d-flex flex-wrap gap-1 mt-auto">
+                        <a class="btn btn-sm btn-primary" href="landsc8pe.php">View Project</a>
+                    </div>
+                </div>
+            </div>
 
             <div class="col-md-6 col-lg-4">
                 <div class="highlight-tile h-100 p-3 rounded-3">
@@ -142,7 +248,7 @@ require_once __DIR__ . '/../includes/nav.php';
                     <p class="small mb-2">EfficientNetB0 and ResNet50 trained on 12,000+ images across three classes: <em>with_mask</em>, <em>without_mask</em>, <em>mask_worn_incorrect</em>. Model exported to TensorFlow.js and Teachable Machine — both run live in-browser.</p>
                     <div class="d-flex flex-wrap gap-1 mt-auto">
                         <a class="btn btn-sm btn-primary" href="capstone-session-10.php">View Capstone</a>
-                        <a class="btn btn-sm btn-outline-primary" href="assets/demos/session-10-maskdetector.html" target="_blank">Live Demo ↗</a>
+                        <a class="btn btn-sm btn-outline-primary" href="face-mask-demo.php">Live Demo</a>
                     </div>
                 </div>
             </div>
@@ -172,8 +278,8 @@ require_once __DIR__ . '/../includes/nav.php';
             <div class="col-md-6 col-lg-4">
                 <div class="highlight-tile h-100 p-3 rounded-3">
                     <span class="highlight-badge">ML · Unsupervised</span>
-                    <h3 class="h6 fw-bold mt-2 mb-1">Mall Customer Segmentation</h3>
-                    <p class="small mb-2">K-Means clustering on spending-score and income features. Elbow-method optimal-k selection, PCA 2D visualisation of cluster centroids, actionable segment labels.</p>
+                    <h3 class="h6 fw-bold mt-2 mb-1">Movie Recommendation Systems</h3>
+                    <p class="small mb-2">User-based, item-based, and model-based collaborative filtering built on a user-item movie ratings matrix.</p>
                     <div class="d-flex flex-wrap gap-1 mt-auto">
                         <a class="btn btn-sm btn-primary" href="capstone-session-8.php">View Capstone</a>
                     </div>
@@ -182,9 +288,9 @@ require_once __DIR__ . '/../includes/nav.php';
 
             <div class="col-md-6 col-lg-4">
                 <div class="highlight-tile h-100 p-3 rounded-3">
-                    <span class="highlight-badge">ML · Association Rules</span>
-                    <h3 class="h6 fw-bold mt-2 mb-1">Market Basket Analysis</h3>
-                    <p class="small mb-2">Apriori algorithm on 7,500 retail transactions. Frequent itemset mining, confidence/lift-ranked association rules, actionable product-pairing insights.</p>
+                    <span class="highlight-badge">Deep Learning</span>
+                    <h3 class="h6 fw-bold mt-2 mb-1">Bank Customer Churn</h3>
+                    <p class="small mb-2">Artificial neural network workflow for predicting customer churn, with notebook evidence and model evaluation.</p>
                     <div class="d-flex flex-wrap gap-1 mt-auto">
                         <a class="btn btn-sm btn-primary" href="capstone-session-9.php">View Capstone</a>
                     </div>
@@ -193,9 +299,9 @@ require_once __DIR__ . '/../includes/nav.php';
 
             <div class="col-md-6 col-lg-4">
                 <div class="highlight-tile h-100 p-3 rounded-3">
-                    <span class="highlight-badge">Deep Learning</span>
-                    <h3 class="h6 fw-bold mt-2 mb-1">MNIST Digit Recognition (CNN)</h3>
-                    <p class="small mb-2">Convolutional Neural Network on 70,000 handwritten digits. Multiple conv/pool/dense configurations compared, training curves logged, test accuracy benchmarked against baseline MLP.</p>
+                    <span class="highlight-badge">Machine Learning</span>
+                    <h3 class="h6 fw-bold mt-2 mb-1">Credit Card Customer Segmentation</h3>
+                    <p class="small mb-2">Feature scaling, principal component analysis, and K-means clustering for customer segmentation.</p>
                     <div class="d-flex flex-wrap gap-1 mt-auto">
                         <a class="btn btn-sm btn-primary" href="capstone-session-7.php">View Capstone</a>
                     </div>
@@ -205,102 +311,54 @@ require_once __DIR__ . '/../includes/nav.php';
         </div>
     </section>
 
-    <!-- ── Datasets on GitHub ──────────────────────────────────────────────── -->
-    <section class="content-card p-4 p-lg-5 mb-4">
+    <section id="datasets" class="content-card p-4 p-lg-5 mb-4" aria-labelledby="datasets-heading">
         <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
-            <h2 class="section-title mb-0">Datasets Hosted on GitHub</h2>
-            <a class="btn btn-sm btn-outline-dark"
-               href="https://github.com/FrancisBurnet/francisburnet/tree/main/Incremental%20Capstones"
-               target="_blank" rel="noopener">Browse repo ↗</a>
+            <h2 class="section-title mb-0" id="datasets-heading">Datasets and Sources</h2>
+            <a class="btn btn-sm btn-outline-dark" href="https://github.com/FrancisBurnet/francisburnet/tree/main/Incremental%20Capstones">Browse Capstones on GitHub</a>
         </div>
-        <p class="mb-4">All datasets are version-controlled directly in the GitHub repo alongside their notebooks. Image data uses Git LFS — notebook clones pull full binary data automatically, no manual download step.</p>
-
-        <div class="table-responsive">
-            <table class="table table-sm table-hover align-middle mb-0">
-                <thead class="table-dark">
-                    <tr>
-                        <th>Dataset</th>
-                        <th>Rows / Size</th>
-                        <th>Task</th>
-                        <th>Capstone</th>
-                        <th></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td><strong>NSMES1988 (Health Survey)</strong></td>
-                        <td>Multi-year survey · health + socioeconomic</td>
-                        <td>EDA / Regression / Classification</td>
-                        <td>Sessions 1–4 — Applied Data Science</td>
-                        <td><a href="https://github.com/FrancisBurnet/francisburnet/blob/main/Incremental%20Capstones/Applied%20Data%20Science%20with%20Python/Capstone%201/NSMES1988.csv" target="_blank" rel="noopener" class="btn btn-xs btn-link p-0">↗</a></td>
-                    </tr>
-                    <tr>
-                        <td><strong>Florida Bike Rentals</strong></td>
-                        <td>17,379 rows · weather + time features</td>
-                        <td>Regression (Random Forest / Linear)</td>
-                        <td>Session 5 — Machine Learning</td>
-                        <td><a href="https://github.com/FrancisBurnet/francisburnet/blob/main/Incremental%20Capstones/Machine%20Learning%20Using%20Python/Capstone%20Session%205/FloridaBikeRentals.csv" target="_blank" rel="noopener" class="btn btn-xs btn-link p-0">↗</a></td>
-                    </tr>
-                    <tr>
-                        <td><strong>Adult Census Income</strong></td>
-                        <td>48,842 rows · 14 features</td>
-                        <td>Binary Classification (DT / LR / RF)</td>
-                        <td>Session 6 — Machine Learning</td>
-                        <td><a href="https://github.com/FrancisBurnet/francisburnet/blob/main/Incremental%20Capstones/Machine%20Learning%20Using%20Python/Capstone%20Session%206/adultcensusincome.csv" target="_blank" rel="noopener" class="btn btn-xs btn-link p-0">↗</a></td>
-                    </tr>
-                    <tr>
-                        <td><strong>Credit Card (CC General)</strong></td>
-                        <td>Transactional · spending features</td>
-                        <td>Clustering / Unsupervised (K-Means, PCA)</td>
-                        <td>Session 7 — Machine Learning</td>
-                        <td><a href="https://github.com/FrancisBurnet/francisburnet/blob/main/Incremental%20Capstones/Machine%20Learning%20Using%20Python/Capstone%20Session%207/CC%20GENERAL.csv" target="_blank" rel="noopener" class="btn btn-xs btn-link p-0">↗</a></td>
-                    </tr>
-                    <tr>
-                        <td><strong>Movies &amp; Ratings</strong></td>
-                        <td>User–item rating matrix</td>
-                        <td>Collaborative Filtering / Recommendation</td>
-                        <td>Session 8 — Machine Learning</td>
-                        <td><a href="https://github.com/FrancisBurnet/francisburnet/tree/main/Incremental%20Capstones/Machine%20Learning%20Using%20Python/Capstone%20Session%208" target="_blank" rel="noopener" class="btn btn-xs btn-link p-0">↗</a></td>
-                    </tr>
-                    <tr>
-                        <td><strong>Churn Modeling</strong></td>
-                        <td>10,000 rows · customer demographics + account</td>
-                        <td>Binary Classification (ANN)</td>
-                        <td>Session 9 — Deep Learning</td>
-                        <td><a href="https://github.com/FrancisBurnet/francisburnet/blob/main/Incremental%20Capstones/Deep%20Learning%20Specialization/Capstone%20Session%209/Churn_Modeling.csv" target="_blank" rel="noopener" class="btn btn-xs btn-link p-0">↗</a></td>
-                    </tr>
-                    <tr>
-                        <td><strong>Face Mask Images</strong></td>
-                        <td>~12,000 images · 3 classes · Git LFS</td>
-                        <td>Image Classification (EfficientNetB0 / ResNet50)</td>
-                        <td>Session 10 — Deep Learning</td>
-                        <td><a href="https://github.com/FrancisBurnet/francisburnet/tree/main/Incremental%20Capstones/Deep%20Learning%20Specialization/Capstone%20Session%2010" target="_blank" rel="noopener" class="btn btn-xs btn-link p-0">↗</a></td>
-                    </tr>
-                    <tr>
-                        <td><strong>Grammar &amp; Product Reviews</strong></td>
-                        <td>Text corpus · product review sentences</td>
-                        <td>Sentiment Analysis (LSTM / NLP)</td>
-                        <td>Session 11 — Deep Learning</td>
-                        <td><a href="https://github.com/FrancisBurnet/francisburnet/tree/main/Incremental%20Capstones/Deep%20Learning%20Specialization/Capstone%20Session%2011" target="_blank" rel="noopener" class="btn btn-xs btn-link p-0">↗</a></td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
+        <p class="mb-4">Selected datasets and attribution from the capstone series.</p>
+        <ul class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3 list-unstyled mb-0">
+            <?php foreach ($portfolioDatasets as [$dataset, $task, $caseStudy, $sourcePath]): ?>
+                <?php
+                $previewUrl = project_artifact_url($datasetRoot . $sourcePath, true, false, 'index.php#datasets');
+                $sourceLabel = str_ends_with($sourcePath, '.md') ? 'Read attribution' : 'Preview CSV';
+                ?>
+                <li class="col">
+                    <div class="artifact-card p-3 h-100">
+                        <h3 class="h5 mb-1"><?php echo htmlspecialchars($dataset, ENT_QUOTES, 'UTF-8'); ?></h3>
+                        <p class="mb-2"><?php echo htmlspecialchars($task, ENT_QUOTES, 'UTF-8'); ?></p>
+                        <div class="d-flex flex-wrap gap-3">
+                            <a href="<?php echo htmlspecialchars($previewUrl, ENT_QUOTES, 'UTF-8'); ?>"><?php echo $sourceLabel; ?><span class="visually-hidden">: <?php echo htmlspecialchars($dataset, ENT_QUOTES, 'UTF-8'); ?></span></a>
+                            <a href="<?php echo htmlspecialchars($caseStudy, ENT_QUOTES, 'UTF-8'); ?>">View capstone<span class="visually-hidden">: <?php echo htmlspecialchars($dataset, ENT_QUOTES, 'UTF-8'); ?></span></a>
+                        </div>
+                    </div>
+                </li>
+            <?php endforeach; ?>
+        </ul>
     </section>
 
     <!-- ── Interactive Playgrounds ────────────────────────────────────────── -->
-    <section class="content-card p-4 p-lg-5 mb-4">
-        <h2 class="section-title">Interactive Playgrounds</h2>
+    <section id="live-demos" class="content-card p-4 p-lg-5 mb-4">
+        <h2 class="section-title">Live Demos</h2>
         <p class="mb-4">Explore the models and tools that power this portfolio — directly in your browser, no install required.</p>
 
         <div class="row g-4 mb-4">
+            <!-- Autonomous Driving Demo -->
+            <div class="col-lg-4">
+                <div class="playground-card h-100 p-3 rounded-3">
+                    <div class="playground-icon">🚗</div>
+                    <h3 class="h6 fw-bold mt-2 mb-1">Autonomous Driving Demo Viewer</h3>
+                    <p class="small mb-3">Run the published browser vehicle classifier on a sample, an uploaded image or video, or a camera feed.</p>
+                    <a class="btn btn-primary btn-sm" href="autonomous-driving-demo.php">Open Driving Demo</a>
+                </div>
+            </div>
             <!-- Mask Detector Demo -->
             <div class="col-lg-4">
                 <div class="playground-card h-100 p-3 rounded-3">
                     <div class="playground-icon">🎭</div>
                     <h3 class="h6 fw-bold mt-2 mb-1">Face Mask Detector — Live</h3>
                     <p class="small mb-3">Upload an image or use your webcam to run the 3-class ResNet50 capstone model in real time — fully in-browser via TensorFlow.js. Classifies <em>with_mask</em>, <em>without_mask</em>, and <em>mask_worn_incorrect</em>.</p>
-                    <a class="btn btn-primary btn-sm" href="assets/demos/session-10-maskdetector.html" target="_blank">Open Mask Demo ↗</a>
+                    <a class="btn btn-primary btn-sm" href="face-mask-demo.php">Open Mask Demo</a>
                 </div>
             </div>
             <!-- Teachable Machine -->
@@ -308,8 +366,17 @@ require_once __DIR__ . '/../includes/nav.php';
                 <div class="playground-card h-100 p-3 rounded-3">
                     <div class="playground-icon">🧠</div>
                     <h3 class="h6 fw-bold mt-2 mb-1">Teachable Machine — Mask Detector</h3>
-                    <p class="small mb-3">The same 3-class face-mask demo running the locally-hosted Teachable Machine model. Test with webcam or uploaded images — no external service required.</p>
-                    <a class="btn btn-outline-primary btn-sm" href="assets/demos/session-10-maskdetector.html?model=tm" target="_blank">Open TM Mask Demo ↗</a>
+                    <p class="small mb-3">Compare a second three-class mask model using the same sample images, an upload, or your camera. Inference runs on your device.</p>
+                    <a class="btn btn-outline-primary btn-sm" href="assets/demos/session-10-maskdetector.html?engine=tm" target="_blank">Open TM Mask Demo ↗</a>
+                </div>
+            </div>
+            <!-- Vessel Demo -->
+            <div class="col-lg-4">
+                <div class="playground-card h-100 p-3 rounded-3">
+                    <div class="playground-icon">🚢</div>
+                    <h3 class="h6 fw-bold mt-2 mb-1">Vessel Classifier Demo Viewer</h3>
+                    <p class="small mb-3">Open the port-operations browser demo to review sample vessel classifications, probability output, and the final transfer-learning recommendation that outperformed the baseline CNN.</p>
+                    <a class="btn btn-primary btn-sm" href="vessel-demo.php">Open Vessel Demo</a>
                 </div>
             </div>
             <!-- TF Playground -->
@@ -317,7 +384,7 @@ require_once __DIR__ . '/../includes/nav.php';
                 <div class="playground-card h-100 p-3 rounded-3">
                     <div class="playground-icon">🔬</div>
                     <h3 class="h6 fw-bold mt-2 mb-1">TensorFlow Playground</h3>
-                    <p class="small mb-3">Google's browser-based neural network sandbox. Adjust layers, activations, learning rate, and dataset interactively — watch the decision boundary form in real time. Embedded full-size below.</p>
+                    <p class="small mb-3">Google's browser-based sandbox for experimenting with neural networks on synthetic data.</p>
                     <a class="btn btn-outline-secondary btn-sm"
                        href="https://playground.tensorflow.org/"
                        target="_blank" rel="noopener">Open TF Playground ↗</a>
@@ -325,45 +392,7 @@ require_once __DIR__ . '/../includes/nav.php';
             </div>
         </div>
 
-        <!-- TF Playground embed -->
-        <div>
-            <p class="small text-muted mb-2">TensorFlow Playground — embedded below. Use the controls inside the frame to experiment.</p>
-            <p class="embed-orientation-hint mb-2">On mobile, swipe left/right to use the full TensorFlow embed. For the best experience, rotate your phone 90 degrees to landscape.</p>
-            <div class="tf-playground-shell js-embed-scroll-shell" id="home-tf-playground-shell">
-                <iframe
-                    src="https://playground.tensorflow.org/"
-                    class="tf-playground-frame"
-                    title="TensorFlow Playground"
-                    sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-top-navigation-by-user-activation"
-                    loading="lazy"
-                    scrolling="no"
-                    allowfullscreen
-                ></iframe>
-            </div>
-            <div class="embed-scroll-controls mt-2" aria-label="Embed horizontal scroll controls">
-                <button type="button" class="btn btn-outline-dark btn-sm js-embed-scroll" data-target="home-tf-playground-shell" data-direction="left">Scroll Left</button>
-                <button type="button" class="btn btn-outline-dark btn-sm js-embed-scroll" data-target="home-tf-playground-shell" data-direction="right">Scroll Right</button>
-            </div>
-        </div>
     </section>
-
-    <script>
-    document.addEventListener('DOMContentLoaded', function () {
-        var controls = document.querySelectorAll('.js-embed-scroll');
-        controls.forEach(function (button) {
-            button.addEventListener('click', function () {
-                var targetId = button.getAttribute('data-target');
-                var direction = button.getAttribute('data-direction') === 'left' ? -1 : 1;
-                var shell = document.getElementById(targetId);
-                if (!shell) {
-                    return;
-                }
-                var step = Math.max(220, Math.floor(shell.clientWidth * 0.6));
-                shell.scrollBy({ left: step * direction, behavior: 'smooth' });
-            });
-        });
-    });
-    </script>
 
     <section class="content-card p-4 p-lg-5 mb-4">
         <h2 class="section-title">What This Portfolio Does</h2>

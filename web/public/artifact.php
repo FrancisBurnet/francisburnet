@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+header('X-Robots-Tag: noindex, nofollow');
+
 function normalized_return_target(string $candidate): ?string
 {
     if ($candidate === '') {
@@ -74,9 +76,16 @@ function artifact_back_url(): string
     return 'incremental-capstone.php';
 }
 
-function artifact_back_context(string $backUrl, array $capstoneProjects, array $navItems): array
+function artifact_back_context(string $backUrl, array $capstoneProjects, array $publishedProjects, array $navItems): array
 {
     $backPath = parse_url($backUrl, PHP_URL_PATH);
+    if ($backPath === 'index.php') {
+        return [
+            'label' => 'Portfolio',
+            'href' => '/' . substr($backUrl, strlen('index.php')),
+            'isCapstone' => false,
+        ];
+    }
     $backFile = $backPath ? basename($backPath) : $backUrl;
 
     foreach ($capstoneProjects as $project) {
@@ -85,6 +94,16 @@ function artifact_back_context(string $backUrl, array $capstoneProjects, array $
                 'label' => (string) $project['label'],
                 'href' => $backUrl,
                 'isCapstone' => true,
+            ];
+        }
+    }
+
+    foreach ($publishedProjects as $project) {
+        if (!empty($project['available']) && ($project['href'] ?? '') === $backFile) {
+            return [
+                'label' => (string) ($project['publicTitle'] ?? $project['label']),
+                'href' => $backUrl,
+                'isCapstone' => false,
             ];
         }
     }
@@ -112,7 +131,7 @@ function artifact_inline_markup(string $text): string
     return (string) preg_replace('/`([^`]+)`/', '<code>$1</code>', $escaped);
 }
 
-function artifact_render_markdown_lines(array $lines): string
+function artifact_render_markdown_lines(array $lines, int $headingOffset = 1): string
 {
     $html = [];
     $inList = false;
@@ -132,7 +151,7 @@ function artifact_render_markdown_lines(array $lines): string
                 $html[] = '</ul>';
                 $inList = false;
             }
-            $level = strlen($matches[1]);
+            $level = min(6, strlen($matches[1]) + $headingOffset);
             $html[] = sprintf('<h%d>%s</h%d>', $level, artifact_inline_markup($matches[2]), $level);
             continue;
         }
@@ -311,13 +330,14 @@ $contentType = $mimeMap[$extension] ?? 'application/octet-stream';
 $mode = isset($_GET['mode']) ? strtolower(trim((string) $_GET['mode'])) : '';
 $embed = isset($_GET['embed']) && $_GET['embed'] === '1';
 $download = isset($_GET['download']) && $_GET['download'] === '1';
-$textViewExtensions = ['csv', 'ipynb', 'json', 'md', 'txt'];
 $viewerScript = '';
 $showRawFileLink = $extension !== 'pdf';
 $viewerIntro = 'This view keeps the artifact inside the FrancisBurnet workflow and presents the file in a readable browser page when possible.';
 
 if ($mode === 'view') {
-    $rawContent = (string) file_get_contents($targetPath);
+    $rawContent = in_array($extension, ['md', 'ipynb', 'json', 'txt'], true)
+        ? (string) file_get_contents($targetPath)
+        : '';
     $downloadUrl = 'artifact.php?' . http_build_query([
         'path' => $relativePath,
         'download' => '1',
@@ -330,21 +350,21 @@ if ($mode === 'view') {
     $backUrl = artifact_back_url();
 
     if ($extension === 'pdf') {
-        $renderedBody = '<p>This PDF is rendered directly inside the site viewer.</p>'
-            . '<div class="pdf-status" id="pdf-status">Loading PDF pages...</div>'
+        $renderedBody = '<p><a href="' . htmlspecialchars($inlineUrl, ENT_QUOTES, 'UTF-8') . '" target="_blank" rel="noopener noreferrer">Open original PDF (new tab)</a></p>'
+            . '<p>Use the page text below each preview for selectable text. Extracted text may not preserve tables, images, or reading order.</p>'
+            . '<div class="pdf-status" id="pdf-status" role="status" aria-atomic="true"></div>'
             . '<div class="pdf-viewer" id="pdf-viewer"></div>';
         $viewerScript = <<<'HTML'
     <script type="module">
-        import * as pdfjsLib from 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.min.mjs';
-
-        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.worker.min.mjs';
-
         const pdfUrl = __PDF_URL__;
         const statusNode = document.getElementById('pdf-status');
         const viewerNode = document.getElementById('pdf-viewer');
 
         const render = async () => {
+            statusNode.textContent = 'Loading PDF pages...';
             try {
+                const pdfjsLib = await import('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.min.mjs');
+                pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.worker.min.mjs';
                 const pdf = await pdfjsLib.getDocument(pdfUrl).promise;
                 statusNode.textContent = `Rendering ${pdf.numPages} page(s)...`;
 
@@ -360,10 +380,26 @@ if ($mode === 'view') {
                     canvas.width = Math.ceil(viewport.width);
                     canvas.height = Math.ceil(viewport.height);
                     canvas.className = 'pdf-canvas';
+                    canvas.setAttribute('role', 'img');
+                    canvas.setAttribute('aria-label', `Visual preview of PDF page ${pageNumber}`);
 
                     const pageShell = document.createElement('section');
                     pageShell.className = 'pdf-page';
-                    pageShell.appendChild(canvas);
+                    const heading = document.createElement('h2');
+                    heading.className = 'h5';
+                    heading.textContent = `Page ${pageNumber}`;
+                    const textView = document.createElement('details');
+                    const summary = document.createElement('summary');
+                    summary.textContent = `Page ${pageNumber} text`;
+                    const text = document.createElement('pre');
+                    const extracted = await page.getTextContent().catch(() => null);
+                    const copy = extracted?.items
+                        .filter((item) => typeof item.str === 'string')
+                        .map((item) => item.str + (item.hasEOL ? '\n' : ' '))
+                        .join('').trim();
+                    text.textContent = copy || 'No selectable text was available for this page.';
+                    textView.append(summary, text);
+                    pageShell.append(heading, canvas, textView);
                     viewerNode.appendChild(pageShell);
 
                     await page.render({ canvasContext: context, viewport }).promise;
@@ -372,7 +408,7 @@ if ($mode === 'view') {
                 statusNode.textContent = `Rendered ${pdf.numPages} page(s).`;
             } catch (error) {
                 console.error(error);
-                statusNode.textContent = 'PDF rendering failed in the browser. Use Download Original File as fallback.';
+                statusNode.textContent = 'The PDF preview could not load. Open the original PDF using the link above.';
             }
         };
 
@@ -385,8 +421,7 @@ HTML;
             $viewerScript
         );
     } elseif (in_array($extension, ['png', 'jpg', 'jpeg', 'webp'], true)) {
-        $renderedBody = '<p>This image artifact is shown directly in the viewer page.</p>'
-            . '<div class="image-frame">'
+        $renderedBody = '<div class="image-frame">'
             . '<img class="artifact-image" src="' . htmlspecialchars($inlineUrl, ENT_QUOTES, 'UTF-8') . '" alt="' . htmlspecialchars($displayTitle, ENT_QUOTES, 'UTF-8') . '">'
             . '</div>';
     } elseif ($extension === 'csv') {
@@ -406,13 +441,13 @@ HTML;
 
         ob_start();
         ?>
-        <p>This CSV is rendered as a table preview. Large files are intentionally capped in the browser view.</p>
-        <div class="table-wrap">
+        <div class="table-wrap" role="region" aria-label="CSV data" tabindex="0">
             <table>
+                <caption>CSV preview (up to 40 data rows)</caption>
                 <thead>
                     <tr>
                         <?php foreach ($headers as $header): ?>
-                            <th><?php echo htmlspecialchars((string) $header, ENT_QUOTES, 'UTF-8'); ?></th>
+                            <th scope="col"><?php echo htmlspecialchars((string) $header, ENT_QUOTES, 'UTF-8'); ?></th>
                         <?php endforeach; ?>
                     </tr>
                 </thead>
@@ -429,6 +464,17 @@ HTML;
         </div>
         <?php
         $renderedBody = (string) ob_get_clean();
+        $viewerScript = <<<'HTML'
+    <script>
+        const csvPreview = document.querySelector('.table-wrap');
+        csvPreview.addEventListener('keydown', (event) => {
+            if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+            if (csvPreview.scrollWidth <= csvPreview.clientWidth) return;
+            event.preventDefault();
+            csvPreview.scrollBy({ left: event.key === 'ArrowRight' ? 80 : -80 });
+        });
+    </script>
+HTML;
     } elseif ($extension === 'md') {
         $lines = preg_split('/\R/', $rawContent) ?: [];
         $renderedBody = artifact_render_markdown_lines($lines);
@@ -472,6 +518,15 @@ HTML;
             align-items: flex-start;
         }
 
+        .artifact-viewer-top > div {
+            min-width: 0;
+            max-width: 100%;
+        }
+
+        .artifact-viewer-top h1 {
+            overflow-wrap: anywhere;
+        }
+
         .artifact-breadcrumb {
             margin-bottom: 1rem;
         }
@@ -511,7 +566,8 @@ HTML;
             border: 1px solid #dbe4ee;
             border-radius: 1rem;
             padding: 1rem;
-            overflow: auto;
+            min-width: 0;
+            overflow-wrap: anywhere;
         }
 
         .embed-mode .rendered {
@@ -554,6 +610,13 @@ HTML;
 
         .table-wrap {
             overflow: auto;
+            max-width: 100%;
+        }
+
+        .table-wrap:focus-visible,
+        .pdf-page summary:focus-visible {
+            outline: 3px solid #0b3c5d;
+            outline-offset: -3px;
         }
 
         .pdf-status {
@@ -566,6 +629,7 @@ HTML;
             margin-top: 1rem;
             display: grid;
             gap: 1rem;
+            grid-template-columns: minmax(0, 1fr);
         }
 
         .pdf-page {
@@ -574,12 +638,27 @@ HTML;
             border-radius: 1rem;
             padding: 0.75rem;
             box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
-            overflow: auto;
+            min-width: 0;
+        }
+
+        .pdf-page details {
+            margin-top: 0.75rem;
+        }
+
+        .pdf-page summary {
+            padding: 0.45rem 0;
+            color: #0b3c5d;
+        }
+
+        .pdf-page pre {
+            max-width: 72ch;
+            margin-top: 0.5rem;
         }
 
         .pdf-canvas {
             display: block;
             width: 100%;
+            max-width: 900px;
             height: auto;
             margin: 0 auto;
             border-radius: 0.5rem;
@@ -712,10 +791,12 @@ HTML;
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?php echo htmlspecialchars($displayTitle, ENT_QUOTES, 'UTF-8'); ?></title>
+    <meta name="robots" content="noindex, nofollow">
     <?php echo $headExtras; ?>
 </head>
 <body class="embed-mode">
     <main class="embed-shell">
+        <h1><?php echo htmlspecialchars($displayTitle, ENT_QUOTES, 'UTF-8'); ?></h1>
         <div class="rendered">
             <?php echo $renderedBody; ?>
         </div>
@@ -730,7 +811,8 @@ HTML;
     require_once __DIR__ . '/../includes/config.php';
     $currentPage = 'Incremental Capstone';
     $pageTitle = $displayTitle . ' | Artifact Viewer';
-    $backContext = artifact_back_context($backUrl, $capstoneProjects, $navItems);
+    $pageRobots = 'noindex, nofollow';
+    $backContext = artifact_back_context($backUrl, $capstoneProjects, $publishedProjects, $navItems);
     $backLabel = 'Back to ' . $backContext['label'];
     $breadcrumbs = [
         ['label' => 'Incremental Capstone', 'href' => 'incremental-capstone.php'],
@@ -746,7 +828,7 @@ HTML;
     require_once __DIR__ . '/../includes/header.php';
     require_once __DIR__ . '/../includes/nav.php';
     ?>
-<main class="container py-5">
+<main id="main-content" class="container py-5" tabindex="-1">
     <section class="content-card p-4 p-lg-5 artifact-viewer-shell">
         <nav class="artifact-breadcrumb" aria-label="breadcrumb">
             <ol class="breadcrumb">
@@ -762,11 +844,11 @@ HTML;
         <div class="artifact-viewer-top">
             <div>
                 <span class="artifact-kicker mb-2">Artifact Viewer</span>
-                <h2 class="section-title mt-3 mb-2"><?php echo htmlspecialchars($displayTitle, ENT_QUOTES, 'UTF-8'); ?></h2>
+                <h1 class="section-title h2 mt-3 mb-2"><?php echo htmlspecialchars($displayTitle, ENT_QUOTES, 'UTF-8'); ?></h1>
                 <p class="artifact-path mb-0"><?php echo htmlspecialchars($relativePath, ENT_QUOTES, 'UTF-8'); ?></p>
             </div>
             <div class="artifact-actions">
-                <a class="btn btn-outline-dark" href="<?php echo htmlspecialchars($backUrl, ENT_QUOTES, 'UTF-8'); ?>" onclick="if (window.history.length > 1) { event.preventDefault(); window.history.back(); }"><?php echo htmlspecialchars($backLabel, ENT_QUOTES, 'UTF-8'); ?></a>
+                <a class="btn btn-outline-dark" href="<?php echo htmlspecialchars($backContext['href'], ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($backLabel, ENT_QUOTES, 'UTF-8'); ?></a>
                 <a class="btn btn-primary" href="<?php echo htmlspecialchars($downloadUrl, ENT_QUOTES, 'UTF-8'); ?>">Download Original File</a>
                 <?php if ($showRawFileLink): ?>
                     <a class="btn btn-outline-secondary" href="<?php echo htmlspecialchars($inlineUrl, ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noreferrer">Open Raw File</a>

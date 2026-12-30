@@ -96,7 +96,6 @@ $interactiveLabEnabled = !empty($interactiveLab['enabled']) && !empty($interacti
 $interactiveLabPresets = $interactiveLabEnabled && !empty($interactiveLab['presets']) && is_array($interactiveLab['presets'])
     ? $interactiveLab['presets']
     : [];
-$interactiveLabFrameId = 'interactive-lab-' . trim((string) preg_replace('/[^a-z0-9]+/i', '-', (string) ($capstoneProject['key'] ?? 'capstone')), '-');
 $interactiveLabContext = !empty($interactiveLab['context']) && is_array($interactiveLab['context']) ? $interactiveLab['context'] : [];
 $interactiveLabInstructions = !empty($interactiveLab['instructions']) && is_array($interactiveLab['instructions']) ? $interactiveLab['instructions'] : [];
 $interactiveLabExpectations = !empty($interactiveLab['expectations']) && is_array($interactiveLab['expectations']) ? $interactiveLab['expectations'] : [];
@@ -113,6 +112,7 @@ $colabLaunchReady = !empty($colabConfig['launchUrl']);
 $previewNotebookHtml = $notebookPath !== null && project_artifact_exists($notebookPath)
     ? project_render_notebook_html($notebookPath)
     : null;
+$infographicPath = project_infographic_path($capstoneRoot);
 
 $heroImageCandidates = [
     project_first_matching_relative_path($capstoneRoot, ['infographic*.png', 'infographic*.jpg', 'infographic*.jpeg', 'infographic*.webp']),
@@ -129,12 +129,18 @@ foreach ($heroImageCandidates as $candidate) {
     }
 }
 
-$heroImagePath = $heroImageRelativePath !== null ? project_artifact_url($heroImageRelativePath) : 'assets/images/hero-placeholder.svg';
-$heroCaption = $heroImageRelativePath !== null
-    ? $capstoneProject['label'] . ' evidence visual.'
-    : $capstoneProject['label'] . ' placeholder image.';
-$heroTitle = $capstoneProject['label'] . ' Evidence Map';
-$heroImageAlt = $capstoneProject['label'] . ' evidence image';
+$heroImagePath = $heroImagePath ?? 'assets/images/hero-capstone-default.png';
+if (!isset($heroImagePath) || $heroImagePath === 'assets/images/hero-capstone-default.png') {
+    if (str_contains($capstoneRoot, 'Machine Learning Using Python')) {
+        $heroImagePath = 'assets/images/projects-portfolio-hero.png';
+    } elseif (str_contains($capstoneRoot, 'Deep Learning Specialization')) {
+        $heroImagePath = 'assets/images/incremental-capstone-hero.png';
+    }
+}
+$heroEyebrow = $heroEyebrow ?? 'Capstone Project';
+$heroTitle = $heroTitle ?? $capstoneProject['label'];
+$heroSubtitle = $heroSubtitle ?? (string) ($capstoneProject['summary'] ?? 'Requirement mapping, notebook evidence, outputs, and supporting artifacts collected in one guided page.');
+$heroImageAlt = $heroImageAlt ?? ($capstoneProject['label'] . ' technology hero image');
 require __DIR__ . '/../page-hero.php';
 
 $requirements = $requirementsPath !== null ? session_custom_parse_requirements($requirementsPath) : [];
@@ -154,6 +160,15 @@ foreach ($extraAssetLinks as $asset) {
         <p class="mb-1"><?php echo htmlspecialchars((string) $detail, ENT_QUOTES, 'UTF-8'); ?></p>
     <?php endforeach; ?>
 </section>
+
+<?php if ($infographicPath !== null): ?>
+    <?php echo project_render_infographic_section(
+        $infographicPath,
+        $capstoneProject['label'] . ' Infographic',
+        'This visual summary sits alongside the detailed walkthrough so the project can be understood quickly before drilling into the notebook, metrics, and exported artifacts.',
+        $artifactSectionReturnPath
+    ); ?>
+<?php endif; ?>
 
 <?php if ($projectPdfPath !== null): ?>
     <?php echo project_render_embedded_pdf_section(
@@ -216,7 +231,7 @@ foreach ($extraAssetLinks as $asset) {
                                         <p class="mb-3"><?php echo htmlspecialchars((string) ($artifact['summary'] ?? 'Open the staged artifact for this walkthrough section.'), ENT_QUOTES, 'UTF-8'); ?></p>
                                         <?php $path = (string) $artifact['path']; ?>
                                         <?php if (preg_match('/\.(png|jpe?g|webp|gif|svg)$/i', $path) === 1): ?>
-                                            <img class="img-fluid rounded border mb-3" src="<?php echo htmlspecialchars(project_artifact_url($path), ENT_QUOTES, 'UTF-8'); ?>" alt="<?php echo htmlspecialchars((string) ($artifact['label'] ?? basename($path)), ENT_QUOTES, 'UTF-8'); ?>">
+                                            <img class="img-fluid rounded border mb-3" src="<?php echo htmlspecialchars(project_artifact_url($path), ENT_QUOTES, 'UTF-8'); ?>" alt="<?php echo htmlspecialchars((string) ($artifact['label'] ?? basename($path)), ENT_QUOTES, 'UTF-8'); ?>" loading="lazy" decoding="async">
                                         <?php endif; ?>
                                         <div class="artifact-actions">
                                             <a class="btn btn-outline-dark" href="<?php echo htmlspecialchars(project_artifact_url($path, true, false, $artifactSectionReturnPath), ENT_QUOTES, 'UTF-8'); ?>">View</a>
@@ -257,6 +272,7 @@ foreach ($extraAssetLinks as $asset) {
 <section class="content-card p-4 p-lg-5 mb-4">
     <h2 class="section-title"><?php echo htmlspecialchars((string) ($interactiveLab['heading'] ?? 'Interactive Lab'), ENT_QUOTES, 'UTF-8'); ?></h2>
     <p><?php echo htmlspecialchars((string) ($interactiveLab['summary'] ?? 'Explore an interactive concept demo that supports this capstone.'), ENT_QUOTES, 'UTF-8'); ?></p>
+    <p class="text-muted">The external Playground is best on a wide screen. The preset descriptions and <a href="#notebook-evidence">project notebook</a> are available on this page.</p>
     <?php if ($interactiveLabContext !== [] || $interactiveLabInstructions !== [] || $interactiveLabExpectations !== []): ?>
         <div class="row g-3 mt-1 mb-3">
             <?php if ($interactiveLabContext !== []): ?>
@@ -308,8 +324,8 @@ foreach ($extraAssetLinks as $asset) {
                         <h3 class="h5"><?php echo htmlspecialchars((string) ($preset['label'] ?? 'Preset'), ENT_QUOTES, 'UTF-8'); ?></h3>
                         <p class="mb-3"><?php echo htmlspecialchars((string) ($preset['summary'] ?? 'Preloaded TensorFlow Playground state for this capstone.'), ENT_QUOTES, 'UTF-8'); ?></p>
                         <div class="artifact-actions mt-auto">
-                            <a class="btn js-interactive-lab-preset <?php echo $presetIndex === 0 ? 'btn-primary' : 'btn-outline-dark'; ?>" href="<?php echo htmlspecialchars($presetUrl, ENT_QUOTES, 'UTF-8'); ?>" target="<?php echo htmlspecialchars($interactiveLabFrameId, ENT_QUOTES, 'UTF-8'); ?>" data-frame="<?php echo htmlspecialchars($interactiveLabFrameId, ENT_QUOTES, 'UTF-8'); ?>" aria-pressed="<?php echo $presetIndex === 0 ? 'true' : 'false'; ?>">
-                                Load <?php echo htmlspecialchars((string) ($preset['label'] ?? 'Preset'), ENT_QUOTES, 'UTF-8'); ?>
+                            <a class="btn btn-outline-dark" href="<?php echo htmlspecialchars($presetUrl, ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noopener noreferrer">
+                                Open <?php echo htmlspecialchars((string) ($preset['label'] ?? 'Preset'), ENT_QUOTES, 'UTF-8'); ?> (new tab)
                             </a>
                         </div>
                     </div>
@@ -317,17 +333,6 @@ foreach ($extraAssetLinks as $asset) {
             <?php endforeach; ?>
         </div>
     <?php endif; ?>
-    <div class="interactive-lab-status mb-2" id="<?php echo htmlspecialchars($interactiveLabFrameId, ENT_QUOTES, 'UTF-8'); ?>-status" aria-live="polite">
-        Loaded preset: <?php echo htmlspecialchars((string) ($interactiveLabPresets[0]['label'] ?? 'Default preset'), ENT_QUOTES, 'UTF-8'); ?>
-    </div>
-    <p class="embed-orientation-hint mb-2">On mobile, swipe left/right to use the full TensorFlow embed. For the best experience, rotate your phone 90 degrees to landscape.</p>
-    <div class="interactive-lab-shell js-embed-scroll-shell" id="<?php echo htmlspecialchars($interactiveLabFrameId, ENT_QUOTES, 'UTF-8'); ?>-shell">
-        <iframe class="interactive-lab-frame" name="<?php echo htmlspecialchars($interactiveLabFrameId, ENT_QUOTES, 'UTF-8'); ?>" src="<?php echo htmlspecialchars((string) $interactiveLab['embedUrl'], ENT_QUOTES, 'UTF-8'); ?>" title="<?php echo htmlspecialchars($capstoneProject['label'] . ' Interactive Lab', ENT_QUOTES, 'UTF-8'); ?>" loading="lazy"></iframe>
-    </div>
-    <div class="embed-scroll-controls mt-2" aria-label="Embed horizontal scroll controls">
-        <button type="button" class="btn btn-outline-dark btn-sm js-embed-scroll" data-target="<?php echo htmlspecialchars($interactiveLabFrameId, ENT_QUOTES, 'UTF-8'); ?>-shell" data-direction="left">Scroll Left</button>
-        <button type="button" class="btn btn-outline-dark btn-sm js-embed-scroll" data-target="<?php echo htmlspecialchars($interactiveLabFrameId, ENT_QUOTES, 'UTF-8'); ?>-shell" data-direction="right">Scroll Right</button>
-    </div>
     <div class="artifact-actions mt-3">
         <?php if (!empty($interactiveLab['launchUrl'])): ?>
             <a class="btn btn-outline-dark" href="<?php echo htmlspecialchars((string) $interactiveLab['launchUrl'], ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noreferrer"><?php echo htmlspecialchars((string) ($interactiveLab['launchLabel'] ?? 'Open Interactive Lab'), ENT_QUOTES, 'UTF-8'); ?></a>
@@ -338,61 +343,11 @@ foreach ($extraAssetLinks as $asset) {
             <p class="mb-0"><?php echo htmlspecialchars((string) $interactiveLab['note'], ENT_QUOTES, 'UTF-8'); ?></p>
         </div>
     <?php endif; ?>
-    <script>
-    document.addEventListener('DOMContentLoaded', function () {
-        var frameName = '<?php echo htmlspecialchars($interactiveLabFrameId, ENT_QUOTES, 'UTF-8'); ?>';
-        var presetButtons = document.querySelectorAll('.js-interactive-lab-preset[data-frame="<?php echo htmlspecialchars($interactiveLabFrameId, ENT_QUOTES, 'UTF-8'); ?>"]');
-        var frame = document.querySelector('iframe[name="' + frameName + '"]');
-        var status = document.getElementById(frameName + '-status');
-        var scrollButtons = document.querySelectorAll('.js-embed-scroll[data-target="<?php echo htmlspecialchars($interactiveLabFrameId, ENT_QUOTES, 'UTF-8'); ?>-shell"]');
-        scrollButtons.forEach(function (button) {
-            button.addEventListener('click', function () {
-                var direction = button.getAttribute('data-direction') === 'left' ? -1 : 1;
-                var shell = document.getElementById('<?php echo htmlspecialchars($interactiveLabFrameId, ENT_QUOTES, 'UTF-8'); ?>-shell');
-                if (!shell) {
-                    return;
-                }
-                var step = Math.max(220, Math.floor(shell.clientWidth * 0.6));
-                shell.scrollBy({ left: step * direction, behavior: 'smooth' });
-            });
-        });
-        if (!presetButtons.length) {
-            return;
-        }
-        presetButtons.forEach(function (button) {
-            button.addEventListener('click', function (event) {
-                event.preventDefault();
-                presetButtons.forEach(function (otherButton) {
-                    otherButton.classList.remove('btn-primary');
-                    otherButton.classList.add('btn-outline-dark');
-                    otherButton.setAttribute('aria-pressed', 'false');
-                });
-                button.classList.remove('btn-outline-dark');
-                button.classList.add('btn-primary');
-                button.setAttribute('aria-pressed', 'true');
-
-                if (frame) {
-                    var presetUrl = button.getAttribute('href');
-                    // Force visible change for same-origin/hash transitions.
-                    frame.src = 'about:blank';
-                    window.setTimeout(function () {
-                        frame.src = presetUrl;
-                    }, 30);
-                }
-
-                if (status) {
-                    var label = button.textContent ? button.textContent.replace(/^\s*Load\s+/i, '').trim() : 'Preset';
-                    status.textContent = 'Loaded preset: ' + label;
-                }
-            });
-        });
-    });
-    </script>
 </section>
 <?php endif; ?>
 
-<section class="content-card p-4 p-lg-5 mb-4">
-    <h2 class="section-title">Colab Notebook</h2>
+<section id="notebook-evidence" class="content-card p-4 p-lg-5 mb-4" tabindex="-1" aria-labelledby="notebook-evidence-heading">
+    <h2 id="notebook-evidence-heading" class="section-title">Colab Notebook</h2>
     <p>This section provides the notebook preview, launch link, and project file links.</p>
     <p class="text-muted mb-0"><?php echo htmlspecialchars($publicDatasetRepoNote, ENT_QUOTES, 'UTF-8'); ?></p>
     <div class="row g-3 mt-1">
@@ -411,7 +366,7 @@ foreach ($extraAssetLinks as $asset) {
                     <div class="console-panel">
                         <span class="artifact-label mb-2">Embedded Notebook Preview</span>
                         <?php if ($previewNotebookHtml !== null): ?>
-                            <div class="console-notebook-preview"><?php echo $previewNotebookHtml; ?></div>
+                            <div class="console-notebook-preview" role="region" aria-label="Notebook preview" tabindex="0"><?php echo $previewNotebookHtml; ?></div>
                         <?php else: ?>
                             <div class="console-placeholder">The notebook preview is not available for this capstone.</div>
                         <?php endif; ?>

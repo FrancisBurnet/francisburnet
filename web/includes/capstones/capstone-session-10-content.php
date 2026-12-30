@@ -18,6 +18,12 @@ $capstoneExportSummaryData = is_array($capstoneExportSummaryData) ? $capstoneExp
 $bestModel = (string) ($summaryData['best_model']['model'] ?? 'Best model');
 $capstoneExportAccuracy = (float) ($capstoneExportSummaryData['test_accuracy'] ?? $summaryData['best_model']['test_accuracy'] ?? 0.0);
 
+$heroImagePath = 'assets/images/face-mask-detection-hero.png';
+$heroEyebrow = 'Deep Learning';
+$heroTitle = 'Capstone 10';
+$heroSubtitle = 'Three-class face mask detection with transfer-learning model comparison, saved prediction evidence, and live browser demo support.';
+$heroImageAlt = 'Face mask detection scene with computer vision overlays and three-class classification cues';
+
 $capstoneScopeIntro = 'Capstone 10 converts the copied face-mask transfer-learning assignment into an executed TensorFlow workflow with generated train/test folders, training histories, model comparison, and saved prediction examples.';
 $capstoneScopeDetails = [
     'Primary staged source folders: data/with_mask, data/without_mask, and data/mask_worn_incorrect (labelled mask_weared_incorrect in the original source archive).',
@@ -86,7 +92,7 @@ $verificationFlow = [
 
 $verificationInputs = [
     ['label' => 'Notebook File', 'url' => project_artifact_absolute_url($notebookPath, false, true), 'note' => 'Executed Session 10 transfer-learning notebook.'],
-    ['label' => 'Source ZIP', 'url' => project_artifact_absolute_url($capstoneRoot . '/Face_mask_detection.zip', false, true), 'note' => 'Original staged ZIP archive for the face-mask images.'],
+    ['label' => 'Dataset Credits', 'url' => project_artifact_absolute_url($capstoneRoot . '/requirements/DATASET_CREDITS.md', true, false), 'note' => 'Upstream image sources, class counts, and attribution for the course dataset.'],
     ['label' => 'Split Manifest JSON', 'url' => project_artifact_absolute_url($capstoneRoot . '/outputs/session_10_split_manifest.json', false, true), 'note' => 'Generated train/test split manifest based on the staged source images.'],
     ['label' => 'Summary JSON', 'url' => project_artifact_absolute_url($summaryPath, false, true), 'note' => 'Structured summary of mismatch notes, model results, and best-model evidence.'],
 ];
@@ -112,14 +118,12 @@ $teachableMachineHostedModelUrl = '/assets/models/session-10-tm/';
 $capstoneModelUrl = '/assets/models/session-10-capstone-resnet50/';
 $teachableMachineDemoEmbedUrl = $teachableMachineDemoUrl . '?' . http_build_query([
     'engine' => 'tm',
-    'frameId' => 'session10-demo-frame-tm',
     'model' => $teachableMachineHostedModelUrl,
     'eyebrow' => 'Teachable Machine',
     'title' => 'Teachable Machine Demo',
 ], '', '&', PHP_QUERY_RFC3986);
 $capstoneDemoEmbedUrl = $teachableMachineDemoUrl . '?' . http_build_query([
     'engine' => 'capstone',
-    'frameId' => 'session10-demo-frame-capstone',
     'model' => $capstoneModelUrl,
     'eyebrow' => 'Our Model',
     'title' => 'Capstone ResNet50 Demo',
@@ -127,35 +131,31 @@ $capstoneDemoEmbedUrl = $teachableMachineDemoUrl . '?' . http_build_query([
 ?>
 <section class="content-card p-4 p-lg-5 mb-4">
     <h2 class="section-title">Live Mask Detection Demo</h2>
-    <p>This section keeps both browser demos visible at once so visitors can compare the hosted Teachable Machine version against the exported Session 10 capstone model using the same sample images, uploads, and optional webcam flow.</p>
+    <p>Compare Teachable Machine and the Session 10 ResNet50 export using the same sample images, uploads, or camera input.</p>
     <div class="row g-3 align-items-start mb-3">
         <div class="col-xl-6">
-            <div class="interactive-lab-shell h-100">
-                <div class="lab-header">
-                    <span class="artifact-label">Teachable Machine</span>
-                    <p class="mb-0">Hosted browser model for the lightweight comparison path.</p>
-                </div>
-                <iframe id="session10-demo-frame-tm" data-session10-demo-frame class="teachable-machine-frame teachable-machine-frame--demo" src="<?php echo htmlspecialchars($teachableMachineDemoEmbedUrl, ENT_QUOTES, 'UTF-8'); ?>" title="Session 10 Teachable Machine Demo" loading="lazy" allow="camera; microphone; autoplay" scrolling="no"></iframe>
-            </div>
-            <div class="artifact-card p-3 mt-3 h-100">
+            <details class="artifact-card live-demo-section" data-demo-disclosure>
+                <summary class="fw-semibold">Run Teachable Machine</summary>
+                <iframe data-auto-height-frame class="live-demo-frame mt-2" data-src="<?php echo htmlspecialchars($teachableMachineDemoEmbedUrl, ENT_QUOTES, 'UTF-8'); ?>" title="Session 10 Teachable Machine Demo" allow="camera 'self'"></iframe>
+                <noscript><a href="<?php echo htmlspecialchars($teachableMachineDemoEmbedUrl, ENT_QUOTES, 'UTF-8'); ?>">Open Teachable Machine demo</a></noscript>
+            </details>
+            <div class="artifact-card p-3 mt-3">
                 <span class="artifact-label mb-2">Comparison Card</span>
                 <h3 class="h5">Teachable Machine Model</h3>
                 <p class="mb-3">This version stays online as the fast hosted benchmark. It remains useful because the sample gallery, uploads, and webcam flow are already tuned for a low-friction public interaction.</p>
                 <div class="artifact-actions">
-                    <a class="btn btn-primary" href="<?php echo htmlspecialchars($teachableMachineHostedModelUrl, ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noreferrer">Open Hosted Model</a>
+                    <a class="btn btn-primary" href="<?php echo htmlspecialchars($teachableMachineHostedModelUrl . 'model.json', ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noreferrer">View Model Manifest (JSON)</a>
                     <a class="btn btn-outline-dark" href="<?php echo htmlspecialchars($teachableMachineProjectUrl, ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noreferrer">Open Trainer Workspace</a>
                 </div>
             </div>
         </div>
         <div class="col-xl-6">
-            <div class="interactive-lab-shell h-100">
-                <div class="lab-header">
-                    <span class="artifact-label">Capstone Export</span>
-                    <p class="mb-0">Actual Session 10 ResNet50 weights exported for in-browser comparison.</p>
-                </div>
-                <iframe id="session10-demo-frame-capstone" data-session10-demo-frame class="teachable-machine-frame teachable-machine-frame--demo" src="<?php echo htmlspecialchars($capstoneDemoEmbedUrl, ENT_QUOTES, 'UTF-8'); ?>" title="Session 10 Capstone ResNet50 Demo" loading="lazy" allow="camera; microphone; autoplay" scrolling="no"></iframe>
-            </div>
-            <div class="artifact-card p-3 mt-3 h-100">
+            <details class="artifact-card live-demo-section" data-demo-disclosure>
+                <summary class="fw-semibold">Run ResNet50</summary>
+                <iframe data-auto-height-frame class="live-demo-frame mt-2" data-src="<?php echo htmlspecialchars($capstoneDemoEmbedUrl, ENT_QUOTES, 'UTF-8'); ?>" title="Session 10 Capstone ResNet50 Demo" allow="camera 'self'"></iframe>
+                <noscript><a href="<?php echo htmlspecialchars($capstoneDemoEmbedUrl, ENT_QUOTES, 'UTF-8'); ?>">Open ResNet50 demo</a></noscript>
+            </details>
+            <div class="artifact-card p-3 mt-3">
                 <span class="artifact-label mb-2">Our Model</span>
                 <h3 class="h5"><?php echo htmlspecialchars($bestModel, ENT_QUOTES, 'UTF-8'); ?> Browser Export</h3>
                 <p class="mb-3">This panel uses the actual Session 10 ResNet50 transfer-learning export. The current browser-ready checkpoint tested at <?php echo htmlspecialchars((string) round($capstoneExportAccuracy, 4), ENT_QUOTES, 'UTF-8'); ?>, so visitors can compare the hosted model against the capstone weights directly on the same page.</p>
@@ -192,55 +192,4 @@ $capstoneDemoEmbedUrl = $teachableMachineDemoUrl . '?' . http_build_query([
         </div>
     </div>
 </section>
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-    var iframes = Array.prototype.slice.call(document.querySelectorAll('[data-session10-demo-frame]'));
-    if (!iframes.length) {
-        return;
-    }
-
-    function setHeight(iframe, height) {
-        if (!height || Number.isNaN(height)) {
-            return;
-        }
-        iframe.style.height = Math.max(480, Math.ceil(height)) + 'px';
-    }
-
-    function resizeFromIframeDocument(iframe) {
-        try {
-            var doc = iframe.contentDocument || iframe.contentWindow.document;
-            if (!doc) {
-                return;
-            }
-            var nextHeight = Math.max(
-                doc.body ? doc.body.scrollHeight : 0,
-                doc.documentElement ? doc.documentElement.scrollHeight : 0
-            );
-            setHeight(iframe, nextHeight);
-        } catch (error) {
-            // Cross-document access is not expected here, but ignore if it happens.
-        }
-    }
-
-    iframes.forEach(function (iframe) {
-        iframe.addEventListener('load', function () {
-            resizeFromIframeDocument(iframe);
-            window.setTimeout(function () { resizeFromIframeDocument(iframe); }, 200);
-            window.setTimeout(function () { resizeFromIframeDocument(iframe); }, 800);
-        });
-    });
-
-    window.addEventListener('resize', function () {
-        iframes.forEach(resizeFromIframeDocument);
-    });
-    window.addEventListener('message', function (event) {
-        if (!event.data || event.data.type !== 'session10-demo-height') {
-            return;
-        }
-        var targetIframe = iframes.find(function (iframe) {
-            return iframe.id === event.data.frameId;
-        }) || iframes[0];
-        setHeight(targetIframe, Number(event.data.height));
-    });
-});
-</script>
+<script src="assets/js/demo-frame.js" defer></script>

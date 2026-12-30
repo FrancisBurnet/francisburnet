@@ -75,7 +75,7 @@ $verificationFlow = [
 
 $verificationInputs = [
     ['label' => 'Notebook File', 'url' => project_artifact_absolute_url($notebookPath, false, true), 'note' => 'Executed Session 11 CNN-LSTM notebook.'],
-    ['label' => 'Source Workbook', 'url' => project_artifact_absolute_url($capstoneRoot . '/GrammarandProductReviews.xlsx', false, true), 'note' => 'Original staged workbook source file.'],
+    ['label' => 'Source Workbook on GitHub', 'url' => $githubNotebookBaseUrl . str_replace('%2F', '/', rawurlencode($capstoneRoot . '/GrammarandProductReviews.xlsx')), 'note' => 'Original XLSX workbook. The converted CSV is also available below.'],
     ['label' => 'Converted CSV', 'url' => project_artifact_absolute_url($capstoneRoot . '/outputs/GrammarandProductReviews_converted.csv', false, true), 'note' => 'Converted CSV created by the executed notebook.'],
     ['label' => 'Summary JSON', 'url' => project_artifact_absolute_url($summaryPath, false, true), 'note' => 'Structured summary of target distribution and test metrics.'],
 ];

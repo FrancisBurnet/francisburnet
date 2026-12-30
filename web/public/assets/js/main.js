@@ -1,47 +1,32 @@
 document.addEventListener('DOMContentLoaded', () => {
-    const chartCanvas = document.getElementById('demoChart');
+    document.querySelectorAll('a[target="_blank"]').forEach((link) => {
+        const existingRel = (link.getAttribute('rel') || '')
+            .split(/\s+/)
+            .filter(Boolean);
+        const relValues = new Set(existingRel);
+        relValues.add('noopener');
+        relValues.add('noreferrer');
+        link.setAttribute('rel', Array.from(relValues).join(' '));
+    });
 
-    if (!chartCanvas) {
-        return;
+    const mainContent = document.getElementById('main-content');
+    if (mainContent && !mainContent.hasAttribute('tabindex')) {
+        mainContent.setAttribute('tabindex', '-1');
     }
 
-    // Demo chart while API integration is wired for each capstone.
-    const labels = ['Baseline', 'Model A', 'Model B', 'Best'];
-    const maeData = [1230, 980, 865, 810];
+    const navigation = document.querySelector('.nav-shell.sticky-top');
+    if (navigation) {
+        document.addEventListener('focusin', ({ target }) => {
+            if (!target.matches(':focus-visible') || !target.closest('main, footer')) return;
 
-    new Chart(chartCanvas, {
-        type: 'bar',
-        data: {
-            labels,
-            datasets: [
-                {
-                    label: 'MAE (USD)',
-                    data: maeData,
-                    backgroundColor: ['#0b3c5d', '#328cc1', '#d9b310', '#16a34a'],
-                    borderRadius: 8,
-                },
-            ],
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-                legend: {
-                    display: false,
-                },
-                title: {
-                    display: true,
-                    text: 'Sample Capstone Metrics Preview',
-                },
-            },
-            scales: {
-                y: {
-                    title: {
-                        display: true,
-                        text: 'MAE (USD)',
-                    },
-                },
-            },
-        },
-    });
+            // The browser may scroll after dispatching focus. Measure the final position.
+            requestAnimationFrame(() => {
+                if (document.activeElement !== target || getComputedStyle(navigation).position !== 'sticky') return;
+                const nav = navigation.getBoundingClientRect();
+                const item = target.getBoundingClientRect();
+                if (nav.top > 1 || nav.bottom >= window.innerHeight || item.top >= nav.bottom + 6) return;
+                window.scrollBy({ top: item.top - nav.bottom - 6, behavior: 'instant' });
+            });
+        });
+    }
 });

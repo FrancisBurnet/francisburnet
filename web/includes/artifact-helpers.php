@@ -188,7 +188,8 @@ function project_collect_screenshot_artifacts(string $capstoneRoot): array
 
 function project_dataset_patterns(): array
 {
-    return ['*.csv', '*.xlsx', '*.xls', '*.zip', '*.npz'];
+    // Offer only public dataset formats accepted by the artifact route.
+    return ['*.csv'];
 }
 
 function project_dataset_label(string $relativePath): string
@@ -241,6 +242,14 @@ function project_screenshot_manifest_path(string $capstoneRoot): ?string
     return project_artifact_exists($manifestPath) ? $manifestPath : null;
 }
 
+function project_infographic_path(string $capstoneRoot): ?string
+{
+    return project_first_matching_relative_path(
+        $capstoneRoot,
+        ['infographic*.png', 'infographic*.jpg', 'infographic*.jpeg', 'infographic*.webp', 'infographic*.svg']
+    );
+}
+
 function project_inline_markup(string $text): string
 {
     $escaped = htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
@@ -248,7 +257,7 @@ function project_inline_markup(string $text): string
     return (string) preg_replace('/`([^`]+)`/', '<code>$1</code>', $escaped);
 }
 
-function project_render_markdown_lines(array $lines): string
+function project_render_markdown_lines(array $lines, int $headingOffset = 0): string
 {
     $html = [];
     $inList = false;
@@ -269,7 +278,7 @@ function project_render_markdown_lines(array $lines): string
                 $inList = false;
             }
 
-            $level = strlen($matches[1]);
+            $level = min(6, strlen($matches[1]) + $headingOffset);
             $html[] = sprintf('<h%d>%s</h%d>', $level, project_inline_markup($matches[2]), $level);
             continue;
         }
@@ -332,7 +341,7 @@ function project_render_notebook_html(string $relativePath): ?string
 
                 <?php if ($cellType === 'markdown'): ?>
                     <div class="notebook-markdown">
-                        <?php echo project_render_markdown_lines($sourceLines); ?>
+                        <?php echo project_render_markdown_lines($sourceLines, 2); ?>
                     </div>
                 <?php else: ?>
                     <div class="viewer notebook-code"><pre><?php echo htmlspecialchars($sourceText, ENT_QUOTES, 'UTF-8'); ?></pre></div>
@@ -401,6 +410,53 @@ function project_render_embedded_pdf_section(
     return (string) ob_get_clean();
 }
 
+function project_render_infographic_section(
+    string $infographicPath,
+    string $title = 'Project Infographic',
+    string $summary = 'This infographic provides a quick visual summary of the project scope, workflow, and outputs.',
+    ?string $returnPath = null
+): string {
+    if (!project_artifact_exists($infographicPath)) {
+        return '';
+    }
+
+    $viewUrl = project_artifact_url($infographicPath, true, false, $returnPath);
+    $downloadUrl = project_artifact_url($infographicPath, false, true);
+    $preview = null;
+    if (preg_match('/\A(infographic_capstone_\d+)\.png\z/', basename($infographicPath), $match) === 1) {
+        $path = 'assets/images/capstone-infographics/' . $match[1] . '-960.webp';
+        if (is_file(__DIR__ . '/../public/' . $path) || is_file(__DIR__ . '/../httpdocs/' . $path)) {
+            $preview = $path;
+        }
+    }
+
+    ob_start();
+    ?>
+    <section class="content-card p-4 p-lg-5 mb-4">
+        <h2 class="section-title"><?php echo htmlspecialchars($title, ENT_QUOTES, 'UTF-8'); ?></h2>
+        <p><?php echo htmlspecialchars($summary, ENT_QUOTES, 'UTF-8'); ?></p>
+        <div class="artifact-card p-3 mt-3">
+            <?php if ($preview !== null): ?>
+                <img
+                    class="img-fluid rounded border mb-3"
+                    src="<?php echo htmlspecialchars($preview, ENT_QUOTES, 'UTF-8'); ?>"
+                    width="960" height="536"
+                    alt="<?php echo htmlspecialchars($title, ENT_QUOTES, 'UTF-8'); ?>"
+                    loading="lazy"
+                    decoding="async"
+                >
+            <?php endif; ?>
+            <div class="artifact-actions">
+                <a class="btn btn-outline-dark" href="<?php echo htmlspecialchars($viewUrl, ENT_QUOTES, 'UTF-8'); ?>">View Full-Size Infographic</a>
+                <a class="btn btn-primary" href="<?php echo htmlspecialchars($downloadUrl, ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noreferrer">Download Original Infographic</a>
+            </div>
+        </div>
+    </section>
+    <?php
+
+    return (string) ob_get_clean();
+}
+
 function build_capstone_artifact_links(array $capstoneProject): array
 {
     $capstoneRoot = capstone_relative_root($capstoneProject);
@@ -444,6 +500,16 @@ function build_capstone_artifact_links(array $capstoneProject): array
             'summary' => project_dataset_summary($datasetPath),
             'viewHref' => project_artifact_url($datasetPath, true, false, $artifactSectionReturnPath),
             'downloadHref' => project_artifact_url($datasetPath, false, true),
+        ];
+    }
+
+    $infographicPath = project_infographic_path($capstoneRoot);
+    if ($infographicPath) {
+        $links[] = [
+            'label' => 'Project Infographic',
+            'summary' => 'Open the infographic summary that visually explains this capstone.',
+            'viewHref' => project_artifact_url($infographicPath, true, false, $artifactSectionReturnPath),
+            'downloadHref' => project_artifact_url($infographicPath, false, true),
         ];
     }
 

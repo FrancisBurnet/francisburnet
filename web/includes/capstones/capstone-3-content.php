@@ -55,12 +55,12 @@ if (!empty($colabConfig['publicNotebookSourceUrl'])) {
     ];
 }
 
-if ($infographicAvailable) {
-    $heroImagePath = project_artifact_url($infographicPath);
-    $heroTitle = 'Capstone 3 Infographic';
-    $heroImageAlt = 'Capstone 3 infographic';
-    require __DIR__ . '/../page-hero.php';
-}
+$heroImagePath = 'assets/images/hero-capstone-default.png';
+$heroEyebrow = 'Applied Data Science';
+$heroTitle = 'Capstone 3';
+$heroSubtitle = 'Categorical analysis, pivot tables, grouped reporting, and healthcare-usage insights built from the updated NSMES handoff dataset.';
+$heroImageAlt = 'Modern AI engineering workspace hero image for Capstone 3';
+require __DIR__ . '/../page-hero.php';
 
 $assetLinks = [
     [
@@ -103,6 +103,15 @@ if ($infographicAvailable) {
         'viewHref' => project_artifact_url($infographicPath, true, false, $artifactSectionReturnPath),
         'downloadHref' => project_artifact_url($infographicPath, false, true),
     ];
+}
+
+if ($infographicAvailable) {
+    echo project_render_infographic_section(
+        $infographicPath,
+        'Capstone 3 Infographic',
+        'This infographic gives a quick visual explanation of the Capstone 3 analysis before the detailed tables, notebook sections, and screenshot evidence below.',
+        $artifactSectionReturnPath
+    );
 }
 
 $requirements = [
@@ -363,7 +372,7 @@ $screenshotArtifacts = [
                     <div class="console-panel">
                         <span class="artifact-label mb-2">Embedded Notebook Preview</span>
                         <?php if ($previewNotebookHtml !== null): ?>
-                            <div class="console-notebook-preview">
+                            <div class="console-notebook-preview" role="region" aria-label="Notebook preview" tabindex="0">
                                 <?php echo $previewNotebookHtml; ?>
                             </div>
                         <?php else: ?>

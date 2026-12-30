@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Automating Port Operations Detector</title>
+    <meta name="robots" content="noindex, follow">
     <style>
         :root {
             --bg: #f4f7fb;
@@ -92,6 +93,11 @@
             color: var(--brand);
         }
 
+        button:focus-visible {
+            outline: 3px solid var(--brand);
+            outline-offset: 3px;
+        }
+
         button:disabled {
             opacity: 0.5;
             cursor: not-allowed;
@@ -147,14 +153,17 @@
         }
 
         #viewer {
-            display: flex;
-            align-items: center;
-            justify-content: center;
+            display: grid;
+            place-items: center;
             min-height: 280px;
             border-radius: 12px;
             border: 1px solid var(--line);
             background: #fff;
             overflow: hidden;
+        }
+
+        #viewer > * {
+            grid-area: 1 / 1;
         }
 
         #viewer canvas,
@@ -176,6 +185,7 @@
 
         .result-head {
             display: flex;
+            flex-wrap: wrap;
             align-items: flex-start;
             justify-content: space-between;
             gap: 0.75rem;
@@ -341,11 +351,12 @@
     </style>
 </head>
 <body>
-<div class="shell">
+<main class="shell">
     <div class="card">
         <span id="eyebrow" class="eyebrow">Live Demo</span>
         <h1 id="demoTitle">Automating Port Operations Detector</h1>
         <p id="demoDescription">Test the published transfer-learning vessel classifier with built-in dataset samples, your own uploaded image, or a live webcam/video feed.</p>
+        <p>Selected files and camera frames stay in your browser.</p>
 
         <div class="controls">
             <button id="uploadBtn" type="button">Upload Image</button>
@@ -356,7 +367,7 @@
             <input id="videoInput" type="file" accept="video/*" hidden>
         </div>
 
-        <div id="status" class="status">Loading the vessel model and preparing the default sample...</div>
+        <div id="status" class="status" role="status" aria-atomic="true">Loading the vessel model and preparing the default sample...</div>
         <div class="disclosure"><strong>Inference note:</strong> this demo uses only the pixels from the selected sample, uploaded image, or live frame. The neutral sample IDs are not passed into the model.</div>
 
         <div class="stage">
@@ -386,13 +397,17 @@
             <div id="sampleGrid" class="sample-grid"></div>
         </div>
     </div>
-</div>
+</main>
 
-<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
+<script src="../js/demo-camera.js?v=2"></script>
+<script src="../js/demo-input.js"></script>
+<script src="../js/demo-model-cache.js"></script>
 <script>
     const params = new URLSearchParams(window.location.search);
     const frameId = params.get('frameId') || '';
     const modelBaseUrl = '/assets/models/automating-port-operations-transfer/';
+    const modelRevision = 'b350c17a3f6e';
     const sampleRevision = '20260520b';
     const sampleImages = [
         { id: 'v01', label: 'Reference Sample 01', note: 'Built-in vessel image', src: '/vessel-sample.php?id=v01&rev=' + sampleRevision },
@@ -408,8 +423,9 @@
 
     let model = null;
     let modelMetadata = null;
-    let activeStream = null;
+    let cameraRequest = null;
     let activeElement = null;
+    let activeVideoUrl = null;
     let isRunning = false;
     let loopBusy = false;
 
@@ -458,7 +474,9 @@
 
     function setActiveSample(sourceUrl) {
         document.querySelectorAll('.sample-card').forEach((card) => {
-            card.classList.toggle('active', card.getAttribute('data-src') === sourceUrl);
+            const active = card.getAttribute('data-src') === sourceUrl;
+            card.classList.toggle('active', active);
+            card.setAttribute('aria-pressed', String(active));
         });
     }
 
@@ -512,29 +530,23 @@
         notifyParentHeight();
     }
 
-    function normalizeModelBaseUrl(modelUrl) {
-        return modelUrl.endsWith('/') ? modelUrl : modelUrl + '/';
-    }
-
-    async function ensureModelLoaded() {
-        if (model && modelMetadata) {
-            return;
-        }
-
+    const ensureModelLoaded = retryableDemoLoader(async () => {
+        if (typeof tf === 'undefined') throw new Error('The browser inference library did not load. Reload this page to retry.');
         renderWaiting('Loading the published vessel model...');
 
-        const versionTag = String(Date.now());
-        const metadataUrl = normalizeModelBaseUrl(modelBaseUrl) + 'metadata.json?v=' + versionTag;
-        const modelUrl = normalizeModelBaseUrl(modelBaseUrl) + 'model.json?v=' + versionTag;
-        const metadataResponse = await fetch(metadataUrl, { cache: 'no-store' });
+        const metadataUrl = modelBaseUrl + 'metadata.json';
+        const modelUrl = modelBaseUrl + 'model.json?v=' + modelRevision;
+        const metadataResponse = await fetch(metadataUrl);
         if (!metadataResponse.ok) {
             throw new Error('The vessel model metadata could not be loaded.');
         }
 
         modelMetadata = await metadataResponse.json();
-        model = await tf.loadLayersModel(modelUrl, { onProgress: null });
+        const weights = cachedDemoWeights(modelBaseUrl, modelRevision);
+        model = await tf.loadLayersModel(modelUrl, weights.options);
+        weights.pruneOldVersions().catch(() => {});
         renderWaiting('Model ready. Choose a sample, upload an image, or start the webcam.');
-    }
+    });
 
     function buildMultiViewInputTensor(element) {
         const imageSize = Array.isArray(modelMetadata && modelMetadata.imageSize) ? modelMetadata.imageSize : [224, 224];
@@ -567,130 +579,154 @@
 
     async function predictAndRender(element, statusMessage) {
         const prediction = await predictElement(element);
+        if (activeElement !== element) return;
         renderPredictions(prediction);
-        statusEl.textContent = statusMessage;
+        statusEl.textContent = statusMessage + ' ' + laneStatusEl.textContent;
     }
 
     function stopLiveInput() {
+        cameraRequest?.abort();
+        cameraRequest = null;
         isRunning = false;
         startBtn.disabled = false;
         stopBtn.disabled = true;
+        loopBusy = false;
 
         if (activeElement && activeElement.tagName === 'VIDEO') {
             activeElement.pause();
+            activeElement.srcObject = null;
             activeElement.removeAttribute('src');
             activeElement.load();
         }
 
-        if (activeStream) {
-            activeStream.getTracks().forEach((track) => track.stop());
-            activeStream = null;
+        if (activeVideoUrl) {
+            URL.revokeObjectURL(activeVideoUrl);
+            activeVideoUrl = null;
+        }
+
+        activeElement = null;
+    }
+
+
+    async function predictStillImage(src, alt, selectedSample, statusMessage, errorPrefix) {
+        stopLiveInput();
+        setActiveSample(selectedSample);
+        clearViewer();
+
+        const image = new Image();
+        image.alt = alt;
+        activeElement = image;
+        renderWaiting('Waiting for a prediction.');
+        statusEl.textContent = 'Preparing ' + alt + '...';
+        try {
+            await loadDemoImage(image, src);
+            if (activeElement !== image) return;
+            viewer.appendChild(image);
+        } catch (error) {
+            if (activeElement !== image) return;
+            const message = errorPrefix + ': ' + error.message;
+            renderError(message);
+            statusEl.textContent = message;
+            return;
+        }
+        try {
+            await predictAndRender(image, statusMessage);
+        } catch (error) {
+            if (activeElement !== image) return;
+            const message = 'Could not complete the prediction: ' + (error.message || String(error)) + ' Choose the input again to retry.';
+            renderError(message);
+            statusEl.textContent = message;
         }
     }
 
     async function predictFromSample(sample) {
-        stopLiveInput();
-        setActiveSample(sample.src);
-        clearViewer();
-
-        const image = new Image();
-        image.alt = sample.label;
-
-        await new Promise((resolve, reject) => {
-            image.onload = resolve;
-            image.onerror = reject;
-            image.src = sample.src;
-        });
-
-        viewer.appendChild(image);
-        activeElement = image;
-        await predictAndRender(image, 'Prediction complete for built-in sample ' + sample.id.toUpperCase() + '.');
-        notifyParentHeight();
+        await predictStillImage(sample.src, sample.label, sample.src, 'Prediction complete for built-in sample ' + sample.id.toUpperCase() + '.', 'Could not load sample image');
     }
 
     async function predictFromUploadedImage(file) {
-        if (!file) {
-            return;
-        }
-
-        stopLiveInput();
-        setActiveSample('');
-        clearViewer();
-
+        if (!file) return;
         const objectUrl = URL.createObjectURL(file);
-        const image = new Image();
-        image.alt = 'Uploaded vessel image';
-
         try {
-            await new Promise((resolve, reject) => {
-                image.onload = resolve;
-                image.onerror = reject;
-                image.src = objectUrl;
-            });
-
-            viewer.appendChild(image);
-            activeElement = image;
-            await predictAndRender(image, 'Prediction complete for the uploaded vessel image.');
-            notifyParentHeight();
+            await predictStillImage(objectUrl, 'Uploaded vessel image', '', 'Prediction complete for the uploaded vessel image.', 'Could not run uploaded image inference');
         } finally {
             URL.revokeObjectURL(objectUrl);
         }
     }
 
-    async function loopVideoPredictions(videoElement, statusMessage) {
+    async function loopVideoPredictions(videoElement) {
         if (!isRunning || activeElement !== videoElement) {
             return;
         }
 
         if (loopBusy || videoElement.paused || videoElement.ended || videoElement.readyState < 2) {
-            window.requestAnimationFrame(() => loopVideoPredictions(videoElement, statusMessage));
+            window.requestAnimationFrame(() => loopVideoPredictions(videoElement));
             return;
         }
 
         loopBusy = true;
         try {
             const prediction = await predictElement(videoElement);
+            if (!isRunning || activeElement !== videoElement) return;
             renderPredictions(prediction);
-            statusEl.textContent = statusMessage;
         } catch (error) {
+            if (activeElement !== videoElement) return;
             renderError(error && error.message ? error.message : String(error));
+            statusEl.textContent = 'Video inference stopped: ' + laneStatusEl.textContent;
             stopLiveInput();
         } finally {
-            loopBusy = false;
+            if (activeElement === videoElement) loopBusy = false;
         }
 
-        window.requestAnimationFrame(() => loopVideoPredictions(videoElement, statusMessage));
+        window.requestAnimationFrame(() => loopVideoPredictions(videoElement));
     }
 
     async function startWebcam() {
         stopLiveInput();
-        setActiveSample('');
         clearViewer();
+        setActiveSample('');
 
+        const request = new AbortController();
+        cameraRequest = request;
+        startBtn.disabled = true;
+        stopBtn.disabled = false;
+        renderWaiting('Waiting for a camera frame.');
+        statusEl.textContent = 'Requesting camera permission...';
+        let cameraOpened = false;
         try {
-            await ensureModelLoaded();
-            statusEl.textContent = 'Requesting webcam permission...';
-            const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
             const video = document.createElement('video');
-            video.autoplay = true;
             video.muted = true;
+            video.defaultMuted = true;
             video.playsInline = true;
-            video.srcObject = stream;
-            await video.play();
-
-            activeStream = stream;
+            video.setAttribute('aria-label', 'Live camera preview');
             activeElement = video;
             viewer.appendChild(video);
+            const stream = await openDemoCamera(video, 'environment', request.signal);
+            if (!stream) return;
+            cameraOpened = true;
+            stream.getVideoTracks().forEach((track) => track.addEventListener('ended', () => {
+                if (cameraRequest !== request) return;
+                stopLiveInput();
+                clearViewer();
+                renderWaiting('No live prediction.');
+                statusEl.textContent = 'Camera disconnected. Try a built-in sample or upload.';
+            }, { once: true }));
+            statusEl.textContent = 'Preparing the vessel model for the camera...';
+            await ensureModelLoaded();
+            if (request.signal.aborted) return;
             isRunning = true;
-            startBtn.disabled = true;
-            stopBtn.disabled = false;
             statusEl.textContent = 'Live webcam inference running.';
             notifyParentHeight();
-            window.requestAnimationFrame(() => loopVideoPredictions(video, 'Live webcam inference running.'));
+            window.requestAnimationFrame(() => loopVideoPredictions(video));
         } catch (error) {
-            const errorText = error && error.message ? error.message : String(error);
-            renderError('Could not start the webcam: ' + errorText);
-            statusEl.textContent = 'Could not start the webcam: ' + errorText;
+            if (request.signal.aborted) return;
+            stopLiveInput();
+            clearViewer();
+            const message = cameraOpened
+                ? 'The camera connected, but the model could not load. Try the camera again or choose a sample to retry.'
+                : demoCameraErrorMessage(error);
+            renderError(message);
+            statusEl.textContent = message;
+            if (document.activeElement === document.body) startBtn.focus();
         }
     }
 
@@ -703,37 +739,35 @@
         setActiveSample('');
         clearViewer();
 
+        const video = document.createElement('video');
+        activeElement = video;
+        startBtn.disabled = true;
+        stopBtn.disabled = false;
+        statusEl.textContent = 'Preparing uploaded video...';
         try {
             await ensureModelLoaded();
-            const objectUrl = URL.createObjectURL(file);
-            const video = document.createElement('video');
+            if (activeElement !== video) return;
+            activeVideoUrl = URL.createObjectURL(file);
             video.controls = true;
-            video.autoplay = true;
             video.muted = true;
-            video.loop = true;
             video.playsInline = true;
-            video.src = objectUrl;
-
-            await new Promise((resolve, reject) => {
-                video.onloadeddata = resolve;
-                video.onerror = reject;
-            });
-            await video.play();
-
-            activeElement = video;
+            video.src = activeVideoUrl;
             viewer.appendChild(video);
+            await video.play();
+            if (activeElement !== video) return;
             isRunning = true;
-            startBtn.disabled = true;
-            stopBtn.disabled = false;
             statusEl.textContent = 'Uploaded video inference running.';
             notifyParentHeight();
-            window.requestAnimationFrame(() => loopVideoPredictions(video, 'Uploaded video inference running.'));
+            window.requestAnimationFrame(() => loopVideoPredictions(video));
 
             video.addEventListener('ended', () => {
+                if (activeElement !== video) return;
                 stopLiveInput();
-                statusEl.textContent = 'Uploaded video finished. Choose a sample, upload another input, or restart live capture.';
+                statusEl.textContent = 'Uploaded video finished. ' + laneStatusEl.textContent;
             }, { once: true });
         } catch (error) {
+            if (activeElement !== video) return;
+            stopLiveInput();
             const errorText = error && error.message ? error.message : String(error);
             renderError('Could not run uploaded video inference: ' + errorText);
             statusEl.textContent = 'Could not run uploaded video inference: ' + errorText;
@@ -746,15 +780,10 @@
             const button = document.createElement('button');
             button.type = 'button';
             button.className = 'sample-card secondary';
+            button.setAttribute('aria-pressed', 'false');
             button.setAttribute('data-src', sample.src);
-            button.innerHTML = '<img src="' + sample.src + '" alt="' + sample.label + '"><span class="sample-card-body"><span class="sample-card-title">' + sample.label + '</span><span class="sample-card-note">' + sample.note + '</span></span>';
-            button.addEventListener('click', () => {
-                predictFromSample(sample).catch((error) => {
-                    const errorText = error && error.message ? error.message : String(error);
-                    renderError('Could not load sample image: ' + errorText);
-                    statusEl.textContent = 'Could not load sample image: ' + errorText;
-                });
-            });
+            button.innerHTML = '<img src="' + sample.src + '" alt=""><span class="sample-card-body"><span class="sample-card-title">' + sample.label + '</span><span class="sample-card-note">' + sample.note + '</span></span>';
+            button.addEventListener('click', () => predictFromSample(sample));
             sampleGrid.appendChild(button);
         });
         notifyParentHeight();
@@ -768,30 +797,27 @@
     videoBtn.addEventListener('click', () => videoInput.click());
     imageInput.addEventListener('change', () => {
         const selectedFile = imageInput.files && imageInput.files[0] ? imageInput.files[0] : null;
-        predictFromUploadedImage(selectedFile).catch((error) => {
-            const errorText = error && error.message ? error.message : String(error);
-            renderError('Could not run uploaded image inference: ' + errorText);
-            statusEl.textContent = 'Could not run uploaded image inference: ' + errorText;
-        });
+        imageInput.value = '';
+        predictFromUploadedImage(selectedFile);
     });
     videoInput.addEventListener('change', () => {
         const selectedFile = videoInput.files && videoInput.files[0] ? videoInput.files[0] : null;
+        videoInput.value = '';
         predictFromUploadedVideo(selectedFile);
     });
     startBtn.addEventListener('click', startWebcam);
+    window.addEventListener('pagehide', stopLiveInput);
     stopBtn.addEventListener('click', () => {
+        const wasVideoUpload = Boolean(activeVideoUrl);
         stopLiveInput();
+        (wasVideoUpload ? videoBtn : startBtn).focus();
         statusEl.textContent = 'Live input stopped. Choose a built-in sample, upload an image, upload a video, or restart the webcam.';
         renderWaiting('Waiting for a sample, upload, or live frame.');
     });
 
     renderWaiting('Loading the published vessel model...');
     renderSampleGallery();
-    predictFromSample(sampleImages[0]).catch((error) => {
-        const errorText = error && error.message ? error.message : String(error);
-        renderError('Could not load the default sample: ' + errorText);
-        statusEl.textContent = 'Could not load the default sample: ' + errorText;
-    });
+    predictFromSample(sampleImages[0]);
 
     if ('ResizeObserver' in window) {
         const resizeObserver = new ResizeObserver(() => notifyParentHeight());
