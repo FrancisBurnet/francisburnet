@@ -343,13 +343,14 @@
     let isRunning = false;
     let loopBusy = false;
     const params = new URLSearchParams(window.location.search);
-    const frameId = params.get('frameId') || '';
-    const modelEngine = (params.get('engine') || (params.get('model') ? 'tm' : 'capstone')).toLowerCase();
-    const defaultTitle = modelEngine === 'capstone' ? 'Capstone ResNet50 Demo' : 'Teachable Machine Demo';
-    const defaultEyebrow = modelEngine === 'capstone' ? 'Our Model' : 'Teachable Machine';
-    const defaultDescription = modelEngine === 'capstone'
-        ? 'This panel runs the exported Session 10 ResNet50 capstone model in the browser so visitors can compare it directly against the Teachable Machine version.'
-        : 'This panel runs the hosted Teachable Machine version so visitors can compare it against the formal capstone export.';
+    const engines = new Map([
+        ['capstone', { title: 'ResNet50 Mask Classifier', folder: 'session-10-capstone-resnet50', eyebrow: 'Capstone Export' }],
+        ['optimized', { title: 'MobileNetV2 Mask Classifier', folder: 'session-10-capstone-optimized', eyebrow: 'Experimental Export' }],
+        ['tm', { title: 'Teachable Machine Mask Classifier', folder: 'session-10-tm', eyebrow: 'Benchmark' }]
+    ]);
+    const requestedEngine = (params.get('engine') || (params.get('model') === 'tm' ? 'tm' : 'capstone')).toLowerCase();
+    const modelEngine = engines.has(requestedEngine) ? requestedEngine : 'capstone';
+    const modelConfig = engines.get(modelEngine);
 
     const viewer = document.getElementById('viewer');
     const sampleGrid = document.getElementById('sampleGrid');
@@ -366,75 +367,62 @@
     }
 
     function applyFrameConfig() {
-        document.getElementById('eyebrow').textContent = params.get('eyebrow') || defaultEyebrow;
-        document.getElementById('demoTitle').textContent = params.get('title') || defaultTitle;
-        document.getElementById('demoDescription').textContent = params.get('description') || defaultDescription;
+        document.title = modelConfig.title;
+        document.getElementById('eyebrow').textContent = modelConfig.eyebrow;
+        document.getElementById('demoTitle').textContent = modelConfig.title;
     }
 
-    function notifyParentHeight() {
-        const height = Math.max(
-            document.body ? document.body.scrollHeight : 0,
-            document.documentElement ? document.documentElement.scrollHeight : 0
-        );
-        if (window.parent && window.parent !== window) {
-            window.parent.postMessage({ type: 'session10-demo-height', frameId, height }, '*');
-        }
-    }
+    async function predictMask(element) {
+        if (modelEngine === 'tm') return model.predict(element);
 
-    function getModelBaseUrl() {
-        const sharedModelUrl = params.get('model');
-        if (sharedModelUrl && sharedModelUrl.trim()) {
-            return sharedModelUrl.endsWith('/') ? sharedModelUrl : sharedModelUrl + '/';
-        }
-        return modelEngine === 'capstone'
-            ? '/assets/models/session-10-capstone-resnet50/'
-            : '/assets/models/session-10-tm/';
-    }
-
-    async function predictWithCapstoneModel(element) {
-        const imageSize = Array.isArray(modelMetadata && modelMetadata.imageSize) ? modelMetadata.imageSize : [128, 128];
-        const labels = Array.isArray(modelMetadata && modelMetadata.labels) ? modelMetadata.labels : ['with_mask', 'without_mask', 'mask_worn_incorrect'];
-        const outputOrder = Array.isArray(modelMetadata && modelMetadata.outputOrder) && modelMetadata.outputOrder.length === labels.length
-            ? modelMetadata.outputOrder
-            : labels;
+        const { imageSize, labels, outputOrder = labels, preprocessing } = modelMetadata;
         const probabilities = tf.tidy(() => {
-            const imageTensor = tf.browser.fromPixels(element)
-                .resizeBilinear(imageSize)
-                .toFloat()
-                .reverse(-1)           // RGB → BGR
-                .sub(tf.tensor1d([103.939, 116.779, 123.68]))  // subtract ImageNet means (0-255 scale)
-                .expandDims(0);
-            const output = model.predict(imageTensor);
+            const pixels = tf.browser.fromPixels(element).resizeBilinear(imageSize).toFloat();
+            // MobileNetV2 uses normalized RGB; the original ResNet50 export uses ImageNet-centered BGR.
+            const input = preprocessing === 'mobilenet_v2_neg1_to_1'
+                ? pixels.div(127.5).sub(1)
+                : pixels.reverse(-1).sub(tf.tensor1d([103.939, 116.779, 123.68]));
+            const output = model.predict(input.expandDims(0));
             return Array.from(output.dataSync());
         });
 
+        if (probabilities.length !== outputOrder.length) {
+            throw new Error('The model outputs do not match its class labels.');
+        }
         const probabilityByLabel = new Map(
-            outputOrder.map((label, index) => [label, probabilities[index] || 0])
+            outputOrder.map((label, index) => [label, probabilities[index]])
         );
 
-        return labels.map((label, index) => ({
+        return labels.map((label) => ({
             className: formatLabel(label),
-            probability: probabilityByLabel.get(label) || 0
+            probability: probabilityByLabel.get(label)
         }));
     }
 
     const ensureModelLoaded = retryableDemoLoader(async () => {
-        if (typeof tf === 'undefined' || (modelEngine !== 'capstone' && typeof tmImage === 'undefined')) {
+        if (typeof tf === 'undefined' || (modelEngine === 'tm' && typeof tmImage === 'undefined')) {
             throw new Error('The browser inference library did not load. Reload this page to retry.');
         }
 
-        const baseUrl = getModelBaseUrl();
+        const baseUrl = '/assets/models/' + modelConfig.folder + '/';
         const modelURL = baseUrl + 'model.json';
         const metadataURL = baseUrl + 'metadata.json';
 
-        if (modelEngine === 'capstone') {
+        if (modelEngine !== 'tm') {
             const metadataResponse = await fetch(metadataURL);
             if (!metadataResponse.ok) {
                 throw new Error('Could not load capstone metadata.');
             }
             modelMetadata = await metadataResponse.json();
+            const { imageSize, labels, outputOrder = labels, preprocessing } = modelMetadata;
+            if (!Array.isArray(imageSize) || imageSize.length !== 2 || !imageSize.every((size) => Number.isInteger(size) && size > 0)
+                || !Array.isArray(labels) || labels.length !== 3 || !Array.isArray(outputOrder)
+                || outputOrder.length !== labels.length || !labels.every((label) => outputOrder.includes(label))
+                || !['resnet50_caffe', 'mobilenet_v2_neg1_to_1'].includes(preprocessing)) {
+                throw new Error('The published model metadata is incomplete or unsupported.');
+            }
             model = await tf.loadLayersModel(modelURL, { onProgress: null });
-            maxPredictions = Array.isArray(modelMetadata.labels) ? modelMetadata.labels.length : 2;
+            maxPredictions = labels.length;
         } else {
             model = await tmImage.load(modelURL, metadataURL);
             maxPredictions = model.getTotalClasses();
@@ -456,12 +444,10 @@
             label.textContent = formatLabel(item.className);
             labelContainer.children[index].replaceChildren(label, document.createElement('br'), (item.probability * 100).toFixed(1) + '% confidence');
         });
-        notifyParentHeight();
     }
 
     function clearViewer() {
         viewer.innerHTML = '';
-        notifyParentHeight();
     }
 
 
@@ -492,14 +478,12 @@
 
     async function predictFromElement(element, statusMessage) {
         await ensureModelLoaded();
-        const prediction = modelEngine === 'capstone'
-            ? await predictWithCapstoneModel(element)
-            : await model.predict(element);
+        const prediction = await predictMask(element);
         if (stillImage !== element) return;
         renderPredictions(prediction);
         const top = prediction.reduce((best, item) => !best || item.probability > best.probability ? item : best, null);
         statusEl.textContent = top
-            ? statusMessage + ' Top result: ' + top.className + ' (' + (top.probability * 100).toFixed(1) + '% confidence).'
+            ? statusMessage + ' Top result: ' + formatLabel(top.className) + ' (' + (top.probability * 100).toFixed(1) + '% confidence).'
             : 'No predictions were returned for the selected image.';
     }
 
@@ -567,7 +551,6 @@
                 statusEl.textContent = 'Camera disconnected. Try a built-in sample or upload.';
             }, { once: true }));
             statusEl.textContent = 'Live webcam inference running.';
-            notifyParentHeight();
             window.requestAnimationFrame(loop);
         } catch (error) {
             if (request.signal.aborted) return;
@@ -590,9 +573,7 @@
 
         loopBusy = true;
         try {
-            const prediction = modelEngine === 'capstone'
-                ? await predictWithCapstoneModel(video)
-                : await model.predict(video);
+            const prediction = await predictMask(video);
             if (!isRunning || webcam !== video) return;
             renderPredictions(prediction);
         } catch (error) {
@@ -600,7 +581,6 @@
             stopWebcam();
             const errorText = error && error.message ? error.message : String(error);
             statusEl.textContent = 'Could not continue webcam inference: ' + errorText;
-            notifyParentHeight();
             return;
         } finally {
             loopBusy = false;
@@ -641,13 +621,6 @@
     renderSampleGallery();
     predictFromSample(sampleImages[0].src, sampleImages[0].label);
 
-    if ('ResizeObserver' in window) {
-        const resizeObserver = new ResizeObserver(() => notifyParentHeight());
-        resizeObserver.observe(document.body);
-    }
-
-    window.addEventListener('load', notifyParentHeight);
-    window.addEventListener('resize', notifyParentHeight);
 </script>
 </body>
 </html>

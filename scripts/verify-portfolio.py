@@ -1,6 +1,7 @@
 """Run read-only browser smoke checks against the live site or local PHP preview."""
 
 import argparse
+from math import isclose
 import re
 from xml.etree import ElementTree
 
@@ -72,9 +73,41 @@ def verify_demos(page, origin):
         print(f"PASS {path}: mobile reflow, keyboard samples, accessible result")
 
 
+def verify_mask_comparison(page, origin):
+    page.set_viewport_size({"width": 320, "height": 844})
+    response = page.goto(origin + "/session-10-mask-test.php", wait_until="domcontentloaded")
+    assert "noindex" in response.headers.get("x-robots-tag", ""), response.url
+    panels = page.locator("details[data-demo-disclosure]")
+    expect(panels).to_have_count(3)
+    assert panels.locator("iframe[src]").count() == 0
+
+    for title in ("ResNet50", "MobileNetV2", "Teachable Machine"):
+        summary = page.locator("summary").get_by_text(title, exact=True)
+        summary.focus()
+        page.keyboard.press("Enter")
+        panel = page.locator("details[data-demo-disclosure][open]")
+        iframe = panel.locator("iframe")
+        frame = iframe.content_frame
+        expect(frame.get_by_role("heading", level=1)).to_contain_text(title, timeout=20_000)
+        status = frame.get_by_role("status")
+        expect(status).to_contain_text("Top result: With Mask", timeout=45_000)
+        assert iframe.evaluate("(f) => f.contentDocument.documentElement.scrollWidth <= f.clientWidth + 1")
+        for sample, label in ((3, "Without Mask"), (6, "Mask Worn Incorrect")):
+            frame.locator(".sample-card").nth(sample).click()
+            expect(status).to_contain_text("Top result: " + label)
+            rows = frame.locator("#label-container .prediction").all_inner_texts()
+            scores = [float(re.search(r"([\d.]+)%", row)[1]) for row in rows]
+            assert len(scores) == 3 and isclose(sum(scores), 100, abs_tol=0.2), (title, scores)
+        summary.focus()
+        page.keyboard.press("Enter")
+        expect(page.locator("details[data-demo-disclosure] iframe[src]")).to_have_count(0)
+        print(f"PASS {title}: mask comparison fixtures, keyboard and mobile reflow")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--url", default="https://francisburnet.com")
+    parser.add_argument("--comparison", action="store_true", help="also run all three experimental mask comparison panels")
     args = parser.parse_args()
     origin = args.url.rstrip("/")
     with sync_playwright() as playwright:
@@ -82,6 +115,8 @@ def main():
         page = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
         verify_pages(page, origin)
         verify_demos(page, origin)
+        if args.comparison:
+            verify_mask_comparison(page, origin)
         browser.close()
 
 

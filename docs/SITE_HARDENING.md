@@ -70,6 +70,7 @@ Run the read-only Chromium smoke check with an installed Chrome and Python Playw
 ```powershell
 py -3.12 scripts/verify-portfolio.py
 py -3.12 scripts/verify-portfolio.py --url http://127.0.0.1:8080
+py -3.12 scripts/verify-portfolio.py --comparison
 ```
 
 On the driving, face mask, and vessel demo pages, test 320px and 390px portrait, then resize to desktop and back. The same-origin iframe should fit its container and follow its content height without clipping. Check built-in samples, valid and invalid uploads, camera allow and deny, and stopping camera capture. The alternate Teachable Machine link should run a local model without requesting the camera. Verify that status and still-image results are announced without repeatedly announcing live video frames.
@@ -81,6 +82,8 @@ The public crawl passed all 29 sitemap pages for HTTP 200, unique titles and des
 The certificate gallery's 16 unique image and PDF links returned 200. The three featured projects' 46 artifact links returned 200 after replacing unsupported archive links with dataset attribution and retaining the working PDF writeup. HTTP availability does not establish that a PDF itself is accessible.
 
 The driving writeup has an HTML alternative because its PDF has no document structure tree. The three flagship demos also passed Chromium checks for keyboard sample selection, accessibility-tree status, late camera permission after cancellation, permission denial, and keyboard Stop. The camera tests use simulated input and do not substitute for screen-reader or physical-phone testing.
+
+The noindex Session 10 comparison page runs the ResNet50, experimental MobileNetV2, and Teachable Machine exports on demand. It exposes the same built-in fixtures to each independent panel. All three recognized the three checked classes in mobile-sized Chromium and WebKit; the fixture check is not an accuracy benchmark or evidence that MobileNetV2 should replace the flagship model.
 
 The demos pin their browser inference libraries and share one in-flight model load per frame. A failed model request can be retried by selecting a sample again. The driving demo caches only the current revision of its ONNX model on the visitor's device, where Cache Storage is available. In a live Chromium test, the first visit transferred 10.37 MB for the model and the next visit transferred no model bytes (3.24 s and 0.40 s to first result in that run). When replacing the ONNX binary, update `modelRevision` to the first 12 hexadecimal characters of its SHA-256 and release the model and wrapper together. Uploaded media and camera frames are not part of that cache.
 
