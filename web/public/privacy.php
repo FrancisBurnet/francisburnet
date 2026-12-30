@@ -12,7 +12,7 @@ require_once __DIR__ . '/../includes/nav.php';
         <p>This website is primarily a personal educational portfolio and does not currently operate as a commercial user-account platform, payment platform, subscription service, or private student portal.</p>
 
         <h2 class="h5 mt-4">Information You Provide Voluntarily</h2>
-        <p>You may voluntarily provide information if you contact FrancisBurnet.com by email, LinkedIn, form submission, or another communication method listed on the website.</p>
+        <p>You may voluntarily provide information if you use a communication method listed on the <a href="/contact.php">contact page</a>.</p>
         <p>This information may include your name, email address, phone number (if included by you), company or organization name (if included by you), message content, and attachments or project details you choose to send.</p>
         <p>This information is used only to respond to your message, review collaboration opportunities, answer questions, maintain records, or handle requests related to the website.</p>
 
@@ -67,8 +67,7 @@ require_once __DIR__ . '/../includes/nav.php';
         <p>The updated version will be posted on this page with a revised "Last Updated" date.</p>
 
         <h2 class="h5 mt-4">Contact</h2>
-        <p class="mb-0"><strong>Email:</strong> <a href="mailto:hello@francisburnet.com">hello@francisburnet.com</a><br>
-        <strong>Mailing Address:</strong> PO Box 1381, Bellmawr, NJ 08099</p>
+        <?php require __DIR__ . '/../includes/policy-contact.php'; ?>
     </section>
 </main>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

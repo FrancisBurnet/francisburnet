@@ -49,8 +49,7 @@ require_once __DIR__ . '/../includes/nav.php';
         <p>FrancisBurnet.com will review reasonable intellectual property concerns and may remove, revise, restrict, or attribute content where appropriate.</p>
 
         <h2 class="h5 mt-4">Permission Requests</h2>
-        <p><strong>Email:</strong> <a href="mailto:hello@francisburnet.com">hello@francisburnet.com</a><br>
-        <strong>Mailing Address:</strong> PO Box 1381, Bellmawr, NJ 08099</p>
+        <?php require __DIR__ . '/../includes/policy-contact.php'; ?>
 
         <h2 class="h5 mt-4">Recommended Copyright Footer</h2>
         <p class="mb-0"><strong>&copy; 2026 Francis Burnet. All rights reserved. Educational portfolio content only. Third-party trademarks, course materials, datasets, software, and embedded tools remain the property of their respective owners.</strong></p>

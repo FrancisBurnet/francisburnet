@@ -71,8 +71,7 @@ require_once __DIR__ . '/../includes/nav.php';
         <p>These Terms are intended to be governed by the laws of the State of New Jersey, unless another law is required to apply.</p>
 
         <h2 class="h5 mt-4">Contact</h2>
-        <p class="mb-0"><strong>Email:</strong> <a href="mailto:hello@francisburnet.com">hello@francisburnet.com</a><br>
-        <strong>Mailing Address:</strong> PO Box 1381, Bellmawr, NJ 08099</p>
+        <?php require __DIR__ . '/../includes/policy-contact.php'; ?>
     </section>
 </main>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>
