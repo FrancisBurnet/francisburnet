@@ -97,6 +97,26 @@ def verify_index_boundaries(page, origin, robots):
     print("PASS discoverable noindex directives on artifact, sample, and embed routes")
 
 
+def verify_capstone_evidence(page, origin):
+    manifest = "/assets/models/session-10-tm/model.json"
+    page.goto(origin + "/capstone-session-10.php", wait_until="domcontentloaded")
+    expect(page.get_by_role("link", name="View Model Manifest (JSON)")).to_have_attribute("href", manifest)
+    response = page.request.get(origin + manifest)
+    assert response.ok and response.headers["content-type"].split(";")[0] == "application/json"
+    assert response.json()["weightsManifest"], manifest
+
+    source_base = "https://github.com/FrancisBurnet/francisburnet/blob/main/Incremental%20Capstones/Deep%20Learning%20Specialization"
+    for session, label, filename in (
+        (11, "Open Source Workbook on GitHub", "GrammarandProductReviews.xlsx"),
+        (12, "Open Source NPZ on GitHub", "Dental-Panaromic-Autoencoder.npz"),
+    ):
+        page.goto(f"{origin}/capstone-session-{session}.php", wait_until="domcontentloaded")
+        expect(page.get_by_role("link", name=label)).to_have_attribute(
+            "href", f"{source_base}/Capstone%20Session%20{session}/{filename}"
+        )
+    print("PASS capstone 10 model manifest and capstones 11-12 source file links")
+
+
 def verify_demos(page, origin):
     for path in DEMO_PATHS:
         page.goto(origin + path, wait_until="domcontentloaded")
@@ -381,6 +401,7 @@ def main():
         page = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
         robots = verify_pages(page, origin)
         verify_index_boundaries(page, origin, robots)
+        verify_capstone_evidence(page, origin)
         verify_case_studies(page, origin)
         verify_project_banners(page, origin)
         verify_datasets_and_profile(page, origin)

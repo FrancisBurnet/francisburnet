@@ -79,7 +79,7 @@ $verificationFlow = [
 
 $verificationInputs = [
     ['label' => 'Notebook File', 'url' => project_artifact_absolute_url($notebookPath, false, true), 'note' => 'Executed Session 12 denoising-autoencoder notebook.'],
-    ['label' => 'Source NPZ', 'url' => project_artifact_absolute_url($capstoneRoot . '/Dental-Panaromic-Autoencoder.npz', false, true), 'note' => 'Original staged NPZ source file.'],
+    ['label' => 'Source NPZ on GitHub', 'url' => $githubNotebookBaseUrl . str_replace('%2F', '/', rawurlencode($capstoneRoot . '/Dental-Panaromic-Autoencoder.npz')), 'note' => 'Original dataset archive. The raw download is approximately 174 MiB.'],
     ['label' => 'Training History CSV', 'url' => project_artifact_absolute_url($capstoneRoot . '/outputs/session_12_training_history.csv', false, true), 'note' => 'Exported epoch-by-epoch loss and MAE history.'],
     ['label' => 'Summary JSON', 'url' => project_artifact_absolute_url($summaryPath, false, true), 'note' => 'Structured summary of shapes, noise factor, and evaluation metrics.'],
 ];

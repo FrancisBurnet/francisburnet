@@ -144,7 +144,7 @@ $capstoneDemoEmbedUrl = $teachableMachineDemoUrl . '?' . http_build_query([
                 <h3 class="h5">Teachable Machine Model</h3>
                 <p class="mb-3">This version stays online as the fast hosted benchmark. It remains useful because the sample gallery, uploads, and webcam flow are already tuned for a low-friction public interaction.</p>
                 <div class="artifact-actions">
-                    <a class="btn btn-primary" href="<?php echo htmlspecialchars($teachableMachineHostedModelUrl, ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noreferrer">Open Hosted Model</a>
+                    <a class="btn btn-primary" href="<?php echo htmlspecialchars($teachableMachineHostedModelUrl . 'model.json', ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noreferrer">View Model Manifest (JSON)</a>
                     <a class="btn btn-outline-dark" href="<?php echo htmlspecialchars($teachableMachineProjectUrl, ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noreferrer">Open Trainer Workspace</a>
                 </div>
             </div>
