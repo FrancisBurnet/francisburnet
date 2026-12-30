@@ -241,65 +241,6 @@ function artifact_render_markdown_lines(array $lines, int $headingOffset = 1): s
     return implode("\n", $html);
 }
 
-function artifact_render_notebook(array $decoded, string $rawContent): string
-{
-    $cells = $decoded['cells'] ?? null;
-    if (!is_array($cells)) {
-        return '<div class="viewer"><pre>' . htmlspecialchars($rawContent, ENT_QUOTES, 'UTF-8') . '</pre></div>';
-    }
-
-    ob_start();
-    ?>
-    <div class="notebook-view">
-        <?php foreach ($cells as $index => $cell): ?>
-            <?php
-            $cellType = strtolower((string) ($cell['cell_type'] ?? 'unknown'));
-            $language = (string) ($cell['metadata']['language'] ?? ($cellType === 'code' ? 'python' : $cellType));
-            $sourceLines = is_array($cell['source'] ?? null) ? $cell['source'] : [];
-            $sourceText = implode('', array_map(static fn($line): string => (string) $line, $sourceLines));
-            $outputs = is_array($cell['outputs'] ?? null) ? $cell['outputs'] : [];
-            ?>
-            <section class="notebook-cell notebook-cell--<?php echo htmlspecialchars($cellType, ENT_QUOTES, 'UTF-8'); ?>">
-                <div class="notebook-cell__meta">
-                    Cell <?php echo $index + 1; ?>
-                    <span><?php echo htmlspecialchars(ucfirst($cellType), ENT_QUOTES, 'UTF-8'); ?><?php echo $cellType === 'code' ? ' · ' . htmlspecialchars($language, ENT_QUOTES, 'UTF-8') : ''; ?></span>
-                </div>
-
-                <?php if ($cellType === 'markdown'): ?>
-                    <div class="notebook-markdown">
-                        <?php echo artifact_render_markdown_lines($sourceLines); ?>
-                    </div>
-                <?php else: ?>
-                    <div class="viewer notebook-code"><pre><?php echo htmlspecialchars($sourceText, ENT_QUOTES, 'UTF-8'); ?></pre></div>
-                    <?php if ($outputs !== []): ?>
-                        <div class="notebook-output">
-                            <div class="notebook-output__label">Output</div>
-                            <?php foreach ($outputs as $output): ?>
-                                <?php
-                                $outputText = '';
-                                if (isset($output['text'])) {
-                                    $textValue = $output['text'];
-                                    $outputText = is_array($textValue) ? implode('', array_map(static fn($line): string => (string) $line, $textValue)) : (string) $textValue;
-                                } elseif (isset($output['data']['text/plain'])) {
-                                    $textValue = $output['data']['text/plain'];
-                                    $outputText = is_array($textValue) ? implode('', array_map(static fn($line): string => (string) $line, $textValue)) : (string) $textValue;
-                                }
-                                ?>
-                                <?php if ($outputText !== ''): ?>
-                                    <pre><?php echo htmlspecialchars($outputText, ENT_QUOTES, 'UTF-8'); ?></pre>
-                                <?php endif; ?>
-                            <?php endforeach; ?>
-                        </div>
-                    <?php endif; ?>
-                <?php endif; ?>
-            </section>
-        <?php endforeach; ?>
-    </div>
-    <?php
-
-    return (string) ob_get_clean();
-}
-
 $projectRootCandidates = [
     realpath(__DIR__ . '/../../'),
     realpath(__DIR__ . '/../'),
@@ -486,10 +427,20 @@ HTML;
         $lines = preg_split('/\R/', $rawContent) ?: [];
         $renderedBody = artifact_render_markdown_lines($lines);
     } elseif ($extension === 'ipynb') {
-        $decoded = json_decode($rawContent, true);
-        $renderedBody = is_array($decoded)
-            ? artifact_render_notebook($decoded, $rawContent)
-            : '<div class="viewer"><pre>' . htmlspecialchars($rawContent, ENT_QUOTES, 'UTF-8') . '</pre></div>';
+        require_once __DIR__ . '/../includes/notebook-preview.php';
+        $renderedBody = notebook_render_preview($rawContent, 'artifact_render_markdown_lines', 1, true);
+        $viewerIntro = 'Saved code and outputs. This preview does not execute code.';
+        $viewerScript = <<<'HTML'
+    <script>
+        document.addEventListener('keydown', (event) => {
+            if (!event.target.matches('.notebook-table') || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+            const table = event.target;
+            if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || table.scrollWidth <= table.clientWidth) return;
+            event.preventDefault();
+            table.scrollBy({ left: event.key === 'ArrowRight' ? 80 : -80, behavior: 'instant' });
+        });
+    </script>
+HTML;
     } elseif ($extension === 'json') {
         $decoded = json_decode($rawContent, true);
         $prettyJson = $decoded === null ? $rawContent : json_encode($decoded, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
@@ -801,6 +752,9 @@ HTML;
     </style>
 HTML;
     $pageScripts = $viewerScript;
+    if ($extension === 'ipynb') {
+        $headExtras .= '<link rel="stylesheet" href="/assets/css/notebook-preview.css?v=1">';
+    }
 
     if ($embed) {
         header('Content-Type: text/html; charset=utf-8');

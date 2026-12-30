@@ -289,64 +289,9 @@ function project_render_notebook_html(string $relativePath): ?string
         return null;
     }
 
-    $rawContent = (string) file_get_contents(project_artifact_fs_path($relativePath));
-    $decoded = json_decode($rawContent, true);
-    $cells = $decoded['cells'] ?? null;
-
-    if (!is_array($cells)) {
-        return '<div class="viewer"><pre>' . htmlspecialchars($rawContent, ENT_QUOTES, 'UTF-8') . '</pre></div>';
-    }
-
-    ob_start();
-    ?>
-    <div class="notebook-view">
-        <?php foreach ($cells as $index => $cell): ?>
-            <?php
-            $cellType = strtolower((string) ($cell['cell_type'] ?? 'unknown'));
-            $language = (string) ($cell['metadata']['language'] ?? ($cellType === 'code' ? 'python' : $cellType));
-            $sourceLines = is_array($cell['source'] ?? null) ? $cell['source'] : [];
-            $sourceText = implode('', array_map(static fn($line): string => (string) $line, $sourceLines));
-            $outputs = is_array($cell['outputs'] ?? null) ? $cell['outputs'] : [];
-            ?>
-            <section class="notebook-cell notebook-cell--<?php echo htmlspecialchars($cellType, ENT_QUOTES, 'UTF-8'); ?>">
-                <div class="notebook-cell__meta">
-                    Cell <?php echo $index + 1; ?>
-                    <span><?php echo htmlspecialchars(ucfirst($cellType), ENT_QUOTES, 'UTF-8'); ?><?php echo $cellType === 'code' ? ' · ' . htmlspecialchars($language, ENT_QUOTES, 'UTF-8') : ''; ?></span>
-                </div>
-
-                <?php if ($cellType === 'markdown'): ?>
-                    <div class="notebook-markdown">
-                        <?php echo project_render_markdown_lines($sourceLines, 2); ?>
-                    </div>
-                <?php else: ?>
-                    <div class="viewer notebook-code"><pre><?php echo htmlspecialchars($sourceText, ENT_QUOTES, 'UTF-8'); ?></pre></div>
-                    <?php if ($outputs !== []): ?>
-                        <div class="notebook-output">
-                            <div class="notebook-output__label">Output</div>
-                            <?php foreach ($outputs as $output): ?>
-                                <?php
-                                $outputText = '';
-                                if (isset($output['text'])) {
-                                    $textValue = $output['text'];
-                                    $outputText = is_array($textValue) ? implode('', array_map(static fn($line): string => (string) $line, $textValue)) : (string) $textValue;
-                                } elseif (isset($output['data']['text/plain'])) {
-                                    $textValue = $output['data']['text/plain'];
-                                    $outputText = is_array($textValue) ? implode('', array_map(static fn($line): string => (string) $line, $textValue)) : (string) $textValue;
-                                }
-                                ?>
-                                <?php if ($outputText !== ''): ?>
-                                    <pre><?php echo htmlspecialchars($outputText, ENT_QUOTES, 'UTF-8'); ?></pre>
-                                <?php endif; ?>
-                            <?php endforeach; ?>
-                        </div>
-                    <?php endif; ?>
-                <?php endif; ?>
-            </section>
-        <?php endforeach; ?>
-    </div>
-    <?php
-
-    return (string) ob_get_clean();
+    require_once __DIR__ . '/notebook-preview.php';
+    $raw = (string) file_get_contents(project_artifact_fs_path($relativePath));
+    return notebook_render_preview($raw, 'project_render_markdown_lines', 2);
 }
 
 function project_render_embedded_pdf_section(string $pdfPath): string
