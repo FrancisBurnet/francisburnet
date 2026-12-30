@@ -990,6 +990,21 @@ a.artifact-card {
     word-break: break-word;
 }
 
+.capstone-outline a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding-inline: 0.35rem;
+    text-underline-offset: 0.15em;
+}
+
+[data-pdf-disclosure] summary {
+    width: fit-content;
+    min-height: 44px;
+    padding-block: 0.55rem;
+    font-weight: 600;
+}
+
 .pdf-embed-frame {
     border: 1px solid #dbe4ee;
     border-radius: 1rem;

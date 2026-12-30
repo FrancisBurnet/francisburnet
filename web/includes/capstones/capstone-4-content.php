@@ -71,6 +71,7 @@ $heroTitle = 'Capstone 4';
 $heroSubtitle = 'Visualization, correlation review, and healthcare trend reporting using the updated NSMES analysis dataset.';
 $heroImageAlt = 'Modern AI engineering workspace hero image for Capstone 4';
 require __DIR__ . '/../page-hero.php';
+require __DIR__ . '/page-outline.php';
 
 $assetLinks = [
     [
@@ -325,11 +326,7 @@ $screenshotArtifacts = [
     <p class="mb-0">Notebook evidence, plot artifacts, and code screenshots.</p>
 </section>
 
-<?php echo project_render_embedded_pdf_section(
-    $projectPdfPath,
-    'Original Project PDF',
-    'The original Capstone 4 directions are embedded here.'
-); ?>
+<?php echo project_render_embedded_pdf_section($projectPdfPath); ?>
 
 <section class="content-card p-4 p-lg-5 mb-4">
     <h2 class="section-title">Requirement Checklist</h2>
@@ -347,8 +344,8 @@ $screenshotArtifacts = [
     </div>
 </section>
 
-<section class="content-card p-4 p-lg-5 mb-4">
-    <h2 class="section-title">Requirement Walkthrough</h2>
+<section id="requirements-walkthrough" class="content-card p-4 p-lg-5 mb-4" tabindex="-1" aria-labelledby="requirements-walkthrough-heading">
+    <h2 id="requirements-walkthrough-heading" class="section-title">Requirement Walkthrough</h2>
     <p>Each walkthrough block maps one required visualization step to the notebook section, the saved artifacts, and the interpretation notes recorded in the notebook.</p>
     <div class="d-grid gap-4 mt-3">
         <?php foreach ($walkthrough as $section): ?>
@@ -430,8 +427,8 @@ foreach ($plotArtifacts as $plotFile => $label) {
 </section>
 <?php endif; ?>
 
-<section id="data-artifact-links" class="content-card p-4 p-lg-5 mb-4">
-    <h2 class="section-title">Data And Artifact Links</h2>
+<section id="data-artifact-links" class="content-card p-4 p-lg-5 mb-4" tabindex="-1" aria-labelledby="data-artifact-links-heading">
+    <h2 id="data-artifact-links-heading" class="section-title">Data And Artifact Links</h2>
     <p>The links below open the Capstone 4 project files.</p>
     <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3 mt-1">
         <?php foreach ($assetLinks as $asset): ?>
@@ -441,7 +438,7 @@ foreach ($plotArtifacts as $plotFile => $label) {
                     <h3 class="h5"><?php echo htmlspecialchars($asset['label'], ENT_QUOTES, 'UTF-8'); ?></h3>
                     <p class="mb-3"><?php echo htmlspecialchars($asset['summary'], ENT_QUOTES, 'UTF-8'); ?></p>
                     <div class="artifact-actions">
-                        <a class="btn btn-outline-dark" href="<?php echo htmlspecialchars($asset['viewHref'], ENT_QUOTES, 'UTF-8'); ?>">View</a>
+                        <a class="btn btn-outline-dark" href="<?php echo htmlspecialchars($asset['viewHref'], ENT_QUOTES, 'UTF-8'); ?>">View<span class="visually-hidden">: <?php echo htmlspecialchars($asset['label'], ENT_QUOTES, 'UTF-8'); ?></span></a>
                         <a class="btn btn-primary" href="<?php echo htmlspecialchars($asset['downloadHref'], ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noreferrer">Download</a>
                     </div>
                 </div>
@@ -450,8 +447,8 @@ foreach ($plotArtifacts as $plotFile => $label) {
     </div>
 </section>
 
-<section class="content-card p-4 p-lg-5 mb-4">
-    <h2 class="section-title">Colab Notebook</h2>
+<section id="notebook-evidence" class="content-card p-4 p-lg-5 mb-4" tabindex="-1" aria-labelledby="notebook-evidence-heading">
+    <h2 id="notebook-evidence-heading" class="section-title">Colab Notebook</h2>
     <p>This section provides the notebook preview, launch link, and project file links.</p>
     <p class="text-muted mb-0">Saved plot files and notebook output provide the execution record for this capstone.</p>
     <div class="row g-3 mt-1">
@@ -535,8 +532,8 @@ foreach ($plotArtifacts as $plotFile => $label) {
     </div>
 </section>
 
-<section class="content-card p-4 p-lg-5">
-    <h2 class="section-title">Outputs And Results</h2>
+<section id="outputs-and-results" class="content-card p-4 p-lg-5" tabindex="-1" aria-labelledby="outputs-and-results-heading">
+    <h2 id="outputs-and-results-heading" class="section-title">Outputs And Results</h2>
     <div class="row g-3 mt-1">
         <div class="col-lg-6">
             <div class="evidence-card p-3">

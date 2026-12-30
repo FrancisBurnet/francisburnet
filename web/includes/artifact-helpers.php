@@ -357,34 +357,33 @@ function project_render_notebook_html(string $relativePath): ?string
     return (string) ob_get_clean();
 }
 
-function project_render_embedded_pdf_section(
-    string $pdfPath,
-    string $title = 'Original Project PDF',
-    string $summary = 'The original project directions are embedded here so the source problem statement stays visible before the scoped checklist.',
-    ?string $returnPath = null
-): string {
+function project_render_embedded_pdf_section(string $pdfPath): string
+{
     if (!project_artifact_exists($pdfPath)) {
         return '';
     }
 
+    $returnPath = anchored_return_path('project-directions');
     $viewerUrl = project_artifact_url($pdfPath, true, false, $returnPath) . '&embed=1';
     $viewUrl = project_artifact_url($pdfPath, true, false, $returnPath);
     $downloadUrl = project_artifact_url($pdfPath, false, true);
 
     ob_start();
     ?>
-    <section class="content-card p-4 p-lg-5 mb-4">
-        <h2 class="section-title"><?php echo htmlspecialchars($title, ENT_QUOTES, 'UTF-8'); ?></h2>
-        <p><?php echo htmlspecialchars($summary, ENT_QUOTES, 'UTF-8'); ?></p>
-        <div class="pdf-embed-frame mb-3">
-            <iframe
-                src="<?php echo htmlspecialchars($viewerUrl, ENT_QUOTES, 'UTF-8'); ?>"
-                title="<?php echo htmlspecialchars($title, ENT_QUOTES, 'UTF-8'); ?>"
-                loading="lazy"
-            ></iframe>
-        </div>
+    <section id="project-directions" class="content-card p-4 p-lg-5 mb-4" tabindex="-1" aria-labelledby="project-directions-heading">
+        <h2 id="project-directions-heading" class="section-title">Original Project PDF</h2>
+        <details class="mb-3" data-pdf-disclosure>
+            <summary>Preview project PDF</summary>
+            <div class="pdf-embed-frame mt-2">
+                <iframe
+                    data-src="<?php echo htmlspecialchars($viewerUrl, ENT_QUOTES, 'UTF-8'); ?>"
+                    title="Original project PDF preview"
+                ></iframe>
+            </div>
+            <noscript><a href="<?php echo htmlspecialchars($viewUrl, ENT_QUOTES, 'UTF-8'); ?>">Open project PDF preview</a></noscript>
+        </details>
         <div class="artifact-actions">
-            <a class="btn btn-outline-dark" href="<?php echo htmlspecialchars($viewUrl, ENT_QUOTES, 'UTF-8'); ?>">Open Viewer</a>
+            <a class="btn btn-outline-dark" href="<?php echo htmlspecialchars($viewUrl, ENT_QUOTES, 'UTF-8'); ?>">Open PDF Viewer</a>
             <a class="btn btn-primary" href="<?php echo htmlspecialchars($downloadUrl, ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noreferrer">Download PDF</a>
         </div>
     </section>

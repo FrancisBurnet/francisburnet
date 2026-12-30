@@ -82,6 +82,8 @@ $heroTitle = 'Capstone 1';
 $heroSubtitle = 'Data loading, profiling, cleanup recommendations, JSON export, and the first handoff dataset for the NSMES healthcare analysis series.';
 $heroImageAlt = 'Modern AI engineering workspace hero image for Capstone 1';
 require __DIR__ . '/../page-hero.php';
+$outlinePdfPath = $capstoneRoot . '/Capstone_Session_1.pdf';
+require __DIR__ . '/page-outline.php';
 
 $assetLinks = [
     [
@@ -417,11 +419,7 @@ PY,
     ); ?>
 <?php endif; ?>
 
-<?php echo project_render_embedded_pdf_section(
-    $capstoneRoot . '/Capstone_Session_1.pdf',
-    'Original Project PDF',
-    'The original Capstone 1 directions are embedded here.'
-); ?>
+<?php echo project_render_embedded_pdf_section($outlinePdfPath); ?>
 
 <section class="content-card p-4 p-lg-5 mb-4">
     <h2 class="section-title">Requirement Checklist</h2>
@@ -440,8 +438,8 @@ PY,
     </div>
 </section>
 
-<section class="content-card p-4 p-lg-5 mb-4">
-    <h2 class="section-title">Requirement Walkthrough</h2>
+<section id="requirements-walkthrough" class="content-card p-4 p-lg-5 mb-4" tabindex="-1" aria-labelledby="requirements-walkthrough-heading">
+    <h2 id="requirements-walkthrough-heading" class="section-title">Requirement Walkthrough</h2>
     <p>Each block below covers one requirement and the matching notebook evidence.</p>
     <div class="d-grid gap-4 mt-3">
         <?php foreach ($walkthrough as $section): ?>
@@ -494,8 +492,8 @@ PY,
 </section>
 <?php endif; ?>
 
-<section id="data-artifact-links" class="content-card p-4 p-lg-5 mb-4">
-    <h2 class="section-title">Data and Artifact Links</h2>
+<section id="data-artifact-links" class="content-card p-4 p-lg-5 mb-4" tabindex="-1" aria-labelledby="data-artifact-links-heading">
+    <h2 id="data-artifact-links-heading" class="section-title">Data and Artifact Links</h2>
     <p>The links below open the Capstone 1 project files.</p>
     <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3 mt-1">
         <?php foreach ($assetLinks as $asset): ?>
@@ -505,7 +503,7 @@ PY,
                     <h3 class="h5"><?php echo htmlspecialchars($asset['label'], ENT_QUOTES, 'UTF-8'); ?></h3>
                     <p class="mb-3"><?php echo htmlspecialchars($asset['summary'], ENT_QUOTES, 'UTF-8'); ?></p>
                         <div class="artifact-actions">
-                            <a class="btn btn-outline-dark" href="<?php echo htmlspecialchars($asset['viewHref'], ENT_QUOTES, 'UTF-8'); ?>">View</a>
+                            <a class="btn btn-outline-dark" href="<?php echo htmlspecialchars($asset['viewHref'], ENT_QUOTES, 'UTF-8'); ?>">View<span class="visually-hidden">: <?php echo htmlspecialchars($asset['label'], ENT_QUOTES, 'UTF-8'); ?></span></a>
                             <a class="btn btn-primary" href="<?php echo htmlspecialchars($asset['downloadHref'], ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noreferrer">Download</a>
                         </div>
                 </div>
@@ -514,8 +512,8 @@ PY,
     </div>
 </section>
 
-<section class="content-card p-4 p-lg-5 mb-4">
-    <h2 class="section-title">Colab Notebook</h2>
+<section id="notebook-evidence" class="content-card p-4 p-lg-5 mb-4" tabindex="-1" aria-labelledby="notebook-evidence-heading">
+    <h2 id="notebook-evidence-heading" class="section-title">Colab Notebook</h2>
     <p>This section provides the notebook preview, launch link, and project file links.</p>
     <p class="text-muted mb-0">Project files and outputs remain available on this page.</p>
     <div class="row g-3 mt-1">
@@ -630,8 +628,8 @@ PY,
 </section>
 <?php endif; ?>
 
-<section class="content-card p-4 p-lg-5 mb-4">
-    <h2 class="section-title">Outputs and Results</h2>
+<section id="outputs-and-results" class="content-card p-4 p-lg-5 mb-4" tabindex="-1" aria-labelledby="outputs-and-results-heading">
+    <h2 id="outputs-and-results-heading" class="section-title">Outputs and Results</h2>
     <div class="row g-3 mt-1">
         <div class="col-lg-6">
             <div class="evidence-card p-3">

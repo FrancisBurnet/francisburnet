@@ -14,6 +14,21 @@ document.addEventListener('DOMContentLoaded', () => {
         mainContent.setAttribute('tabindex', '-1');
     }
 
+    document.querySelectorAll('details[data-pdf-disclosure]').forEach((details) => {
+        const frame = details.querySelector('iframe[data-src]');
+        if (!frame) return;
+
+        const syncPreview = () => {
+            if (details.open) {
+                if (!frame.hasAttribute('src')) frame.src = frame.dataset.src;
+            } else {
+                frame.removeAttribute('src');
+            }
+        };
+        details.addEventListener('toggle', syncPreview);
+        syncPreview();
+    });
+
     const navigation = document.querySelector('.nav-shell.sticky-top');
     if (navigation) {
         document.addEventListener('focusin', ({ target }) => {
