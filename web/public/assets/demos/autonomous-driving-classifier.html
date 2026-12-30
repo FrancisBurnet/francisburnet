@@ -339,6 +339,7 @@
             }
         }
     </style>
+    <link rel="stylesheet" href="../css/demo-sample-feedback.css?v=1">
 </head>
 <body>
 <main class="shell">
@@ -357,6 +358,7 @@
             <input id="videoInput" type="file" accept="video/*" hidden>
         </div>
 
+        <button class="demo-jump" id="sampleJump" type="button">Try a built-in sample</button>
         <div id="status" class="status" role="status" aria-atomic="true">Choose a sample, upload a file, or use the camera.</div>
         <div class="disclosure"><strong>Important note:</strong> this browser demo is a probability-based vehicle classifier derived from the published image-backed capstone model. It does not draw YOLO bounding boxes in real time. The true detection evidence still lives on the project page and notebook.</div>
 
@@ -365,33 +367,39 @@
                 <div class="panel-title">Preview</div>
                 <div id="viewer"></div>
             </div>
-            <div class="results-panel">
+            <section id="demo-predictions" class="results-panel" aria-labelledby="demo-predictions-heading" tabindex="-1">
                 <div class="panel-title">Live Result</div>
                 <div class="result-card">
                     <div class="result-head">
                         <div>
-                            <h2 class="result-title">Published MobileNetV2 Classifier</h2>
+                            <h2 class="result-title" id="demo-predictions-heading">Published MobileNetV2 Classifier</h2>
                             <p class="result-copy">Browser inference from the saved autonomous-driving image-backed classifier, presented as a fast phone-friendly probability demo.</p>
                         </div>
                         <span class="result-badge">Phone Ready</span>
                     </div>
                     <p id="laneStatus" class="lane-status">Waiting for a sample, upload, or live frame.</p>
                     <div id="predictionList"></div>
+                    <button class="demo-jump" id="backToSample" type="button" hidden>Back to selected sample</button>
                 </div>
-            </div>
+            </section>
         </div>
 
-        <div class="sample-panel">
-            <div class="panel-title">Try Built-In Samples</div>
+        <section id="demo-samples" class="sample-panel" aria-labelledby="demo-samples-heading" tabindex="-1">
+            <h2 class="panel-title" id="demo-samples-heading">Built-in samples</h2>
             <p class="sample-panel-copy">These sample images come from the staged autonomous-driving project folder and give the demo a quick starting point before you enable the phone camera.</p>
             <div id="sampleGrid" class="sample-grid"></div>
-        </div>
+            <div class="sample-feedback" id="sampleFeedback" hidden>
+                <p class="sample-feedback-message" aria-hidden="true"></p>
+                <button class="demo-jump" type="button">View full predictions</button>
+            </div>
+        </section>
     </div>
 </main>
 
 <script src="../js/demo-camera.js?v=2"></script>
 <script src="../js/demo-input.js?v=2"></script>
 <script src="../js/demo-runtime.js"></script>
+<script src="../js/demo-sample-feedback.js?v=1"></script>
 <script>
     const params = new URLSearchParams(window.location.search);
     const frameId = params.get('frameId') || '';
@@ -428,6 +436,7 @@
     const imageInput = document.getElementById('imageInput');
     const videoInput = document.getElementById('videoInput');
     const statusEl = document.getElementById('status');
+    const setActiveSample = createDemoSampleFeedback(sampleGrid, statusEl);
     const laneStatusEl = document.getElementById('laneStatus');
     const predictionListEl = document.getElementById('predictionList');
 
@@ -460,14 +469,6 @@
         viewer.innerHTML = '';
         activeElement = null;
         notifyParentHeight();
-    }
-
-    function setActiveSample(sourceUrl) {
-        document.querySelectorAll('.sample-card').forEach((card) => {
-            const active = card.getAttribute('data-src') === sourceUrl;
-            card.classList.toggle('active', active);
-            card.setAttribute('aria-pressed', String(active));
-        });
     }
 
     function renderWaiting(copy) {
@@ -713,6 +714,7 @@
             return;
         }
         try {
+            if (!session) statusEl.textContent = 'Loading the vehicle classifier (about 10 MB of model files on the first run)...';
             await predictAndRender(image, statusMessage);
         } catch (error) {
             if (activeElement !== image) return;
@@ -862,7 +864,10 @@
             button.setAttribute('data-src', sample.src);
             button.innerHTML = '<img src="' + sample.src + '" alt=""><span class="sample-card-title">' + sample.label + '</span><span class="sample-card-note">' + sample.note + '</span>';
             button.addEventListener('click', () => predictFromSample(sample));
-            sampleGrid.appendChild(button);
+            const choice = document.createElement('div');
+            choice.className = 'sample-choice';
+            choice.append(button);
+            sampleGrid.append(choice);
         });
         notifyParentHeight();
     }

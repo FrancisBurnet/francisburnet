@@ -247,6 +247,7 @@
             }
         }
     </style>
+    <link rel="stylesheet" href="../css/demo-sample-feedback.css?v=1">
 </head>
 <body>
 <main class="shell">
@@ -263,6 +264,7 @@
             <input id="imageInput" type="file" accept="image/*" hidden>
         </div>
 
+        <button class="demo-jump" id="sampleJump" type="button">Try a built-in sample</button>
         <div id="status" class="status" role="status" aria-atomic="true">Choose a sample, upload an image, or start the camera.</div>
 
         <div class="stage">
@@ -270,22 +272,28 @@
                 <div class="panel-title">Preview</div>
                 <div id="viewer"></div>
             </div>
-            <div class="results-panel">
-                <div class="panel-title">Predictions</div>
+            <section id="demo-predictions" class="results-panel" aria-labelledby="demo-predictions-heading" tabindex="-1">
+                <h2 class="panel-title" id="demo-predictions-heading">Predictions</h2>
                 <div id="label-container">Waiting for an image or camera frame.</div>
-            </div>
+                <button class="demo-jump" id="backToSample" type="button" hidden>Back to selected sample</button>
+            </section>
         </div>
 
-        <div class="sample-panel">
-            <div class="panel-title">Try Built-In Samples</div>
+        <section id="demo-samples" class="sample-panel" aria-labelledby="demo-samples-heading" tabindex="-1">
+            <h2 class="panel-title" id="demo-samples-heading">Built-in samples</h2>
             <div id="sampleGrid" class="sample-grid"></div>
-        </div>
+            <div class="sample-feedback" id="sampleFeedback" hidden>
+                <p class="sample-feedback-message" aria-hidden="true"></p>
+                <button class="demo-jump" type="button">View full predictions</button>
+            </div>
+        </section>
     </div>
 </main>
 
 <script src="../js/demo-camera.js?v=2"></script>
 <script src="../js/demo-input.js"></script>
 <script src="../js/demo-runtime.js"></script>
+<script src="../js/demo-sample-feedback.js?v=1"></script>
 <script src="../js/demo-model-cache.js"></script>
 <script>
     const sampleImages = [
@@ -361,6 +369,7 @@
     const uploadBtn = document.getElementById('uploadBtn');
     const imageInput = document.getElementById('imageInput');
     const statusEl = document.getElementById('status');
+    const setActiveSample = createDemoSampleFeedback(sampleGrid, statusEl);
     const labelContainer = document.getElementById('label-container');
 
     function formatLabel(label) {
@@ -473,14 +482,6 @@
             webcam = null;
         }
 
-    }
-
-    function setActiveSample(sourceUrl) {
-        document.querySelectorAll('.sample-card').forEach((card) => {
-            const active = card.getAttribute('data-src') === sourceUrl;
-            card.classList.toggle('active', active);
-            card.setAttribute('aria-pressed', String(active));
-        });
     }
 
     async function predictFromElement(element, statusMessage) {
@@ -628,7 +629,10 @@
             button.setAttribute('data-src', sample.src);
             button.innerHTML = '<img src="' + sample.src + '" alt=""><span class="sample-card-body"><span class="sample-card-title">' + sample.label + '</span><span class="sample-card-note">' + sample.note + '</span></span>';
             button.addEventListener('click', () => predictFromSample(sample.src, sample.label));
-            sampleGrid.appendChild(button);
+            const choice = document.createElement('div');
+            choice.className = 'sample-choice';
+            choice.append(button);
+            sampleGrid.append(choice);
         });
     }
 
