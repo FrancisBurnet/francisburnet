@@ -38,8 +38,7 @@ require_once __DIR__ . '/../includes/nav.php';
         <p>By using this website, downloading files, opening notebooks, running code, clicking third-party links, or interacting with embedded tools, you accept responsibility for your own use of the information and technology. You should review code, files, links, and third-party services before using them.</p>
 
         <h2 class="h5 mt-4">Contact</h2>
-        <p class="mb-0"><strong>Email:</strong> <a href="mailto:hello@francisburnet.com">hello@francisburnet.com</a><br>
-        <strong>Mailing Address:</strong> PO Box 1381, Bellmawr, NJ 08099</p>
+        <?php require __DIR__ . '/../includes/policy-contact.php'; ?>
     </section>
 </main>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

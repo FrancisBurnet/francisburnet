@@ -55,6 +55,7 @@ def verify_pages(page, origin):
         assert title and title not in seen_titles and canonical == url and description and headings == 1, url
         assert description not in seen_descriptions, url
         assert ("noindex" in reply.headers.get("x-robots-tag", "")) == is_preview, url
+        assert "hello@francisburnet.com" not in reply.text(), url
         seen_titles.add(title)
         seen_descriptions.add(description)
     print(f"PASS {len(urls)} canonical sitemap pages")
@@ -578,13 +579,27 @@ def verify_datasets_and_profile(page, origin):
     expect(page).to_have_url(origin + "/#datasets")
     assert page.evaluate("document.documentElement.scrollWidth === 320")
 
-    assert page.goto(origin + "/contact.php").ok
-    profile_link = page.get_by_role("main").get_by_role("link", name="Francis Burnet on GitHub")
+    contact_url = origin + "/contact.php"
+    footer = page.get_by_role("contentinfo")
+    footer.get_by_role("link", name="Contact Francis Burnet").press("Enter")
+    expect(page).to_have_url(contact_url)
+    contact = page.get_by_role("region", name="Contact and Profiles")
+    profile_link = contact.get_by_role("link", name="Francis Burnet on GitHub")
     github_profile = profile_link.get_attribute("href")
     assert github_profile == "https://github.com/FrancisBurnet"
-    expect(page.get_by_role("main").get_by_role("link", name="hello@francisburnet.com")).to_have_attribute(
-        "href", "mailto:hello@francisburnet.com"
-    )
+    linkedin = contact.get_by_role("link", name="Francis Burnet on LinkedIn")
+    expect(linkedin).to_have_attribute("href", "https://www.linkedin.com/in/francisburnet")
+    linkedin.focus()
+    expect(linkedin).to_be_focused()
+    expect(contact.locator("address")).to_contain_text("PO Box 1381, Bellmawr, NJ 08099")
+    page.wait_for_load_state("load")
+    assert page.evaluate("async () => { await document.fonts.ready; return document.documentElement.scrollWidth === 320; }")
+    for route in ("privacy.php", "terms.php", "disclaimer.php", "copyright.php"):
+        assert page.goto(origin + "/" + route).ok
+        main = page.get_by_role("main")
+        expect(main.locator("address")).to_contain_text("PO Box 1381, Bellmawr, NJ 08099")
+        main.get_by_role("link", name="Contact Francis Burnet").press("Enter")
+        expect(page).to_have_url(contact_url)
     profile_url = origin + "/who-is-francis-burnet.php"
     assert page.goto(profile_url).ok
     profile = json.loads(page.locator('script[type="application/ld+json"]').text_content())

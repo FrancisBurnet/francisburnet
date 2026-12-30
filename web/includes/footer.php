@@ -3,10 +3,6 @@
 declare(strict_types=1);
 
 $legalItems = $legalItems ?? [];
-$contactEmail = $contactEmail ?? 'capstone-team@example.com';
-$contactLinkedInUrl = $contactLinkedInUrl ?? 'https://linkedin.com';
-$contactLinkedInLabel = $contactLinkedInLabel ?? 'linkedin.com';
-$contactMailingAddress = $contactMailingAddress ?? 'Mailing address unavailable';
 $pageScripts = $pageScripts ?? '';
 $mainJsPath = __DIR__ . (is_file(__DIR__ . '/../public/assets/js/main.js')
     ? '/../public/assets/js/main.js' : '/../httpdocs/assets/js/main.js');
@@ -16,9 +12,11 @@ $mainJsVersion = is_file($mainJsPath) ? (string) filemtime($mainJsPath) : '1';
     <div class="container py-4">
         <div class="row g-4">
             <div class="col-md-6">
-                <h2 class="footer-title">Contact Info</h2>
-                <p class="mb-1">Email: <a href="mailto:<?php echo htmlspecialchars($contactEmail, ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($contactEmail, ENT_QUOTES, 'UTF-8'); ?></a></p>
-                <p class="mb-1">LinkedIn: <a href="<?php echo htmlspecialchars($contactLinkedInUrl, ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noopener noreferrer"><?php echo htmlspecialchars($contactLinkedInLabel, ENT_QUOTES, 'UTF-8'); ?></a></p>
+                <h2 class="footer-title">Contact</h2>
+                <ul class="policy-list mb-1">
+                    <li><a href="/contact.php">Contact Francis Burnet</a></li>
+                    <li><a href="<?php echo htmlspecialchars($contactLinkedInUrl, ENT_QUOTES, 'UTF-8'); ?>">Francis Burnet on LinkedIn</a></li>
+                </ul>
                 <p class="mb-0">Mailing Address: <?php echo htmlspecialchars($contactMailingAddress, ENT_QUOTES, 'UTF-8'); ?></p>
             </div>
             <div class="col-md-6">
