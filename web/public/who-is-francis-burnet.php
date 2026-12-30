@@ -28,10 +28,10 @@ require_once __DIR__ . '/../includes/nav.php';
 <main id="main-content" class="container py-5" tabindex="-1">
     <?php
     $heroEyebrow = 'Profile';
-    $heroTitle = 'Who Is Francis Burnet';
-    $heroSubtitle = 'I build portfolio-grade AI work that bridges course rigor, practical engineering, and browser-friendly presentation so the work is easier to review, understand, and trust.';
+    $heroTitle = 'Francis Burnet';
+    $heroSubtitle = 'I build and evaluate applied machine learning models, then make the results and demos available for review.';
     $heroImagePath = 'assets/images/about-platform-hero.png';
-    $heroImageAlt = 'Technology-focused workspace representing AI engineering, portfolio development, and practical implementation';
+    $heroImageAlt = '';
     require __DIR__ . '/../includes/page-hero.php';
     ?>
 
@@ -39,9 +39,9 @@ require_once __DIR__ . '/../includes/nav.php';
         <div class="bio-hero-grid">
             <div class="resume-panel">
                 <span class="artifact-label d-inline-block mb-2">Professional Summary</span>
-                <h2 class="section-title">The Short Version</h2>
-                <p>I am an AI-focused builder creating a portfolio that turns training, capstones, and project work into something more reviewable and more useful than static notebook submissions. I care about the build itself, but I also care about how the work is explained, staged, and presented so another person can actually understand what I did.</p>
-                <p>I work across applied data science, machine learning, deep learning, browser-based demos, and the portfolio layer that connects everything together. That means I am not only training models. I am also shaping the architecture, artifacts, documentation, and delivery experience around them.</p>
+                <h2 class="section-title">Applied AI and web engineering</h2>
+                <p>My work spans road-scene vehicle detection, vessel classification, and face-mask classification. I compare models against baselines, document tradeoffs, and publish the notebooks and saved results behind each case study.</p>
+                <p>I also build the web experience around the models: browser inference, accessible media controls, and a release process for the portfolio.</p>
                 <div class="artifact-actions mt-3">
                     <a class="btn btn-primary" href="projects.php">View Projects</a>
                     <a class="btn btn-outline-dark" href="certificates.php">View Certificates</a>
@@ -82,12 +82,11 @@ require_once __DIR__ . '/../includes/nav.php';
     </section>
 
     <section class="content-card p-4 p-lg-5 mb-4">
-        <h2 class="section-title">Resume Snapshot</h2>
+        <h2 class="section-title">Training and selected work</h2>
         <div class="resume-timeline mt-3">
             <div class="resume-entry">
-                <h3 class="h5">AI Engineering Portfolio Builder</h3>
-                <p class="text-muted mb-2">Current focus</p>
-                <p class="mb-0">I am building an end-to-end portfolio that combines AI project execution with strong web presentation, artifact handling, deployment discipline, and live browser demos.</p>
+                <h3 class="h5">Portfolio architecture</h3>
+                <p class="mb-0">I built this PHP site to connect notebook evidence to browser demos and downloadable artifacts. <a href="about.php">See how the portfolio is built</a>.</p>
             </div>
             <div class="resume-entry">
                 <h3 class="h5">Microsoft AI Learning Path</h3>
@@ -132,11 +131,10 @@ require_once __DIR__ . '/../includes/nav.php';
     </section>
 
     <section class="content-card p-4 p-lg-5">
-        <h2 class="section-title">Where To Go Next</h2>
-        <p>If I want to show the strongest proof of work first, the best next stops are the published projects, the live demos, and the featured certificates page. Those three areas do the best job of showing both technical execution and presentation quality.</p>
+        <h2 class="section-title">Explore the portfolio</h2>
         <div class="artifact-actions">
             <a class="btn btn-primary" href="projects.php">Browse Projects</a>
-            <a class="btn btn-outline-dark" href="index.php#live-demos">Open Live Demos</a>
+            <a class="btn btn-outline-dark" href="/#live-demos">Open Live Demos</a>
             <a class="btn btn-outline-dark" href="certificates.php">Review Certificates</a>
         </div>
     </section>

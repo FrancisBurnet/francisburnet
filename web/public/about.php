@@ -9,31 +9,42 @@ require_once __DIR__ . '/../includes/nav.php';
     <?php
     $heroEyebrow = 'About';
     $heroTitle = 'How This Portfolio Is Built';
-    $heroSubtitle = 'A clearer look at the architecture, standards, and thinking behind the AI projects, demos, and supporting documentation on this site.';
+    $heroSubtitle = 'Python notebooks for training and evaluation, PHP for publishing, and in-browser inference for the live demos.';
     $heroImagePath = 'assets/images/about-platform-hero.png';
-    $heroCaption = 'Visual summary of architecture: PHP frontend, Python API, and chart outputs.';
-    $heroImageAlt = 'High-tech AI engineering workspace with code dashboards and cloud infrastructure displays';
+    $heroImageAlt = '';
     require __DIR__ . '/../includes/page-hero.php';
     ?>
 
     <section class="content-card p-4 p-lg-5 mb-4">
-        <h2 class="section-title">About This Platform</h2>
-        <p>This platform is designed to turn notebook-only coursework into a more complete AI engineering portfolio. Each capstone is organized in a way that makes the objective, method, outputs, and supporting evidence easier to review than a raw notebook by itself.</p>
-        <ul>
-            <li>Frontend framework: PHP pages with shared components</li>
-            <li>Compute framework: Python API for model/data execution</li>
-            <li>Visualization framework: Chart.js and export-ready outputs</li>
-            <li>Documentation framework: Requirement-first sections based on the course project rules standard</li>
-        </ul>
+        <h2 class="section-title">From notebook to browser</h2>
+        <div class="row row-cols-1 row-cols-md-3 g-4">
+            <div class="col">
+                <h3 class="h5">Train and evaluate</h3>
+                <p class="mb-0">I use Python notebooks to prepare data, compare models, and save results such as metrics, plots, and example predictions.</p>
+            </div>
+            <div class="col">
+                <h3 class="h5">Publish the evidence</h3>
+                <p class="mb-0">PHP renders the case studies and serves the saved reports and files. Training does not run on the web server.</p>
+            </div>
+            <div class="col">
+                <h3 class="h5">Run the model on the device</h3>
+                <p class="mb-0">The driving classifier uses ONNX Runtime Web. The vessel and mask classifiers use TensorFlow.js. Uploaded images, clips, and camera frames stay in the browser.</p>
+            </div>
+        </div>
     </section>
 
     <section class="content-card p-4 p-lg-5">
-        <h2 class="section-title">Why The Site Exists</h2>
-        <p>I wanted the work to feel more complete, more permanent, and easier to understand. That means the site does more than host screenshots. It connects problem statements, notebooks, charts, saved outputs, model comparisons, and browser demos inside one reviewable structure.</p>
+        <h2 class="section-title">Release and verification</h2>
+        <p>I version the site in GitHub and release only reviewed files to Plesk. The release script verifies the package checksum and backs up the files it replaces. Browser checks exercise the published pages, case-study links, and demo input paths.</p>
+    </section>
+
+    <section class="content-card p-4 p-lg-5 mb-4">
+        <h2 class="section-title">Review the work</h2>
+        <p>Start with a case study to see the problem, how I evaluated the models, and what the results do and do not support.</p>
         <div class="artifact-actions mt-3">
-            <a class="btn btn-primary" href="who-is-francis-burnet.php">Who Is Francis Burnet</a>
-            <a class="btn btn-outline-dark" href="certificates.php">View Certificates</a>
-            <a class="btn btn-outline-dark" href="projects.php">Browse Projects</a>
+            <a class="btn btn-primary" href="projects.php">Browse projects</a>
+            <a class="btn btn-outline-dark" href="/#live-demos">Try live demos</a>
+            <a class="btn btn-outline-dark" href="https://github.com/FrancisBurnet/francisburnet">View portfolio source on GitHub</a>
         </div>
     </section>
 </main>
