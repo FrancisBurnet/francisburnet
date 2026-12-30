@@ -886,6 +886,41 @@ def verify_certificates(page, origin):
     print("PASS eight HTML certificate records, keyboard navigation, mobile reflow, and original files")
 
 
+def verify_first_party_fonts(browser, origin):
+    page = browser.new_page(viewport={"width": 320, "height": 844})
+    try:
+        external_fonts = []
+        def block_external_font(route):
+            external_fonts.append(route.request.url)
+            route.abort()
+
+        page.route(re.compile(r"^https://fonts\.(?:googleapis|gstatic)\.com/"), block_external_font)
+        responses = {}
+        page.on("response", lambda response: responses.update({response.url: response}) if response.url.endswith(".woff2") else None)
+        files = ("space-grotesk-v22-latin.woff2", "serif-4-v15-latin.woff2")
+        for route in ("/", "/who-is-francis-burnet.php"):
+            assert page.goto(origin + route, wait_until="load").ok
+            fonts_loaded = page.evaluate("""async () => {
+                await document.fonts.ready;
+                return Array.from(document.fonts).filter(face => face.status === 'loaded').map(face => face.family);
+            }""")
+            assert {"Space Grotesk", "Source Serif 4"} <= {name.strip("\"'") for name in fonts_loaded}, (route, fonts_loaded)
+            assert page.evaluate("document.documentElement.scrollWidth === 320")
+        assert not external_fonts, external_fonts
+        for file in files:
+            response = responses[origin + "/assets/css/" + file]
+            assert response.ok and response.headers["content-type"].split(";")[0] == "font/woff2"
+
+        page.route("**/assets/css/*.woff2", lambda route: route.abort())
+        assert page.goto(origin + "/contact.php", wait_until="load").ok
+        expect(page.get_by_role("heading", level=1, name="Connect With Francis Burnet")).to_be_visible()
+        expect(page.get_by_role("main").get_by_role("link", name="Francis Burnet on LinkedIn")).to_be_visible()
+        assert page.evaluate("async () => { await document.fonts.ready; return document.documentElement.scrollWidth === 320; }")
+    finally:
+        page.close()
+    print("PASS same-origin WOFF2 fonts and narrow fallback with font downloads blocked")
+
+
 def verify_navigation_without_cdn(browser, origin):
     page = browser.new_page(viewport={"width": 320, "height": 740}, is_mobile=True, has_touch=True)
     try:
@@ -1128,6 +1163,7 @@ def main():
         verify_certificates(page, origin)
         verify_portfolio_descriptions(page, origin)
         verify_navigation_and_prototypes(page, origin)
+        verify_first_party_fonts(browser, origin)
         verify_navigation_without_cdn(browser, origin)
         verify_runtime_delivery(page, origin)
         verify_demos(page, origin)
