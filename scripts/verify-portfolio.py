@@ -3,6 +3,7 @@
 import argparse
 from base64 import b64decode
 from csv import DictReader
+from datetime import date, datetime, timezone
 import json
 from math import isclose
 import re
@@ -25,8 +26,18 @@ SITEMAP_NS = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
 def verify_pages(page, origin):
     sitemap = page.request.get(origin + "/sitemap.php")
     assert sitemap.ok, sitemap.status
-    urls = [entry.text for entry in ElementTree.fromstring(sitemap.body()).iter(SITEMAP_NS + "loc")]
+    entries = ElementTree.fromstring(sitemap.body()).findall(SITEMAP_NS + "url")
+    urls = [entry.findtext(SITEMAP_NS + "loc") for entry in entries]
     assert urls and len(urls) == len(set(urls))
+    dated_routes = {
+        entry.findtext(SITEMAP_NS + "loc").removeprefix(origin): entry.findall(SITEMAP_NS + "lastmod")
+        for entry in entries if entry.find(SITEMAP_NS + "lastmod") is not None
+    }
+    assert set(dated_routes) >= {"/", "/projects.php", "/capstone-session-9.php", "/capstone-session-10.php", *DEMO_PATHS}
+    today = datetime.now(timezone.utc).date()
+    for path, dates in dated_routes.items():
+        assert len(dates) == 1 and re.fullmatch(r"\d{4}-\d{2}-\d{2}", dates[0].text or ""), path
+        assert date.fromisoformat(dates[0].text) <= today, path
     assert origin + "/who-is-francis-burnet.php" in urls
     public_origin = "https://francisburnet.com"
     is_preview = origin != public_origin
@@ -69,7 +80,7 @@ def verify_pages(page, origin):
         assert "hello@francisburnet.com" not in reply.text(), url
         seen_titles.add(title)
         seen_descriptions.add(description)
-    print(f"PASS {len(urls)} canonical sitemap pages and focusable main-content skip targets")
+    print(f"PASS {len(urls)} canonical sitemap pages, {len(dated_routes)} valid lastmod dates, and focusable skip targets")
     return robots
 
 
