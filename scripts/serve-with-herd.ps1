@@ -1,4 +1,5 @@
 param(
+    [ValidateSet('127.0.0.1', 'localhost')]
     [string]$HostName = '127.0.0.1',
     [ValidateRange(1, 65535)]
     [int]$Port = 8080,
@@ -8,6 +9,7 @@ param(
 
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $publicRoot = Join-Path $projectRoot 'web\public'
+$router = Join-Path $PSScriptRoot 'preview-router.php'
 $herdBinRoot = Join-Path $env:USERPROFILE '.config\herd\bin'
 
 if (-not (Test-Path $publicRoot)) {
@@ -37,7 +39,7 @@ Write-Host "URL: $previewUrl"
 $originalSiteBase = $env:SITE_BASE_URL
 try {
     $env:SITE_BASE_URL = $previewUrl
-    & $phpExecutable -d memory_limit=256M -S $serverAddress -t $publicRoot
+    & $phpExecutable -d memory_limit=256M -S $serverAddress -t $publicRoot $router
     if ($LASTEXITCODE -ne 0) {
         throw "Local PHP server exited with status $LASTEXITCODE."
     }
