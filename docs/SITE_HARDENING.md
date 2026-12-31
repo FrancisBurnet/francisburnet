@@ -149,6 +149,8 @@ The production recheck at `30f3276` ran axe-core 4.11.1 at 320px in Chromium wit
 
 The shared navigation no longer sticks on narrow or short viewports. On desktop, keyboard focus is moved into view when a sticky header would cover it. Local and public browser checks covered short-viewport navigation, Escape focus return, the skip link, and reverse tabbing. The capstone hub links directly to all three tracks and no longer loads Chart.js for placeholder data. The Landsc8pe prototype marks its sample quote and launch offer as illustrative and routes inquiries to the portfolio contact page, without accepting bookings.
 
+Keyboard focus inside a same-origin demo frame also triggers this reveal when a host-page sticky header would cover the control. The regression puts each flagship frame behind the header and uses reverse Tab through its real input controls. Standalone views, unstuck headers, and link or button focus already in view do not trigger the frame scroll adjustment.
+
 The Projects page leads with the three computer-vision case studies and their demos, then links published data-science and machine-learning work and the Landsc8pe prototype. Project navigation no longer points to planned-work placeholders. Existing category fragments still resolve, including the old Python for AI section, which now links to its published certificate record.
 
 The certificate gallery's 16 unique image and PDF links returned 200. The three featured projects' 46 artifact links returned 200 after replacing unsupported archive links with dataset attribution and retaining the working PDF writeup. HTTP availability does not establish that a PDF itself is accessible.
