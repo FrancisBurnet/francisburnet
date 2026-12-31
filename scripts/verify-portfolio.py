@@ -1818,12 +1818,16 @@ def verify_still_image_recovery(browser, origin):
             page.on("request", lambda r: requests.append((r.method, r.url)))
             assert page.goto(origin + path).ok
             frame = page.locator("iframe.live-demo-frame")
+            frame.scroll_into_view_if_needed()
             demo = frame.content_frame
             upload = demo.locator("#uploadBtn")
             status = demo.get_by_role("status")
             predictions = demo.locator("#predictionList, #label-container")
-            with page.expect_file_chooser() as pending:
-                upload.press("Enter")
+            upload.scroll_into_view_if_needed()
+            upload.focus()
+            expect(upload).to_be_focused()
+            with page.expect_file_chooser(timeout=10_000) as pending:
+                page.keyboard.press("Enter")
             pending.value.set_files({"name": "synthetic.heic", "mimeType": "image/heic",
                                      "buffer": b"\x00\x00\x00\x18ftypheic\x00\x00\x00\x00mif1heic"})
             expect(status).to_contain_text("Export it as JPEG or PNG and try again.")
@@ -1859,8 +1863,11 @@ def verify_still_image_recovery(browser, origin):
             expect(demo.locator("#viewer img")).to_be_visible()
             sample_bytes = page.request.get(source)
             assert sample_bytes.ok
-            with page.expect_file_chooser() as pending:
-                upload.press("Enter")
+            upload.scroll_into_view_if_needed()
+            upload.focus()
+            expect(upload).to_be_focused()
+            with page.expect_file_chooser(timeout=10_000) as pending:
+                page.keyboard.press("Enter")
             pending.value.set_files({"name": "retry.jpg", "mimeType": sample_bytes.headers["content-type"],
                                      "buffer": sample_bytes.body()})
             expect(status).to_contain_text("uploaded")
