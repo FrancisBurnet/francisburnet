@@ -187,9 +187,10 @@ summary:focus-visible,
     min-inline-size: 0;
     max-inline-size: 34ch;
     color: #fff;
-    font-size: 1.25rem;
-    font-weight: 700;
-    line-height: 1.25;
+    font-family: system-ui, sans-serif;
+    font-size: 1.5rem;
+    font-weight: 800;
+    line-height: 1.15;
     letter-spacing: 0;
     overflow-wrap: anywhere;
     text-align: center;
@@ -199,7 +200,7 @@ summary:focus-visible,
 
 @media (min-width: 992px) {
     .header-page-tagline {
-        font-size: 1.5rem;
+        font-size: 1.875rem;
     }
 }
 
