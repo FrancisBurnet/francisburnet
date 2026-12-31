@@ -447,7 +447,7 @@ PY,
                     <a href="<?php echo htmlspecialchars(project_artifact_url($plotPath), ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noopener">
                         <img src="<?php echo htmlspecialchars(project_artifact_url($plotPath), ENT_QUOTES, 'UTF-8'); ?>"
                              alt="<?php echo htmlspecialchars(basename($plotPath), ENT_QUOTES, 'UTF-8'); ?>"
-                             class="img-fluid rounded" style="max-width:100%;">
+                             class="img-fluid rounded" style="max-width:100%;" <?php echo project_lazy_artifact_image_attributes($plotPath); ?>>
                     </a>
                     <div class="mt-3">
                         <a class="btn btn-primary btn-sm"
@@ -578,7 +578,7 @@ PY,
                     <span class="artifact-label mb-2">Screenshot <?php echo (int) ($index + 1); ?></span>
                     <h3 class="h5"><?php echo htmlspecialchars($screenshotTitle, ENT_QUOTES, 'UTF-8'); ?></h3>
                     <p class="mb-3">Notebook execution evidence captured from the Capstone 1 workflow.</p>
-                    <img class="img-fluid rounded border mb-3" src="<?php echo htmlspecialchars(project_artifact_url($screenshotArtifact), ENT_QUOTES, 'UTF-8'); ?>" alt="<?php echo htmlspecialchars($screenshotTitle, ENT_QUOTES, 'UTF-8'); ?>">
+                    <img class="img-fluid rounded border mb-3" src="<?php echo htmlspecialchars(project_artifact_url($screenshotArtifact), ENT_QUOTES, 'UTF-8'); ?>" alt="<?php echo htmlspecialchars($screenshotTitle, ENT_QUOTES, 'UTF-8'); ?>" <?php echo project_lazy_artifact_image_attributes($screenshotArtifact); ?>>
                     <div class="artifact-actions">
                         <a class="btn btn-outline-dark" href="<?php echo htmlspecialchars(project_artifact_url($screenshotArtifact, true, false, $artifactSectionReturnPath), ENT_QUOTES, 'UTF-8'); ?>">View</a>
                         <a class="btn btn-primary" href="<?php echo htmlspecialchars(project_artifact_url($screenshotArtifact, false, true), ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noreferrer">Download</a>

@@ -233,6 +233,8 @@ The Bike Rental, Adult Census, and Movie Recommendations Results sections render
 
 The bank churn and face mask capstones link their walkthrough charts to semantic Results tables. The churn matrix distinguishes actual and predicted outcomes and reports missed churn cases at the notebook's 0.5 cutoff. The face mask table distinguishes the original course test scores from the browser exports. Both tables are checked against their saved JSON or CSV, including keyboard return to Results at 320px without JavaScript. The original plots and downloads remain available.
 
+Capstones 1-4 defer below-fold charts and screenshots and reserve their space using the original images' intrinsic dimensions. In cold 390px (2x) Chromium runs before the change, those resources transferred 144 KB, 73 KB, 73 KB, and 401 KB respectively before any scroll, deduplicating repeated image URLs. With the change the same initial-view check reports zero requests for these images. This measures only the deferred evidence, not total page weight or field performance. The smoke suite verifies on-scroll decoding, stable dimensions, and unchanged eager hero loading.
+
 ## Remaining acceptance checks
 
 - Run the physical-phone checklist above with VoiceOver or TalkBack. Browser emulation and desktop NVDA do not validate native camera permission, phone app switching, or mobile screen-reader announcements.

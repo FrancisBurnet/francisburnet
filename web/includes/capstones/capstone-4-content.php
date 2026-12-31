@@ -356,7 +356,7 @@ $screenshotArtifacts = [
                                         <span class="artifact-label mb-2">Associated Chart</span>
                                         <h4 class="h6"><?php echo htmlspecialchars($artifact['label'], ENT_QUOTES, 'UTF-8'); ?></h4>
                                         <p class="mb-3"><?php echo htmlspecialchars($artifact['summary'], ENT_QUOTES, 'UTF-8'); ?></p>
-                                        <img class="img-fluid rounded border mb-3" src="<?php echo htmlspecialchars(project_artifact_url($artifact['path']), ENT_QUOTES, 'UTF-8'); ?>" alt="<?php echo htmlspecialchars($artifact['label'], ENT_QUOTES, 'UTF-8'); ?>">
+                                        <img class="img-fluid rounded border mb-3" src="<?php echo htmlspecialchars(project_artifact_url($artifact['path']), ENT_QUOTES, 'UTF-8'); ?>" alt="<?php echo htmlspecialchars($artifact['label'], ENT_QUOTES, 'UTF-8'); ?>" <?php echo project_lazy_artifact_image_attributes($artifact['path']); ?>>
                                         <div class="artifact-actions">
                                             <a class="btn btn-outline-dark" href="<?php echo htmlspecialchars(project_artifact_url($artifact['path'], true, false, $artifactSectionReturnPath), ENT_QUOTES, 'UTF-8'); ?>">View</a>
                                             <a class="btn btn-primary" href="<?php echo htmlspecialchars(project_artifact_url($artifact['path'], false, true), ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noreferrer">Download</a>
@@ -393,7 +393,7 @@ foreach ($plotArtifacts as $plotFile => $label) {
                     <a href="<?php echo htmlspecialchars(project_artifact_url($_plot['path']), ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noopener">
                         <img src="<?php echo htmlspecialchars(project_artifact_url($_plot['path']), ENT_QUOTES, 'UTF-8'); ?>"
                              alt="<?php echo htmlspecialchars($_plot['label'], ENT_QUOTES, 'UTF-8'); ?>"
-                             class="img-fluid rounded mt-2" style="max-width:100%;">
+                             class="img-fluid rounded mt-2" style="max-width:100%;" <?php echo project_lazy_artifact_image_attributes($_plot['path']); ?>>
                     </a>
                     <div class="mt-3">
                         <a class="btn btn-primary btn-sm"
@@ -491,7 +491,7 @@ foreach ($plotArtifacts as $plotFile => $label) {
                     <h3 class="h5"><?php echo htmlspecialchars($screenshot['label'], ENT_QUOTES, 'UTF-8'); ?></h3>
                     <p class="mb-3"><?php echo htmlspecialchars($screenshot['summary'], ENT_QUOTES, 'UTF-8'); ?></p>
                     <?php if (project_artifact_exists($screenshot['path'])): ?>
-                        <img class="img-fluid rounded border mb-3" src="<?php echo htmlspecialchars(project_artifact_url($screenshot['path']), ENT_QUOTES, 'UTF-8'); ?>" alt="<?php echo htmlspecialchars($screenshot['label'], ENT_QUOTES, 'UTF-8'); ?>">
+                        <img class="img-fluid rounded border mb-3" src="<?php echo htmlspecialchars(project_artifact_url($screenshot['path']), ENT_QUOTES, 'UTF-8'); ?>" alt="<?php echo htmlspecialchars($screenshot['label'], ENT_QUOTES, 'UTF-8'); ?>" <?php echo project_lazy_artifact_image_attributes($screenshot['path']); ?>>
                         <div class="artifact-actions">
                             <a class="btn btn-outline-dark" href="<?php echo htmlspecialchars(project_artifact_url($screenshot['path'], true, false, $artifactSectionReturnPath), ENT_QUOTES, 'UTF-8'); ?>">View</a>
                             <a class="btn btn-primary" href="<?php echo htmlspecialchars(project_artifact_url($screenshot['path'], false, true), ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noreferrer">Download</a>

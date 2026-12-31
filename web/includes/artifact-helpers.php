@@ -125,6 +125,16 @@ function project_artifact_exists(string $relativePath): bool
     return is_file(project_artifact_fs_path($relativePath));
 }
 
+function project_lazy_artifact_image_attributes(string $relativePath): string
+{
+    // Reserve the preview's space while the request is deferred.
+    $size = @getimagesize(project_artifact_fs_path($relativePath));
+    $dimensions = $size !== false && $size[0] > 0 && $size[1] > 0
+        ? sprintf(' width="%d" height="%d"', $size[0], $size[1])
+        : '';
+    return 'loading="lazy" decoding="async"' . $dimensions;
+}
+
 function project_first_matching_relative_path(string $baseRelativePath, array $patterns): ?string
 {
     $basePath = project_artifact_fs_path($baseRelativePath);
