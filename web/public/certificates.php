@@ -113,6 +113,7 @@ $certificateItems = [
     ],
 ];
 $featuredCertificates = array_slice($certificateItems, 0, 5);
+$certificatePreview = static fn(array $item, int $width): string => 'assets/images/certificate-previews/' . $item['id'] . '-' . $width . '.webp';
 ?>
 <main id="main-content" class="container py-5" tabindex="-1">
     <?php
@@ -135,11 +136,14 @@ $featuredCertificates = array_slice($certificateItems, 0, 5);
                         <div class="credential-stage">
                             <div class="credential-visual">
                                 <img
-                                    src="<?php echo htmlspecialchars($item['imageHref'], ENT_QUOTES, 'UTF-8'); ?>"
+                                    src="<?php echo htmlspecialchars($certificatePreview($item, 480), ENT_QUOTES, 'UTF-8'); ?>"
+                                    srcset="<?php echo htmlspecialchars($certificatePreview($item, 480) . ' 480w, ' . $certificatePreview($item, 960) . ' 960w', ENT_QUOTES, 'UTF-8'); ?>"
+                                    sizes="(min-width: 1400px) 680px, (min-width: 1200px) 590px, (min-width: 992px) 480px, (min-width: 768px) 590px, (min-width: 576px) 430px, calc(100vw - 104px)"
                                     alt=""
                                     width="1754" height="1241"
                                     class="credential-image"
                                     loading="lazy"
+                                    decoding="async"
                                 >
                             </div>
                             <div class="credential-copy">
@@ -222,9 +226,10 @@ $featuredCertificates = array_slice($certificateItems, 0, 5);
             <?php foreach ($certificateItems as $item): ?>
                 <article id="certificate-<?php echo $item['id']; ?>" tabindex="-1" class="credential-thumb-card p-3" aria-labelledby="certificate-title-<?php echo $item['id']; ?>">
                     <img
-                        src="<?php echo htmlspecialchars($item['imageHref'], ENT_QUOTES, 'UTF-8'); ?>"
+                        src="<?php echo htmlspecialchars($certificatePreview($item, 480), ENT_QUOTES, 'UTF-8'); ?>"
                         alt=""
                         loading="lazy"
+                        decoding="async"
                     >
                     <div>
                         <span class="artifact-label d-inline-block mb-2"><?php echo htmlspecialchars($item['credentialType'], ENT_QUOTES, 'UTF-8'); ?></span>

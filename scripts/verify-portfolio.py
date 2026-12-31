@@ -1944,6 +1944,43 @@ def verify_certificates(page, origin):
     print("PASS eight HTML certificate records, keyboard navigation, mobile reflow, and original files")
 
 
+def verify_certificate_previews(browser, origin):
+    url = origin + "/certificates.php"
+    for width, scale, expected_width in ((390, 1, 480), (390, 2, 960), (1440, 1, 960)):
+        page = browser.new_page(viewport={"width": width, "height": 844}, device_scale_factor=scale)
+        try:
+            original_requests = []
+            page.on("request", lambda r: original_requests.append(r.url) if "/assets/certificates/" in r.url else None)
+            assert page.goto(url, wait_until="load").ok
+            carousel = page.get_by_role("region", name="Featured certificates")
+            active = carousel.locator(".carousel-item.active img")
+            active.scroll_into_view_if_needed()
+            assert active.evaluate("async img => { await img.decode(); return img.complete; }")
+            first_url = active.evaluate("img => img.currentSrc")
+            assert first_url.endswith(f"/certificate-previews/ai-engineer-{expected_width}.webp"), first_url
+            carousel.get_by_role("button", name="Next certificate").press("Enter")
+            expect(active).to_have_attribute("src", re.compile(r"/ai-900-480\.webp$"))
+            assert active.evaluate("async img => { await img.decode(); return img.naturalWidth > 0; }")
+            gallery = page.get_by_role("region", name="All Certificate Records")
+            if scale == 1 and width == 390:
+                previews = gallery.locator("img")
+                expect(previews).to_have_count(8)
+                total_bytes = 0
+                for image in previews.all():
+                    image.scroll_into_view_if_needed()
+                    assert image.evaluate("async img => { await img.decode(); return img.naturalWidth === 480; }")
+                    preview = image.evaluate("img => img.currentSrc")
+                    response = page.request.head(preview)
+                    assert response.ok and response.headers.get("content-type") == "image/webp"
+                    total_bytes += int(response.headers["content-length"])
+                assert total_bytes < 145_000, total_bytes
+            assert not original_requests, original_requests
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+        finally:
+            page.close()
+    print("PASS responsive featured certificate images, eight lightweight gallery previews, and no automatic original downloads")
+
+
 def verify_first_party_fonts(browser, origin):
     page = browser.new_page(viewport={"width": 320, "height": 844})
     try:
@@ -2412,6 +2449,7 @@ def main():
         verify_datasets_and_profile(page, origin)
         verify_certificates(page, origin)
         verify_certificate_fallback(browser, origin)
+        verify_certificate_previews(browser, origin)
         verify_portfolio_descriptions(page, origin)
         verify_capstone_model_scores(browser, origin)
         verify_project_index(browser, origin)
