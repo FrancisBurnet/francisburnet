@@ -722,6 +722,30 @@ main[id], main section[id], .credential-thumb-card[id] {
     box-shadow: none;
 }
 
+@media (forced-colors: active) {
+    .nav-shell .navbar-toggler-icon {
+        position: relative;
+        background-image: none;
+    }
+
+    .nav-shell .navbar-toggler-icon::before,
+    .nav-shell .navbar-toggler-icon::after {
+        content: '';
+        position: absolute;
+        inset-inline: 12%;
+        border-block-start: 2px solid ButtonText;
+    }
+
+    .nav-shell .navbar-toggler-icon::before {
+        inset-block: 22%;
+        border-block-end: 2px solid ButtonText;
+    }
+
+    .nav-shell .navbar-toggler-icon::after {
+        inset-block-start: calc(50% - 1px);
+    }
+}
+
 .nav-shell [hidden] {
     display: none !important;
 }

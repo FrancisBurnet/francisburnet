@@ -2394,6 +2394,57 @@ def verify_home_link_names(browser, origin):
     print("PASS distinct homepage project and demo link names, working destinations, and keyboard activation")
 
 
+def verify_forced_colors(browser, origin):
+    for palette in ("light", "dark"):
+        page = browser.new_page(viewport={"width": 390, "height": 844}, forced_colors="active", color_scheme=palette)
+        try:
+            assert page.goto(origin + "/").ok
+            toggle = page.get_by_role("button", name="Toggle navigation")
+            assert toggle.locator(".navbar-toggler-icon").evaluate("""icon => {
+                const bars = getComputedStyle(icon, '::before');
+                const middle = getComputedStyle(icon, '::after');
+                const button = getComputedStyle(icon.closest('button'));
+                return matchMedia('(forced-colors: active)').matches && getComputedStyle(icon).backgroundImage === 'none'
+                    && bars.borderBlockStartWidth === '2px' && bars.borderBlockEndWidth === '2px'
+                    && middle.borderBlockStartWidth === '2px' && bars.borderBlockStartColor === button.color
+                    && bars.borderBlockStartColor !== button.backgroundColor;
+            }"""), palette
+            toggle.press("Enter")
+            expect(toggle).to_have_attribute("aria-expanded", "true")
+            expect(page.get_by_role("link", name="Contact", exact=True)).to_be_visible()
+
+            for url, has_meter in (
+                ("autonomous-driving-classifier.html", True),
+                ("automating-port-operations-detector.html", True),
+                ("session-10-maskdetector.html?engine=tm", False),
+            ):
+                assert page.goto(origin + "/assets/demos/" + url).ok
+                cards = page.locator(".sample-card")
+                first, second = cards.nth(0), cards.nth(1)
+                first.press("Enter")
+                expect(page.get_by_role("status")).to_have_text(RESULT, timeout=60_000)
+                expect(first).to_have_attribute("aria-pressed", "true")
+                expect(first).to_have_css("border-top-style", "double")
+                expect(second).to_have_attribute("aria-pressed", "false")
+                expect(second).to_have_css("border-top-style", "solid")
+                page.get_by_role("button", name="View full predictions").press("Enter")
+                expect(page.locator("#demo-predictions")).to_be_focused()
+                if has_meter:
+                    assert page.locator(".prediction-meter").evaluate("""meter => {
+                        const track = getComputedStyle(meter);
+                        const bar = getComputedStyle(meter.firstElementChild);
+                        return track.borderTopWidth === '1px' && track.borderTopColor !== track.backgroundColor
+                            && bar.backgroundColor !== track.backgroundColor && bar.backgroundImage === 'none';
+                    }"""), (palette, url)
+                page.get_by_role("button", name="Back to selected sample").press("Enter")
+                expect(first).to_be_focused()
+                expect(first).to_have_css("outline-style", "solid")
+                assert page.evaluate("document.documentElement.scrollWidth === innerWidth"), (palette, url)
+        finally:
+            page.close()
+    print("PASS light and dark forced-colors: mobile menu icon, selected samples, confidence meters, and keyboard focus")
+
+
 def verify_navigation_fallback(browser, origin):
     for case in ("no JavaScript", "Bootstrap unavailable", "main script unavailable"):
         page = browser.new_page(viewport={"width": 320, "height": 720}, java_script_enabled=case != "no JavaScript")
@@ -2753,6 +2804,7 @@ def main():
         verify_navigation_without_cdn(browser, origin)
         verify_home_brand_and_grouped_navigation(browser, origin)
         verify_home_link_names(browser, origin)
+        verify_forced_colors(browser, origin)
         verify_navigation_fallback(browser, origin)
         verify_runtime_delivery(page, origin)
         verify_demo_entry(browser, origin)

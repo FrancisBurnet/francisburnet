@@ -45,6 +45,20 @@
     outline-offset: 3px;
 }
 
+@media (forced-colors: active) {
+    .sample-choice .sample-card[aria-pressed="true"] {
+        border: 3px double ButtonText;
+    }
+
+    .prediction-meter {
+        border: 1px solid CanvasText;
+    }
+
+    .prediction-meter .prediction-meter-bar {
+        background: Highlight;
+    }
+}
+
 @media (max-width: 860px) {
     .sample-choice .sample-card {
         display: grid;
