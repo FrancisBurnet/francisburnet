@@ -71,7 +71,7 @@ $escapeScore = static fn(string $text): string => htmlspecialchars($text, ENT_QU
 ?>
 <div class="mb-4">
     <p><?php echo $escapeScore($comparison['context']); ?></p>
-    <table class="table table-sm align-middle mb-2">
+    <table class="table table-sm align-middle mb-2 capstone-score-table">
         <caption class="caption-top"><?php echo $escapeScore($comparison['caption']); ?></caption>
         <thead>
             <tr>

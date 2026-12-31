@@ -1023,6 +1023,51 @@ def verify_text_spacing(page, origin):
     print("PASS narrow reflow with custom text spacing and unclipped mask sample cards")
 
 
+def verify_enlarged_mobile_content(browser, origin):
+    cases = {
+        "/certificates.php": ".carousel-item.active .credential-copy h3, .carousel-item.active .credential-actions a, .credential-thumb-card h3",
+        "/landsc8pe.php": ".landsc8pe-hero h1, .quote-top span, .price-pill, .insta-handle",
+        "/capstone-1.php": ".console-panel a.btn, .console-panel summary, .console-panel .artifact-label",
+        "/capstone-session-10.php": ".console-panel a.btn, .console-panel summary, .console-panel .artifact-label, .capstone-score-table th, .capstone-score-table td",
+        "/assets/demos/session-10-maskdetector.html?engine=tm": ".sample-card-title, .sample-card-note",
+    }
+    page = browser.new_page(viewport={"width": 320, "height": 844})
+    try:
+        for path, selector in cases.items():
+            assert page.goto(origin + path, wait_until="domcontentloaded").ok
+            page.add_style_tag(content="html{font-size:200%!important}")
+            nodes = page.locator(selector)
+            clipped = nodes.evaluate_all("""async nodes => {
+                await document.fonts.ready;
+                return nodes.filter(node => {
+                    if (!node.getClientRects().length) return false;
+                    const range = document.createRange();
+                    range.selectNodeContents(node);
+                    return [...range.getClientRects()].some(line => {
+                        if (line.left < -1 || line.right > innerWidth + 1) return true;
+                        for (let parent = node; parent && parent !== document.body; parent = parent.parentElement) {
+                            if (!['hidden', 'clip'].includes(getComputedStyle(parent).overflowX)) continue;
+                            const bounds = parent.getBoundingClientRect();
+                            if (line.left < bounds.left - 1 || line.right > bounds.right + 1) return true;
+                        }
+                        return false;
+                    });
+                }).map(node => node.textContent.trim());
+            }""")
+            assert nodes.count() > 0 and not clipped, (path, clipped)
+            assert page.evaluate("document.documentElement.scrollWidth === innerWidth"), path
+            if path == "/certificates.php":
+                record = page.locator(".carousel-item.active").get_by_role("link", name=re.compile("Read Certificate Record"))
+                record.press("Enter")
+                expect(page.locator(":target")).to_be_focused()
+            elif path.startswith("/capstone"):
+                page.get_by_role("link", name="Open notebook reader").press("Enter")
+                expect(page.locator(".notebook-view")).to_be_visible()
+    finally:
+        page.close()
+    print("PASS narrow certificates, prototype, capstone readers, and mask captions at 200% root text")
+
+
 def verify_runtime_delivery(page, origin):
     wasm = origin + "/demo-runtime.php?asset=ort-1-31-1-wasm"
     compressed = page.request.head(wasm, headers={"Accept-Encoding": "gzip"})
@@ -3646,6 +3691,7 @@ def main():
         verify_playground_handoff(page, origin)
         verify_capstone_overviews(browser, origin)
         verify_text_spacing(page, origin)
+        verify_enlarged_mobile_content(browser, origin)
         verify_case_studies(page, origin)
         verify_vessel_baseline_predictions(browser, origin)
         verify_project_banners(page, origin)
