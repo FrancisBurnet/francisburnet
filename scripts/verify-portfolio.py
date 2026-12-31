@@ -1884,6 +1884,88 @@ def verify_still_image_recovery(browser, origin):
             page.close()
 
 
+def verify_superseded_demo_images(browser, origin):
+    for path in DEMO_PATHS:
+        page = browser.new_page(viewport={"width": 390, "height": 844})
+        held = []
+        try:
+            assert page.goto(origin + path).ok
+            frame = page.locator("iframe.live-demo-frame")
+            frame.scroll_into_view_if_needed()
+            demo = frame.content_frame
+            first, second = demo.locator(".sample-card").first, demo.locator(".sample-card").nth(1)
+            first_src = urljoin(origin + "/", first.get_attribute("data-src"))
+            second_src = second.get_attribute("data-src")
+            frame.evaluate("""iframe => {
+                const win = iframe.contentWindow;
+                const load = win.loadDemoImage;
+                const revoke = win.URL.revokeObjectURL;
+                win.demoImageChecks = [];
+                win.demoRevokedUrls = [];
+                win.URL.revokeObjectURL = url => {
+                    win.demoRevokedUrls.push(url);
+                    return revoke.call(win.URL, url);
+                };
+                win.loadDemoImage = (image, src, file, signal) => {
+                    const attempt = {image, src, signal, state: 'pending'};
+                    win.demoImageChecks.push(attempt);
+                    return load(image, src, file, signal).then(
+                        () => { attempt.state = 'loaded'; },
+                        error => { attempt.state = 'rejected'; throw error; }
+                    );
+                };
+            }""")
+            page.route(first_src, lambda route: held.append(route))
+            with page.expect_request(first_src):
+                first.press("Enter")
+            expect(demo.get_by_role("status")).to_contain_text("Preparing")
+            second.press("Enter")
+            page.wait_for_function("""() => {
+                const [first] = document.querySelector('iframe.live-demo-frame').contentWindow.demoImageChecks;
+                return first.signal?.aborted && first.state === 'rejected' && !first.image.hasAttribute('src');
+            }""", timeout=5_000)
+            expect(first).to_have_attribute("aria-pressed", "false")
+            expect(second).to_have_attribute("aria-pressed", "true")
+            expect(second).to_be_focused()
+            expect(demo.get_by_role("status")).to_have_text(RESULT, timeout=60_000)
+            expect(demo.locator("#viewer img")).to_have_attribute("src", second_src)
+
+            # Stall the local decode without changing the real sample request or inference path.
+            frame.evaluate("""iframe => {
+                const win = iframe.contentWindow;
+                const descriptor = Object.getOwnPropertyDescriptor(win.HTMLImageElement.prototype, 'src');
+                Object.defineProperty(win.HTMLImageElement.prototype, 'src', {
+                    ...descriptor,
+                    set(src) {
+                        if (typeof src === 'string' && src.startsWith('blob:')) {
+                            Object.defineProperty(win.HTMLImageElement.prototype, 'src', descriptor);
+                            this.dataset.heldBlob = src;
+                            return;
+                        }
+                        return descriptor.set.call(this, src);
+                    }
+                });
+            }""")
+            demo.locator("#imageInput").set_input_files({"name": "pending.png", "mimeType": "image/png", "buffer": b"pending"})
+            expect(demo.get_by_role("status")).to_contain_text("Preparing")
+            second.press("Enter")
+            page.wait_for_function("""() => {
+                const win = document.querySelector('iframe.live-demo-frame').contentWindow;
+                const upload = win.demoImageChecks.find(attempt => attempt.src.startsWith('blob:'));
+                return upload?.signal.aborted && upload.state === 'rejected' && win.demoRevokedUrls.includes(upload.src);
+            }""", timeout=5_000)
+            expect(demo.get_by_role("status")).to_have_text(RESULT)
+            expect(second).to_be_focused()
+            print(f"PASS {path}: superseded sample and upload released; newest keyboard selection predicted")
+        finally:
+            for route in held:
+                try:
+                    route.abort()
+                except PlaywrightError:
+                    pass  # The browser may have already discarded this interception.
+            page.close()
+
+
 def verify_large_image_uploads(browser, origin):
     make_image = """([width, height]) => {
         const canvas = document.createElement('canvas');
@@ -3809,6 +3891,7 @@ def main():
             verify_corrupt_model_recovery(browser, origin)
             verify_camera_startup_recovery(browser, origin)
             verify_still_image_recovery(browser, origin)
+            verify_superseded_demo_images(browser, origin)
             verify_large_image_uploads(browser, origin)
             verify_model_load_cancellation(browser, origin)
             verify_model_offline_recovery(browser, origin)

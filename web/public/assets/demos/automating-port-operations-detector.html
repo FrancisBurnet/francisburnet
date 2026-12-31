@@ -434,7 +434,7 @@
 </main>
 
 <script src="../js/demo-camera.js?v=5"></script>
-<script src="../js/demo-input.js?v=11"></script>
+<script src="../js/demo-input.js?v=12"></script>
 <script src="../js/demo-runtime.js?v=2"></script>
 <script src="../js/demo-sample-feedback.js?v=3"></script>
 <script src="../js/demo-model-cache.js?v=4"></script>
@@ -468,6 +468,7 @@ function initializeDemo() {
     let modelMetadata = null;
     let cameraRequest = null;
     let activeElement = null;
+    let imageLoad;
     let videoUpload = null;
     let isRunning = false;
     let loopBusy = false;
@@ -641,6 +642,7 @@ function initializeDemo() {
     }
 
     function stopLiveInput() {
+        imageLoad?.abort();
         cameraRequest?.abort();
         cameraRequest = null;
         isRunning = false;
@@ -676,10 +678,12 @@ function initializeDemo() {
         const image = new Image();
         image.alt = alt;
         activeElement = image;
+        const controller = new AbortController();
+        imageLoad = controller;
         renderWaiting('Waiting for a prediction.');
         statusEl.textContent = 'Preparing ' + alt + '...';
         try {
-            await loadDemoImage(image, src, file);
+            await loadDemoImage(image, src, file, controller.signal);
             if (activeElement !== image) return;
             viewer.appendChild(image);
         } catch (error) {
@@ -688,6 +692,8 @@ function initializeDemo() {
             renderError(message);
             statusEl.textContent = message;
             return;
+        } finally {
+            if (imageLoad === controller) imageLoad = undefined;
         }
         try {
             if (!model) statusEl.textContent = 'Loading the vessel classifier (about 10 MB of model files on the first run)...';

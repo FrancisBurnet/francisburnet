@@ -318,7 +318,7 @@
 </main>
 
 <script src="../js/demo-camera.js?v=5"></script>
-<script src="../js/demo-input.js?v=11"></script>
+<script src="../js/demo-input.js?v=12"></script>
 <script src="../js/demo-runtime.js?v=2"></script>
 <script src="../js/demo-sample-feedback.js?v=3"></script>
 <script src="../js/demo-model-cache.js?v=4"></script>
@@ -387,6 +387,7 @@ function initializeDemo() {
     let modelReady = false;
     let webcam;
     let stillImage = null;
+    let imageLoad;
     let cameraRequest = null;
     let isRunning = false;
     let loopBusy = false;
@@ -535,6 +536,7 @@ function initializeDemo() {
     }
 
     function stopWebcam() {
+        imageLoad?.abort();
         stillImage = null;
         cameraRequest?.abort();
         cameraRequest = null;
@@ -576,10 +578,12 @@ function initializeDemo() {
         const image = new Image();
         image.alt = alt;
         stillImage = image;
+        const controller = new AbortController();
+        imageLoad = controller;
         labelContainer.textContent = 'Waiting for a prediction.';
         statusEl.textContent = 'Preparing ' + alt + '...';
         try {
-            await loadDemoImage(image, src, file);
+            await loadDemoImage(image, src, file, controller.signal);
             if (stillImage !== image) return;
             viewer.appendChild(image);
         } catch (error) {
@@ -587,6 +591,8 @@ function initializeDemo() {
             labelContainer.textContent = 'No prediction for this input.';
             statusEl.textContent = errorPrefix + ': ' + error.message;
             return;
+        } finally {
+            if (imageLoad === controller) imageLoad = undefined;
         }
         try {
             await predictFromElement(image, statusMessage, !selectedSample);
