@@ -656,6 +656,21 @@ def verify_runtime_delivery(page, origin):
     print("PASS first-party runtime MIME, gzip and identity responses, caching, and route errors")
 
 
+def check_upload_results_navigation(page, demo, upload):
+    results = demo.locator("#demo-predictions")
+    jump = demo.get_by_role("button", name="View upload results", exact=True)
+    back = results.get_by_role("button", name="Back to upload control", exact=True)
+    expect(jump).to_have_attribute("aria-controls", "demo-predictions")
+    jump.focus()
+    page.keyboard.press("Enter")
+    expect(results).to_be_focused()
+    expect(results.get_by_role("heading", level=2)).to_be_in_viewport()
+    back.focus()
+    page.keyboard.press("Enter")
+    expect(upload).to_be_focused()
+    expect(upload).to_be_in_viewport()
+
+
 def verify_demo_recovery(browser, origin):
     camera = """() => {
         const test = window.cameraCheck = { calls: [], tracks: [], mode: 'deny' };
@@ -751,16 +766,30 @@ def verify_demo_recovery(browser, origin):
             expect(status).to_have_text(RESULT, timeout=60_000)
             preview = page.request.get(urljoin(page.url, sample.get_attribute("data-src")))
             assert preview.ok and preview.headers["content-type"].startswith("image/"), preview.url
-            image = page.locator("#imageInput")
-            image.set_input_files({"name": "broken.png", "mimeType": "image/png", "buffer": b"not a PNG"})
+            upload = page.locator("#uploadBtn")
+            with page.expect_file_chooser() as pending:
+                upload.press("Enter")
+            pending.value.set_files({"name": "broken.png", "mimeType": "image/png", "buffer": b"not a PNG"})
             expect(status).to_contain_text("The image could not be decoded")
             expect(page.locator("#label-container, #predictionList")).not_to_contain_text("% confidence")
-            image.set_input_files({"name": "sample", "mimeType": preview.headers["content-type"], "buffer": preview.body()})
+            expect(upload).to_be_focused()
+            check_upload_results_navigation(page, page, upload)
+            with page.expect_file_chooser() as pending:
+                upload.press("Enter")
+            pending.value.set_files({"name": "sample", "mimeType": preview.headers["content-type"], "buffer": preview.body()})
             expect(status).to_have_text(re.compile(r"Prediction complete for .*uploaded.*(?:Top|Low-confidence) result"))
+            expect(upload).to_be_focused()
+            check_upload_results_navigation(page, page, upload)
+            with page.expect_file_chooser() as pending:
+                upload.press("Enter")
+            pending.value.set_files([])
+            expect(status).to_contain_text("Prediction complete")
+            expect(upload).to_be_focused()
 
             page.evaluate("cameraCheck.mode = 'hold'")
             start.press("Enter")
             page.wait_for_function("Boolean(cameraCheck.release)")
+            expect(page.get_by_role("button", name="View upload results")).not_to_be_visible()
             stop.press("Enter")
             expect(start).to_be_focused()
             page.evaluate("cameraCheck.release()")
@@ -808,6 +837,8 @@ def verify_demo_recovery(browser, origin):
 
             sample.press("Enter")
             expect(status).to_have_text(RESULT)
+            expect(page.get_by_role("button", name="View upload results")).not_to_be_visible()
+            expect(page.get_by_role("button", name="Back to selected sample")).to_be_visible()
             page.evaluate("cameraCheck.visibility(true); cameraCheck.visibility(false)")
             expect(status).to_have_text(RESULT)
             assert page.evaluate("cameraCheck.calls.every(call => call.audio === false) && cameraCheck.tracks.every(track => track.readyState === 'ended')")
@@ -1019,6 +1050,7 @@ def verify_video_uploads(browser, origin):
             expect(stop).to_be_disabled()
             expect(results).not_to_contain_text("% confidence")
             assert not downloads, downloads
+            check_upload_results_navigation(page, demo, video_btn)
 
             # Hold model metadata during preparation; Stop must not wait for inference to initialize.
             model_url = re.compile(r"/assets/models/[^/]+/metadata\.json$")
@@ -1042,6 +1074,7 @@ def verify_video_uploads(browser, origin):
                 assert video.evaluate("v => v.controls && v.ended && v.src.startsWith('blob:')")
                 expect(stop).to_be_enabled()
                 expect(results).to_contain_text("% confidence")
+            check_upload_results_navigation(page, demo, video_btn)
             video.evaluate("v => { v.currentTime = 0; return v.play(); }")
             expect(status).to_contain_text("Uploaded video inference running")
             video.evaluate("v => v.pause()")
@@ -1053,6 +1086,7 @@ def verify_video_uploads(browser, origin):
             expect(video_btn).to_be_focused()
             expect(video).to_have_count(0)
             expect(results).not_to_contain_text("% confidence")
+            expect(demo.get_by_role("button", name="View upload results")).not_to_be_visible()
 
             page.evaluate("""() => {
                 const win = document.querySelector('iframe.live-demo-frame').contentWindow;
