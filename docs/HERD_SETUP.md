@@ -11,7 +11,7 @@ Verified local Herd state:
 - Herd config root exists at `%USERPROFILE%\.config\herd`
 - Herd CLI is available as `herd`
 - On December 30, 2026, Windows canceled Herd's elevation for the site link and certificate trust. The CLI printed a success footer despite those failures; the project link and hosts entry were absent and the hostname did not resolve. The relocated project was verified instead with a loopback PHP 8.4 preview.
-- Use the project-specific link command below when elevation is available, then verify the actual target using `herd links` and a request to `https://francisburnet.test/`.
+- Rechecked with Herd 1.30.0: HerdHelper is running, but the site link and hosts entry are still absent. Leftover site-specific TLS files are not evidence of a working link. Use the project-specific command below after approving the Windows elevation prompt.
 
 The relocated checkout at `X:\Dev\FrancisBurnetCom` now tracks the reviewed GitHub `main`. The baseline was advanced without changing working files. Local course, model, and submission edits remain outside releases unless reviewed explicitly; do not stage the entire worktree. The public route wrappers and fallback images were checked against production before reconciling their source in Git.
 
@@ -42,17 +42,13 @@ Set-Location .\web\public
 herd link francisburnet --secure
 ```
 
-To inspect the current linked site later:
+Verify the link from the repository root with PowerShell 7:
 
 ```powershell
-herd links
-herd sites
-herd which-php francisburnet
-Resolve-DnsName francisburnet.test -Type A
-curl.exe -I https://francisburnet.test/
+pwsh -NoProfile -File scripts/test-local-preview.ps1
 ```
 
-Check for HTTP 200 and `X-Robots-Tag: noindex, nofollow` without skipping TLS verification.
+The check requires the Herd link to resolve to this checkout's `web/public`, the hostname to resolve only to loopback, and HTTPS to pass normal certificate validation. It then checks the homepage and sitemap, including the preview origin and `noindex`. It does not alter Herd, certificates, or the hosts file.
 
 ## Fallback Local Server
 
@@ -76,11 +72,13 @@ Optional custom host or port:
 
 Use the loopback preview for development or verification where elevation is not available.
 
+Run `pwsh -NoProfile -File scripts/test-local-preview.ps1 -Port 8080` in a second terminal to check that preview and its 404 route. For the example using `localhost`, pass `-HostName localhost -Port 8081`.
+
 The fallback uses Herd PHP 8.4 by default and scopes `SITE_BASE_URL` to its loopback address, so canonical URLs and redirects stay on the preview while it runs. The preview router serves the checked-in 404 for missing pages and assets instead of falling back to the homepage. It does not reproduce Plesk configuration or replace verification of the named HTTPS link. Select another installed runtime with `-PhpVersion 85` only when testing that specific version.
 
 ## Restore a Reviewed Preview
 
-Use the verified Git revision for a fresh preview. Leave unresolved local work in its current checkout; `git worktree add --detach <unused-preview-path> <verified-revision>` creates an isolated checkout. For smoke testing only, set `GIT_LFS_SKIP_SMUDGE=1` for that command and hydrate the single tracked fixture below. Use Git LFS normally when developing with the full course datasets.
+Use the verified Git revision for a fresh preview. Leave unresolved local work in its current checkout; `git worktree add --detach <unused-preview-path> <verified-revision>` creates an isolated checkout. On this machine, create that worktree on `X:` (for example, in a new folder under `TEMP_live_verify`). An equivalent checkout in Windows `%TEMP%` restored the fixtures but served no responses even after the development server reported listening. For smoke testing only, set `GIT_LFS_SKIP_SMUDGE=1` for the worktree command and hydrate the single tracked fixture below. Use Git LFS normally when developing with the full course datasets.
 
 ```powershell
 py -3.12 scripts/restore-preview-assets.py
@@ -98,6 +96,8 @@ py -3.12 scripts/verify-portfolio.py --url http://127.0.0.1:8080 --comparison --
 ```
 
 The ResNet50 browser descriptor and label metadata must match the published weight bundle, including its output class order. The vessel comparison summary and notes must agree with the live case study. Verify these against the reviewed revision before publishing.
+
+The December 30, 2026 clean-worktree check at `05feea0` restored all 51 public fixtures, hydrated the one tracked image, and passed the full comparison and media suite. The tracked vessel heatmap depicts the earlier notebook run, so this clean preview correctly showed the fallback rather than the text transcription of the newer published heatmap. This check did not require editing the relocated checkout or activating the named Herd site.
 
 ## Deployability Rule
 
