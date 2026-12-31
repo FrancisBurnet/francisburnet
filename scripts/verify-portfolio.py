@@ -2129,6 +2129,57 @@ def verify_portfolio_descriptions(page, origin):
     print("PASS architecture links and source-backed homepage model and prototype descriptions")
 
 
+def verify_capstone_model_scores(browser, origin):
+    from statistics import mean
+
+    page = browser.new_page(viewport={"width": 320, "height": 844}, java_script_enabled=False)
+    try:
+        for number, caption, file, headers, context in (
+            (5, "Bike rental demand: held-out scores", "model_metrics", ["Model", "RMSE", "MAE", "R-squared"], "same 80:20 split"),
+            (6, "Adult Census income: held-out scores", "model_metrics", ["Model", "Accuracy", "F1"], "Only the training split was oversampled"),
+            (8, "Movie recommendations: five-fold rating errors", "model_cv_results", ["Model", "Mean RMSE", "Lowest-fold RMSE"], "same five rating folds"),
+        ):
+            url = origin + f"/capstone-session-{number}.php"
+            assert page.goto(url).ok
+            if number == 6:
+                description = page.locator('meta[name="description"]').get_attribute("content")
+                assert "accuracy and F1" in description and "ROC-AUC" not in description
+                expect(page.locator('meta[property="og:description"]')).to_have_attribute("content", description)
+            page.get_by_role("navigation", name="On this page").get_by_role("link", name="Results").press("Enter")
+            results = page.get_by_role("region", name="Outputs And Results")
+            expect(results).to_be_focused()
+            expect(results).to_contain_text(context)
+            table = results.get_by_role("table", name=caption)
+            assert table.locator('thead th[scope="col"]').all_text_contents() == headers
+            assert page.evaluate("document.documentElement.scrollWidth === 320")
+            source = results.get_by_role("link", name="View source metrics CSV")
+            params = parse_qs(urlsplit(source.get_attribute("href")).query)
+            path = f"Incremental Capstones/Machine Learning Using Python/Capstone Session {number}/outputs/session_{number}_{file}.csv"
+            assert params.get("path") == [path]
+            reply = page.request.get(origin + "/artifact.php?" + urlencode({"path": path}))
+            assert reply.ok
+            records = list(DictReader(reply.text().splitlines()))
+            if number == 5:
+                expected = [[r["model"], f'{float(r["rmse"]):.2f}', f'{float(r["mae"]):.2f}', f'{float(r["r2"]):.3f}'] for r in records]
+            elif number == 6:
+                expected = [[r["model"], f'{float(r["accuracy"]):.2%}', f'{float(r["f1_score"]):.3f}'] for r in records]
+            else:
+                models = {r["model"] for r in records}
+                scores = {model: [float(r["rmse"]) for r in records if r["model"] == model] for model in models}
+                assert len(models) == 3 and all(len(folds) == 5 for folds in scores.values())
+                expected = [[model, f"{mean(folds):.3f}", f"{min(folds):.3f}"]
+                            for model, folds in sorted(scores.items(), key=lambda item: mean(item[1]))]
+            actual = [row.locator('th[scope="row"], td').all_text_contents() for row in table.locator("tbody tr").all()]
+            assert actual == expected, (number, actual, expected)
+            source.press("Enter")
+            page.get_by_role("link", name=re.compile(r"^Back to Capstone")).press("Enter")
+            expect(page).to_have_url(url + "#outputs-and-results")
+            expect(results).to_be_focused()
+    finally:
+        page.close()
+    print("PASS bike, census, and movie model tables match saved CSV scores and support keyboard artifact round trips")
+
+
 def verify_project_index(browser, origin):
     url = origin + "/projects.php"
     groups = (
@@ -2136,7 +2187,7 @@ def verify_project_index(browser, origin):
             "autonomous-driving-capstone.php", "automating-port-operations.php", "capstone-session-10.php",
         )),
         ("Applied Data Science", "projects-applied-data-science", ("capstone-4.php",)),
-        ("Machine Learning", "projects-machine-learning", ("capstone-session-5.php", "capstone-session-8.php")),
+        ("Machine Learning", "projects-machine-learning", ("capstone-session-5.php", "capstone-session-6.php", "capstone-session-8.php")),
         ("Product Prototype", "projects-live-class-project", ("landsc8pe.php",)),
         ("Python for AI", "projects-python-for-ai", ("certificates.php#certificate-python-for-ai",)),
     )
@@ -2290,6 +2341,7 @@ def main():
         verify_certificates(page, origin)
         verify_certificate_fallback(browser, origin)
         verify_portfolio_descriptions(page, origin)
+        verify_capstone_model_scores(browser, origin)
         verify_project_index(browser, origin)
         verify_navigation_and_prototypes(page, origin)
         verify_first_party_fonts(browser, origin)

@@ -439,6 +439,13 @@ $publishedProjectProgramGroups = [
                 'available' => true,
             ],
             [
+                'key' => 'capstone-session-6',
+                'label' => 'Adult Census Income Classification',
+                'href' => 'capstone-session-6.php',
+                'summary' => 'I compared six classifiers on a held-out split and oversampled only the training rows. The case study reports accuracy and F1 for a dataset with an imbalanced target.',
+                'available' => true,
+            ],
+            [
                 'key' => 'capstone-session-8',
                 'label' => 'Movie Recommendations',
                 'href' => 'capstone-session-8.php',
