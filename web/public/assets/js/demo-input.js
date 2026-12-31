@@ -57,6 +57,10 @@ function retryableDemoLoader(load, deadlineMs = demoModelDeadlineMs) {
     let active;
     let ready;
     const cancelButtons = [...document.querySelectorAll('[data-cancel-model]')];
+    const progressMessages = [...document.querySelectorAll('[data-model-download]')];
+    const showDownload = (message) => {
+        progressMessages.forEach((element) => { element.textContent = message; });
+    };
     const showCancel = (visible) => {
         cancelButtons.forEach((button) => {
             if (!visible && document.activeElement === button) {
@@ -78,24 +82,47 @@ function retryableDemoLoader(load, deadlineMs = demoModelDeadlineMs) {
         const { signal } = controller;
         active = controller;
         showCancel(true);
+        let received = 0;
+        let lastUpdate = -Infinity;
+        const reportBytes = (bytes) => {
+            if (signal.aborted || active !== controller) return;
+            received += bytes;
+            const now = performance.now();
+            if (received >= 500_000 && now - lastUpdate >= 4000) {
+                showDownload('Model download: ' + (received / 1_000_000).toFixed(1) + ' MB received.');
+                lastUpdate = now;
+            }
+        };
         const timer = setTimeout(() => controller.abort(
             new Error('Model loading timed out. Check your connection.')
         ), deadlineMs);
         const work = Promise.resolve().then(() => {
             if (signal.aborted) throw signal.reason;
-            return load(signal);
+            return load(signal, reportBytes);
         });
         active.pending = waitForDemoLoad(work, signal).then(() => {
             ready = Promise.resolve();
         }).finally(() => {
             clearTimeout(timer);
             active = undefined;
+            showDownload('');
             showCancel(false);
         });
         return active.pending;
     }
     start.cancel = cancel;
     return start;
+}
+
+function trackDemoModelDownload(response, reportBytes) {
+    if (!response.ok || !response.body || typeof TransformStream !== 'function') return response;
+    const body = response.body.pipeThrough(new TransformStream({
+        transform(chunk, controller) {
+            reportBytes(chunk.byteLength);
+            controller.enqueue(chunk);
+        }
+    }));
+    return new Response(body, { status: response.status, statusText: response.statusText, headers: response.headers });
 }
 
 function waitForDemoLoad(work, signal) {

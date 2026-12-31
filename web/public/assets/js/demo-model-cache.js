@@ -1,23 +1,23 @@
 // Cache only versioned, same-origin model weight files, never visitor input.
-function cachedDemoWeights(basePath, revision, signal) {
+function cachedDemoWeights(basePath, revision, signal, reportBytes) {
     const base = new URL(basePath, location.origin);
     const prefix = 'francisburnet-weights-' + base.pathname.split('/').at(-2) + '-';
     const cacheName = prefix + revision;
-    const cache = window.caches?.open(cacheName).catch(() => null);
+    const cache = revision ? window.caches?.open(cacheName).catch(() => null) : null;
     const writes = [];
     const fetchWeights = (input, options) => fetch(input, signal ? { ...options, signal } : options);
 
     return {
         options: {
-            weightUrlConverter: async (filename) => {
+            weightUrlConverter: revision ? async (filename) => {
                 const url = new URL(filename, base);
                 url.searchParams.set('v', revision);
                 return url.href;
-            },
+            } : undefined,
             fetchFunc: async (input, options) => {
                 const url = new URL(input, base);
                 if (url.origin !== location.origin || !url.pathname.startsWith(base.pathname)
-                    || !url.pathname.endsWith('.bin') || url.searchParams.get('v') !== revision
+                    || !url.pathname.endsWith('.bin') || (revision && url.searchParams.get('v') !== revision)
                     || (options?.method && options.method !== 'GET')) {
                     return fetchWeights(input, options);
                 }
@@ -31,7 +31,7 @@ function cachedDemoWeights(basePath, revision, signal) {
                 if (storage && response.status === 200 && !response.redirected) {
                     writes.push(storage.put(url.href, response.clone()).catch(() => {}));
                 }
-                return response;
+                return reportBytes ? trackDemoModelDownload(response, reportBytes) : response;
             }
         },
         async pruneOldVersions() {
