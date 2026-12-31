@@ -142,6 +142,23 @@ function loadDemoImage(image, src) {
     });
 }
 
+function prepareDemoImageForInference(image) {
+    const { naturalWidth, naturalHeight } = image;
+    const maxEdge = 1024;
+    const longestEdge = Math.max(naturalWidth, naturalHeight);
+    if (longestEdge <= maxEdge) return image;
+
+    const scale = maxEdge / longestEdge;
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(naturalHeight * scale));
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('The image could not be prepared. Try a smaller JPEG or PNG.');
+    context.imageSmoothingQuality = 'high';
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    return canvas;
+}
+
 function prepareDemoVideo(video, src, signal) {
     return new Promise((resolve, reject) => {
         const listeners = new AbortController();
