@@ -18,6 +18,7 @@ $pageRobots = trim((string) ($pageRobots ?? ''));
 $themeColor = $themeColor ?? '#050d1a';
 $headExtras = $headExtras ?? '';
 $baseHref = $baseHref ?? '';
+$compactHeader = $compactHeader ?? false;
 $stylesPathCandidates = [
     __DIR__ . '/../public/assets/css/styles.css',
     __DIR__ . '/../httpdocs/assets/css/styles.css',
@@ -37,6 +38,10 @@ if ($requestPath === '' || $requestPath === '/index.php') {
     $requestPath = '/';
 }
 $canonicalPath = $canonicalPath ?? $requestPath;
+$compactHeader = $compactHeader || $canonicalPath === '/';
+if ($compactHeader && $canonicalPath !== '/') {
+    $headerHeadshotPath = null;
+}
 $metadata = $portfolioPages[$canonicalPath] ?? null;
 $wwwHost = strcasecmp((string) ($_SERVER['HTTP_HOST'] ?? ''), 'www.francisburnet.com') === 0;
 $isPageView = in_array((string) ($_SERVER['REQUEST_METHOD'] ?? ''), ['GET', 'HEAD'], true);
@@ -121,7 +126,7 @@ if (!headers_sent()) {
 </head>
 <body<?php echo $canonicalPath === '/' ? ' class="portfolio-home-page"' : ''; ?>>
 <a class="skip-link" href="#main-content">Skip to main content</a>
-<header class="hero-shell<?php echo $canonicalPath === '/' ? ' hero-shell--compact' : ''; ?>">
+<header class="hero-shell<?php echo $compactHeader ? ' hero-shell--compact' : ''; ?>">
     <div class="container py-3 py-lg-4">
         <div class="header-layout d-flex flex-column flex-lg-row justify-content-between gap-3 align-items-start align-items-lg-center">
             <a href="/" class="header-logo-link">
@@ -133,7 +138,7 @@ if (!headers_sent()) {
                     decoding="async"
                 >
             </a>
-            <?php if ($siteTagline && $canonicalPath !== '/'): ?>
+            <?php if ($siteTagline && !$compactHeader): ?>
                 <p class="header-page-tagline mb-0"><?php echo htmlspecialchars($siteTagline, ENT_QUOTES, 'UTF-8'); ?></p>
             <?php endif; ?>
             <?php if ($headerHeadshotPath !== null): ?>
