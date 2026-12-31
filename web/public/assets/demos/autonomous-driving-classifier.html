@@ -423,7 +423,7 @@
     </div>
 </main>
 
-<script src="../js/demo-camera.js?v=6"></script>
+<script src="../js/demo-camera.js?v=7"></script>
 <script src="../js/demo-input.js?v=12"></script>
 <script src="../js/demo-runtime.js?v=2"></script>
 <script src="../js/demo-sample-feedback.js?v=5"></script>
@@ -925,9 +925,7 @@ function initializeDemo() {
             const stream = await openDemoCamera(video, 'environment', request.signal);
             if (!stream) return;
             cameraOpened = true;
-            stream.getVideoTracks().forEach((track) => track.addEventListener('ended', () => {
-                interruptCamera('Camera disconnected. Try a built-in sample or upload.', request);
-            }, { once: true }));
+            if (!watchDemoCameraTracks(stream, request.signal, (message) => interruptCamera(message, request))) return;
             statusEl.textContent = 'Preparing the autonomous-driving model for the camera...';
             await ensureModelLoaded();
             if (request.signal.aborted) return;

@@ -42,10 +42,12 @@ async function openDemoCamera(video, facingMode, signal) {
         });
         const firstFrame = new Promise((resolve) => {
             onFrame = () => {
-                if (video.srcObject === stream && video.readyState >= video.HAVE_CURRENT_DATA &&
+                if (tracks.some((track) => track.readyState === 'live' && !track.muted) &&
+                    video.srcObject === stream && video.readyState >= video.HAVE_CURRENT_DATA &&
                     video.videoWidth > 0 && video.videoHeight > 0) resolve();
             };
             frameEvents.forEach((event) => video.addEventListener(event, onFrame));
+            tracks.forEach((track) => track.addEventListener('unmute', onFrame));
         });
         video.srcObject = stream;
         onFrame();
@@ -60,9 +62,25 @@ async function openDemoCamera(video, facingMode, signal) {
         clearTimeout(deadline);
         signal.removeEventListener('abort', onAbort);
         tracks.forEach((track) => track.removeEventListener('ended', onEnded));
+        tracks.forEach((track) => track.removeEventListener('unmute', onFrame));
         frameEvents.forEach((event) => video.removeEventListener(event, onFrame));
     }
     return signal.aborted ? null : stream;
+}
+
+function watchDemoCameraTracks(stream, signal, onInterrupt) {
+    if (signal.aborted) return false;
+    const tracks = stream.getVideoTracks();
+    const disconnect = () => onInterrupt('Camera disconnected. Try a built-in sample or upload.');
+    const mute = () => onInterrupt('The camera feed was interrupted. Restart the camera or try a built-in sample or upload.');
+    for (const track of tracks) {
+        track.addEventListener('ended', disconnect, { signal });
+        track.addEventListener('mute', mute, { signal });
+    }
+    if (tracks.some((track) => track.readyState === 'live' && !track.muted)) return true;
+    if (tracks.some((track) => track.readyState === 'live')) mute();
+    else disconnect();
+    return false;
 }
 
 function demoCameraErrorMessage(error) {

@@ -1152,7 +1152,11 @@ def verify_camera_startup_recovery(browser, origin):
                 track.stop = () => { track.readyState = 'ended'; };
                 return { getTracks: () => [track], getVideoTracks: () => [track] };
             })();
-            test.tracks.push(stream.getVideoTracks()[0]);
+            const videoTrack = stream.getVideoTracks()[0];
+            if (test.playback === 'muted-frame') {
+                Object.defineProperty(videoTrack, 'muted', { value: true, configurable: true });
+            }
+            test.tracks.push(videoTrack);
             if (test.permissionHeld) await new Promise(resolve => { test.release = resolve; });
             return stream;
         };
@@ -1162,6 +1166,16 @@ def verify_camera_startup_recovery(browser, origin):
             test.startedPlayback = true;
             if (test.playback === 'throw') throw new Error('Playback failed synchronously');
             if (test.playback === 'no-frame') return Promise.resolve();
+            if (test.playback === 'muted-frame') {
+                // The player reports a decoded frame, but the device cannot provide usable video.
+                Object.defineProperties(this, {
+                    readyState: { value: HTMLMediaElement.HAVE_CURRENT_DATA },
+                    videoWidth: { value: 64 },
+                    videoHeight: { value: 64 }
+                });
+                this.dispatchEvent(new Event('loadeddata'));
+                return Promise.resolve();
+            }
             return new Promise(() => {});
         };
     }"""
@@ -1188,10 +1202,11 @@ def verify_camera_startup_recovery(browser, origin):
                 "timeout": "The camera preview took too long to start",
                 "throw": "Could not start the camera",
                 "no-frame": "The camera preview took too long to start",
+                "muted-frame": "The camera preview took too long to start",
             }
-            for attempt in (failure, "no-frame"):
+            for attempt in (failure, "no-frame", "muted-frame"):
                 page.evaluate("""attempt => {
-                    cameraStartupCheck.playback = ['throw', 'no-frame'].includes(attempt) ? attempt : 'hold';
+                    cameraStartupCheck.playback = ['throw', 'no-frame', 'muted-frame'].includes(attempt) ? attempt : 'hold';
                     cameraStartupCheck.startedPlayback = false;
                 }""", attempt)
                 start.press("Enter")
@@ -1230,6 +1245,11 @@ def verify_demo_recovery(browser, origin):
         test.visibility = hidden => {
             Object.defineProperty(document, 'hidden', { value: hidden, configurable: true });
             document.dispatchEvent(new Event('visibilitychange'));
+        };
+        test.setMuted = muted => {
+            const track = test.tracks.at(-1);
+            Object.defineProperty(track, 'muted', { value: muted, configurable: true });
+            track.dispatchEvent(new Event(muted ? 'mute' : 'unmute'));
         };
         navigator.mediaDevices.getUserMedia = async constraints => {
             test.calls.push(constraints);
@@ -1401,6 +1421,7 @@ def verify_demo_recovery(browser, origin):
             expect(page.locator("#viewer video")).to_have_count(0)
 
             for event, message in (
+                ("cameraCheck.setMuted(true)", "The camera feed was interrupted"),
                 ("cameraCheck.visibility(true)", "Camera stopped when you left the demo"),
                 ("window.dispatchEvent(new PageTransitionEvent('pagehide', {persisted: true}))", "Camera stopped when you left the demo"),
                 ("cameraCheck.tracks.at(-1).dispatchEvent(new Event('ended'))", "Camera disconnected"),
@@ -1420,7 +1441,8 @@ def verify_demo_recovery(browser, origin):
                 expect(page.locator("#viewer video")).to_have_count(0)
                 expect(page.locator("#label-container, #predictionList")).not_to_contain_text("%")
                 calls = page.evaluate("cameraCheck.calls.length")
-                page.evaluate("cameraCheck.visibility(false)")
+                page.evaluate("cameraCheck.visibility(false); cameraCheck.setMuted(false)")
+                expect(status).to_contain_text(message)
                 assert page.evaluate("cameraCheck.calls.length") == calls
 
             sample.press("Enter")
@@ -1431,7 +1453,7 @@ def verify_demo_recovery(browser, origin):
             page.evaluate("cameraCheck.visibility(true); cameraCheck.visibility(false)")
             expect(status).to_have_text(RESULT)
             assert page.evaluate("cameraCheck.calls.every(call => call.audio === false) && cameraCheck.tracks.every(track => track.readyState === 'ended')")
-            print(f"PASS {path}: retry, image upload, camera permission and readout, cancellation, backgrounding, and disconnect")
+            print(f"PASS {path}: retry, image upload, camera permission, readout, mute, backgrounding, and disconnect")
         finally:
             ctx.close()
 
@@ -1743,7 +1765,7 @@ def verify_camera_stop_cancels_model(browser, origin):
             };
         })()""")
         url = origin + "/assets/demos/session-10-maskdetector.html?engine=tm"
-        for action in ("Stop", "hide", "disconnect"):
+        for action in ("Stop", "hide", "disconnect", "mute"):
             assert page.goto(url).ok
             page.evaluate("cameraStopCheck.block = true")
             page.locator("#startBtn").press("Enter")
@@ -1756,10 +1778,14 @@ def verify_camera_stop_cancels_model(browser, origin):
                 stop.focus()
                 page.evaluate("Object.defineProperty(document, 'hidden', {value: true}); document.dispatchEvent(new Event('visibilitychange'))")
                 status = "Camera stopped when you left the demo"
-            else:
+            elif action == "disconnect":
                 stop.focus()
                 page.evaluate("cameraStopCheck.track.dispatchEvent(new Event('ended'))")
                 status = "Camera disconnected"
+            else:
+                stop.focus()
+                page.evaluate("cameraStopCheck.track.dispatchEvent(new Event('mute'))")
+                status = "The camera feed was interrupted"
             expect(page.get_by_role("status")).to_contain_text(status)
             expect(page.locator("#startBtn")).to_be_focused()
             expect(page.locator("[data-cancel-model]:not([hidden])")).to_have_count(0)
@@ -1769,7 +1795,7 @@ def verify_camera_stop_cancels_model(browser, origin):
             expect(page.get_by_role("status")).to_have_text(RESULT, timeout=60_000)
     finally:
         page.close()
-    print("PASS camera stop, backgrounding, and disconnect release the stream, abort model loading, and allow sample retry")
+    print("PASS camera stop, backgrounding, disconnect and mute release the stream, abort model loading, and allow sample retry")
 
 
 DISABLE_DEMO_WEBGL = """(() => {
