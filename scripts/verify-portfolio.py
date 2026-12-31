@@ -968,7 +968,7 @@ def verify_demos(page, origin):
         original = urljoin(origin + "/", first.get_attribute("data-src"))
         if path == "/face-mask-demo.php":
             expect(demo.get_by_role("heading", level=1)).to_have_text("ResNet50 Mask Classifier")
-            assert urlsplit(page.get_by_role("link", name="Try Lightweight Benchmark").get_attribute("href")).query == "engine=tm"
+            assert urlsplit(page.get_by_role("link", name="Try lightweight benchmark").get_attribute("href")).query == "engine=tm"
             with page.expect_response(re.compile(r"/assets/models/session-10-capstone-resnet50-fp16/model\.json\?v=[a-f0-9]{12}$")) as packed:
                 first.press("Enter")
             assert packed.value.ok
@@ -1035,6 +1035,39 @@ def verify_demos(page, origin):
         demo.get_by_role("button", name="Back to selected sample").tap()
         expect(first).to_be_in_viewport()
         print(f"PASS {path}: mobile reflow, inline sample feedback, keyboard and touch prediction round trips")
+
+
+def verify_demo_entry(browser, origin):
+    page = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    try:
+        for path in DEMO_PATHS:
+            assert page.goto(origin + path, wait_until="load").ok
+            frame = page.locator("iframe.live-demo-frame")
+            frame.content_frame.locator("#uploadBtn").wait_for(state="attached", timeout=15_000)
+            # Read the child controls without scrolling the outer page to the iframe.
+            box = frame.evaluate("""async (frame) => {
+                await document.fonts.ready;
+                const doc = frame.contentDocument;
+                const button = doc?.getElementById('uploadBtn');
+                if (!button) return null;
+                const bounds = button.getBoundingClientRect();
+                return { bottom: frame.getBoundingClientRect().top + bounds.bottom, viewport: innerHeight };
+            }""")
+            assert box and 0 < box["bottom"] <= box["viewport"], (path, box)
+            title = page.title().split(" | ")[0]
+            expect(page.get_by_role("heading", level=1, name=title)).to_be_visible()
+            expect(frame.content_frame.get_by_role("heading", level=1)).to_have_class("demo-context")
+            standalone = page.get_by_role("link", name="Open standalone demo")
+            href = standalone.get_attribute("href")
+            standalone.press("Enter")
+            expect(page).to_have_url(urljoin(origin + "/", href))
+            frame_title = page.get_by_role("heading", level=1)
+            expect(frame_title).not_to_have_class("demo-context")
+            assert frame_title.bounding_box()["height"] > 1
+            expect(page.get_by_text(re.compile("camera frames stay in your browser"))).to_be_visible()
+    finally:
+        page.close()
+    print("PASS demo input controls above the fold and full standalone context on a 390px mobile viewport")
 
 
 def verify_sample_thumbnail_failure(browser, origin):
@@ -1577,6 +1610,7 @@ def main():
         verify_navigation_without_cdn(browser, origin)
         verify_navigation_fallback(browser, origin)
         verify_runtime_delivery(page, origin)
+        verify_demo_entry(browser, origin)
         verify_demos(page, origin)
         if args.comparison:
             verify_sample_thumbnail_failure(browser, origin)

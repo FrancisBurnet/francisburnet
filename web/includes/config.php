@@ -512,7 +512,7 @@ $navItems = [
         'children' => [
             ['label' => 'Autonomous Driving Demo', 'href' => 'autonomous-driving-demo.php'],
             ['label' => 'Face Mask', 'href' => 'face-mask-demo.php'],
-            ['label' => 'Vessel Tracker', 'href' => 'vessel-demo.php'],
+            ['label' => 'Vessel Classifier', 'href' => 'vessel-demo.php'],
         ],
     ],
     ['label' => 'Contact', 'href' => 'contact.php'],

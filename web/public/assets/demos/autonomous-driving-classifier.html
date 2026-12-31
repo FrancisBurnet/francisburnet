@@ -338,6 +338,24 @@
                 min-height: 220px;
             }
         }
+        .shell--embedded {
+            padding: 0;
+        }
+
+        .shell--embedded .controls {
+            margin-top: 0;
+        }
+
+        .shell--embedded .demo-context {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip-path: inset(50%);
+            white-space: nowrap;
+        }
     </style>
     <link rel="stylesheet" href="../css/demo-sample-feedback.css?v=1">
 </head>
@@ -347,7 +365,7 @@
         <span id="eyebrow" class="eyebrow">Live Demo</span>
         <h1 id="demoTitle">Autonomous Driving Vehicle Classifier</h1>
         <p id="demoDescription">Use your phone camera, upload an image, or upload a video clip to test the published autonomous-driving vehicle classifier directly in your browser.</p>
-        <p>Selected files and camera frames stay in your browser.</p>
+        <p id="demoPrivacy">Selected files and camera frames stay in your browser.</p>
 
         <div class="controls">
             <button id="uploadBtn" type="button">Upload Image</button>
@@ -404,6 +422,12 @@
 <script src="../js/demo-sample-feedback.js?v=2"></script>
 <script>
     const params = new URLSearchParams(window.location.search);
+    if (window.parent !== window && params.get('view') === 'embed') {
+        document.querySelector('.shell').classList.add('shell--embedded');
+        for (const id of ['eyebrow', 'demoTitle', 'demoDescription', 'demoPrivacy']) {
+            document.getElementById(id).classList.add('demo-context');
+        }
+    }
     const frameId = params.get('frameId') || '';
     const modelBaseUrl = '/assets/models/autonomous-driving-capstone-onnx/';
     // Change this content revision when replacing the ONNX model.

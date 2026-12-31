@@ -394,6 +394,17 @@ main[id], main section[id], .credential-thumb-card[id] {
     padding: clamp(0.75rem, 3%, 2rem);
 }
 
+.portfolio-demo-page .demo-intro {
+    max-width: 70ch;
+}
+
+.demo-page-actions .btn {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 2.75rem;
+    max-inline-size: 100%;
+}
+
 /* Dataset table link button */
 .btn-xs {
     font-size: 0.75rem;
