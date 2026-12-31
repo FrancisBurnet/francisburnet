@@ -1911,6 +1911,24 @@ def verify_video_uploads(browser, origin):
             expect(status).to_have_text(re.compile(r"Press Play in the video preview\. .*result:"))
             assert video.evaluate("v => v.paused && v.currentTime === 0 && v.controls")
             expect(results).to_contain_text("% confidence")
+
+            upload_results = demo.get_by_role("button", name="View upload results")
+            upload_results.focus()
+            frame.evaluate("""iframe => {
+                const win = iframe.contentWindow;
+                for (const event of ['pagehide', 'pageshow']) {
+                    win.dispatchEvent(new win.PageTransitionEvent(event, {persisted: true}));
+                }
+            }""")
+            expect(status).to_contain_text("Uploaded video was cleared when you left the demo")
+            expect(video).to_have_count(0)
+            expect(video_btn).to_be_focused()
+            expect(stop).to_be_disabled()
+            expect(upload_results).to_be_hidden()
+            expect(results).not_to_contain_text("% confidence")
+
+            video_input.set_input_files(fixtures[1])
+            expect(status).to_have_text(re.compile(r"Press Play in the video preview\. .*result:"))
             video.press("Space")
             expect(status).to_contain_text("Uploaded video inference running")
             expect(status).to_contain_text("Uploaded video finished")
@@ -1919,7 +1937,7 @@ def verify_video_uploads(browser, origin):
             expect(video).to_have_count(0)
             assert not sent, sent
             assert page.evaluate("document.documentElement.scrollWidth === 320")
-            print(f"PASS {path}: decode timeout, interruption, MP4 and WebM, playback, reduced motion, paused seeks, and no media uploads")
+            print(f"PASS {path}: playback, reduced motion, paused seeks, history restoration, video recovery, and no media uploads")
         finally:
             page.close()
 

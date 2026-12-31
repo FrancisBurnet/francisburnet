@@ -906,8 +906,21 @@ function initializeDemo() {
     });
     startBtn.addEventListener('click', startWebcam);
     watchDemoCameraVisibility(interruptCamera);
-    window.addEventListener('pagehide', () => {
-        if (videoUpload) stopLiveInput();
+    let restoreVideoFocus = false;
+    window.addEventListener('pagehide', ({ persisted }) => {
+        if (!videoUpload) return;
+        const focused = document.activeElement;
+        restoreVideoFocus = persisted && (activeElement?.contains(focused) || focused === stopBtn ||
+            focused?.id === 'uploadResultsJump' || focused?.id === 'backToSample');
+        stopLiveInput();
+        clearViewer();
+        setActiveSample('');
+        renderWaiting('Waiting for a sample, upload, or live frame.');
+        statusEl.textContent = 'Uploaded video was cleared when you left the demo. Choose an input to run a new prediction.';
+    });
+    window.addEventListener('pageshow', ({ persisted }) => {
+        if (persisted && restoreVideoFocus) videoBtn.focus();
+        restoreVideoFocus = false;
     });
     stopBtn.addEventListener('click', () => {
         const wasVideoUpload = Boolean(videoUpload);
