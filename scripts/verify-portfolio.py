@@ -1116,6 +1116,68 @@ def verify_demo_entry(browser, origin):
     print("PASS demo input controls above the fold and full standalone context on a 390px mobile viewport")
 
 
+def verify_demo_startup_fallback(browser, origin):
+    projects = (
+        "/autonomous-driving-capstone.php", "/capstone-session-10.php", "/automating-port-operations.php",
+    )
+    for mode in ("no JavaScript", "missing runtime helper", "missing startup script", "no WebAssembly"):
+        page = browser.new_page(viewport={"width": 320, "height": 844}, java_script_enabled=mode != "no JavaScript")
+        try:
+            if mode == "missing runtime helper":
+                page.route(re.compile(r"/assets/js/demo-runtime\.js(?:\?|$)"), lambda route: route.abort())
+            if mode == "missing startup script":
+                page.route(re.compile(r"/assets/js/demo-startup\.js(?:\?|$)"), lambda route: route.abort())
+            if mode == "no WebAssembly":
+                page.add_init_script("window.WebAssembly = undefined;")
+            for path, project in zip(DEMO_PATHS, projects):
+                for standalone in (False, True):
+                    assert page.goto(origin + path).ok
+                    if standalone:
+                        page.get_by_role("link", name="Open standalone demo").press("Enter")
+                        demo = page
+                    else:
+                        demo = page.frame_locator("iframe.live-demo-frame")
+                    fallback = demo.locator("[data-demo-unavailable]")
+                    if mode == "no WebAssembly" and path != DEMO_PATHS[0]:
+                        expect(fallback).not_to_be_visible()
+                        expect(demo.locator(".sample-card").first).to_be_visible()
+                        continue
+                    expect(fallback).to_be_visible()
+                    expect(fallback).to_contain_text("needs JavaScript")
+                    expect(demo.get_by_role("button")).to_have_count(0)
+                    link = fallback.get_by_role("link", name=re.compile("project and saved results"))
+                    expect(link).to_have_attribute("href", project)
+                    link.press("Enter")
+                    expect(page).to_have_url(origin + project)
+        finally:
+            page.close()
+
+    for disabled in (True, False):
+        page = browser.new_page(viewport={"width": 320, "height": 844}, java_script_enabled=not disabled)
+        try:
+            if not disabled:
+                page.route(re.compile(r"/assets/js/demo-frame\.js(?:\?|$)"), lambda route: route.abort())
+            for path, engines in (
+                ("/session-10-mask-test.php", ("capstone", "optimized", "tm")),
+                ("/capstone-session-10.php", ("tm", "capstone")),
+            ):
+                assert page.goto(origin + path).ok
+                panels = page.locator("details[data-demo-disclosure]")
+                expect(panels).to_have_count(len(engines))
+                for index, engine in enumerate(engines):
+                    panel = panels.nth(index)
+                    panel.locator("summary").press("Enter")
+                    link = panel.get_by_role("link", name=re.compile("standalone"))
+                    expect(link).to_be_visible()
+                    expect(panel.locator("iframe")).not_to_be_visible()
+                    assert not panel.locator("iframe").get_attribute("src")
+                    assert parse_qs(urlsplit(link.get_attribute("href")).query)["engine"] == [engine]
+                    assert page.locator("html").evaluate("(el) => el.scrollWidth === el.clientWidth")
+        finally:
+            page.close()
+    print("PASS keyboard-accessible demo fallbacks with JavaScript disabled, helpers blocked, or WASM unavailable")
+
+
 def verify_sample_thumbnail_failure(browser, origin):
     page = browser.new_page(viewport={"width": 390, "height": 844})
     try:
@@ -1653,6 +1715,7 @@ def verify_mask_comparison(page, origin):
         summary.focus()
         page.keyboard.press("Enter")
         expect(page.locator("details[data-demo-disclosure] iframe[src]")).to_have_count(0)
+        expect(iframe).not_to_be_visible()
         print(f"PASS {title}: mask comparison fixtures, keyboard and mobile reflow")
 
 
@@ -1690,6 +1753,7 @@ def main():
         verify_navigation_fallback(browser, origin)
         verify_runtime_delivery(page, origin)
         verify_demo_entry(browser, origin)
+        verify_demo_startup_fallback(browser, origin)
         verify_demos(page, origin)
         if args.comparison:
             verify_sample_thumbnail_failure(browser, origin)

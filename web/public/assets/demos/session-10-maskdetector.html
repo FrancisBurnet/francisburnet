@@ -275,6 +275,8 @@
         <p id="demoDescription">This panel lets visitors test the Session 10 model without needing their own dataset. Try one of the built-in samples, upload a single image, or optionally use a webcam.</p>
         <p id="demoPrivacy">Selected images and camera frames stay in your browser.</p>
 
+        <p data-demo-unavailable>The interactive demo needs JavaScript. If it is enabled, reload the page to try again. <a href="/capstone-session-10.php" target="_top">Read the face mask project and saved results</a>.</p>
+        <div data-demo-interactive hidden>
         <div class="controls">
             <button id="uploadBtn" type="button">Upload An Image</button>
             <button id="startBtn" type="button" class="secondary">Use Webcam</button>
@@ -307,6 +309,7 @@
                 <button class="demo-jump" type="button" data-cancel-model hidden>Cancel model load</button>
             </div>
         </section>
+        </div>
     </div>
 </main>
 
@@ -315,7 +318,9 @@
 <script src="../js/demo-runtime.js?v=2"></script>
 <script src="../js/demo-sample-feedback.js?v=2"></script>
 <script src="../js/demo-model-cache.js?v=2"></script>
+<script src="../js/demo-startup.js?v=1"></script>
 <script>
+function initializeDemo() {
     const sampleImages = [
         {
             id: 'with_mask_1132',
@@ -679,6 +684,8 @@
 
     applyFrameConfig();
     renderDemoSampleGallery(sampleGrid, 'mask', sampleImages, ({ src, label }) => predictFromSample(src, label));
+}
+if (typeof startBrowserDemo === 'function') startBrowserDemo(initializeDemo, { weightCache: true });
 </script>
 </body>
 </html>

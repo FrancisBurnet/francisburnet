@@ -129,8 +129,8 @@ $capstoneDemoEmbedUrl = $teachableMachineDemoUrl . '?' . http_build_query([
         <div class="col-xl-6">
             <details class="artifact-card live-demo-section" data-demo-disclosure>
                 <summary class="fw-semibold">Run Teachable Machine</summary>
-                <iframe data-auto-height-frame class="live-demo-frame mt-2" data-src="<?php echo htmlspecialchars($teachableMachineDemoEmbedUrl, ENT_QUOTES, 'UTF-8'); ?>" title="Session 10 Teachable Machine Demo" allow="camera 'self'"></iframe>
-                <noscript><a href="<?php echo htmlspecialchars($teachableMachineDemoEmbedUrl, ENT_QUOTES, 'UTF-8'); ?>">Open Teachable Machine demo</a></noscript>
+                <p class="mt-2 mb-0"><a href="<?php echo htmlspecialchars($teachableMachineDemoEmbedUrl, ENT_QUOTES, 'UTF-8'); ?>">Open Teachable Machine standalone</a></p>
+                <iframe data-auto-height-frame class="live-demo-frame mt-2" data-src="<?php echo htmlspecialchars($teachableMachineDemoEmbedUrl, ENT_QUOTES, 'UTF-8'); ?>" title="Session 10 Teachable Machine Demo" allow="camera 'self'" hidden></iframe>
             </details>
             <div class="artifact-card p-3 mt-3">
                 <span class="artifact-label mb-2">Comparison Card</span>
@@ -145,8 +145,8 @@ $capstoneDemoEmbedUrl = $teachableMachineDemoUrl . '?' . http_build_query([
         <div class="col-xl-6">
             <details class="artifact-card live-demo-section" data-demo-disclosure>
                 <summary class="fw-semibold">Run ResNet50</summary>
-                <iframe data-auto-height-frame class="live-demo-frame mt-2" data-src="<?php echo htmlspecialchars($capstoneDemoEmbedUrl, ENT_QUOTES, 'UTF-8'); ?>" title="Session 10 Capstone ResNet50 Demo" allow="camera 'self'"></iframe>
-                <noscript><a href="<?php echo htmlspecialchars($capstoneDemoEmbedUrl, ENT_QUOTES, 'UTF-8'); ?>">Open ResNet50 demo</a></noscript>
+                <p class="mt-2 mb-0"><a href="<?php echo htmlspecialchars($capstoneDemoEmbedUrl, ENT_QUOTES, 'UTF-8'); ?>">Open ResNet50 standalone</a></p>
+                <iframe data-auto-height-frame class="live-demo-frame mt-2" data-src="<?php echo htmlspecialchars($capstoneDemoEmbedUrl, ENT_QUOTES, 'UTF-8'); ?>" title="Session 10 Capstone ResNet50 Demo" allow="camera 'self'" hidden></iframe>
             </details>
             <div class="artifact-card p-3 mt-3">
                 <span class="artifact-label mb-2">Our Model</span>
@@ -185,4 +185,4 @@ $capstoneDemoEmbedUrl = $teachableMachineDemoUrl . '?' . http_build_query([
         </div>
     </div>
 </section>
-<script src="assets/js/demo-frame.js" defer></script>
+<script src="assets/js/demo-frame.js?v=2" defer></script>

@@ -377,6 +377,8 @@
         <p id="demoDescription">Test the published transfer-learning vessel classifier with built-in dataset samples, your own uploaded image, or a live webcam/video feed.</p>
         <p id="demoPrivacy">Selected files and camera frames stay in your browser.</p>
 
+        <p data-demo-unavailable>The interactive demo needs JavaScript. If it is enabled, reload the page to try again. <a href="/automating-port-operations.php" target="_top">Read the vessel project and saved results</a>.</p>
+        <div data-demo-interactive hidden>
         <div class="controls">
             <button id="uploadBtn" type="button">Upload Image</button>
             <button id="videoBtn" type="button" class="secondary">Upload Video</button>
@@ -423,6 +425,7 @@
                 <button class="demo-jump" type="button" data-cancel-model hidden>Cancel model load</button>
             </div>
         </section>
+        </div>
     </div>
 </main>
 
@@ -431,7 +434,9 @@
 <script src="../js/demo-runtime.js?v=2"></script>
 <script src="../js/demo-sample-feedback.js?v=2"></script>
 <script src="../js/demo-model-cache.js?v=2"></script>
+<script src="../js/demo-startup.js?v=1"></script>
 <script>
+function initializeDemo() {
     const params = new URLSearchParams(window.location.search);
     if (window.parent !== window && params.get('view') === 'embed') {
         document.querySelector('.shell').classList.add('shell--embedded');
@@ -882,6 +887,8 @@
 
     window.addEventListener('load', notifyParentHeight);
     window.addEventListener('resize', notifyParentHeight);
+}
+if (typeof startBrowserDemo === 'function') startBrowserDemo(initializeDemo, { weightCache: true });
 </script>
 </body>
 </html>

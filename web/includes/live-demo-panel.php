@@ -28,4 +28,4 @@ $escapeDemoText = static fn(string $value): string => htmlspecialchars($value, E
         allow="camera 'self'"
     ></iframe>
 </main>
-<script src="assets/js/demo-frame.js" defer></script>
+<script src="assets/js/demo-frame.js?v=2" defer></script>
