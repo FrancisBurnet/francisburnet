@@ -21,6 +21,10 @@ $headExtras = <<<'HTML'
             linear-gradient(180deg, #f8fbf4 0%, #ffffff 38%, #edf6eb 100%);
     }
 
+    main {
+        overflow-wrap: anywhere;
+    }
+
     .landsc8pe-hero {
         background:
             linear-gradient(135deg, rgba(255, 255, 255, 0.96), rgba(239, 247, 236, 0.98)),
@@ -74,6 +78,7 @@ $headExtras = <<<'HTML'
 
     .quote-top {
         display: flex;
+        flex-wrap: wrap;
         justify-content: space-between;
         gap: 1rem;
         align-items: center;
@@ -113,6 +118,8 @@ $headExtras = <<<'HTML'
 
     .price-pill {
         display: inline-flex;
+        flex-wrap: wrap;
+        max-inline-size: 100%;
         align-items: baseline;
         gap: 0.4rem;
         padding: 0.85rem 1rem;
@@ -210,6 +217,7 @@ $headExtras = <<<'HTML'
             flex-direction: column;
             align-items: flex-start;
         }
+
     }
 </style>
 HTML;
@@ -305,7 +313,7 @@ require_once __DIR__ . '/../includes/nav.php';
             <div class="col-lg-7">
                 <div class="insta-card">
                     <span class="launch-chip mb-3">Instagram Launch Post</span>
-                    <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
                         <h2 class="h4 mb-0">Example Social Copy</h2>
                         <span class="insta-handle">@landsc8pe</span>
                     </div>

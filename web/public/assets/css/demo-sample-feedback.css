@@ -68,7 +68,7 @@
 @media (max-width: 860px) {
     .sample-choice .sample-card {
         display: grid;
-        grid-template-columns: 4rem minmax(0, 1fr);
+        grid-template-columns: min(4rem, 35%) minmax(0, 1fr);
         align-items: center;
         gap: 0.65rem;
         padding: 0.45rem;

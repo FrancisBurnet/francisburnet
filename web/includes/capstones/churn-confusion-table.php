@@ -19,7 +19,7 @@ $testTotal = array_sum($stayed) + $leftTotal;
 <div class="mb-4">
     <p>The model predicted churn at a score of 0.5 or higher. On the <?php echo number_format($testTotal); ?> held-out records,
         it detected <?php echo number_format($left[1]); ?> of <?php echo number_format($leftTotal); ?> customers who left and missed <?php echo number_format($left[0]); ?>.</p>
-    <table class="table table-sm align-middle mb-2">
+    <table class="table table-sm align-middle mb-2 capstone-score-table">
         <caption class="caption-top">Bank customer churn: held-out confusion matrix</caption>
         <thead>
             <tr>
