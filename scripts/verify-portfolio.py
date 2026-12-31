@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 import socket
 import ssl
+from statistics import median
 from urllib.parse import parse_qs, urlencode, urljoin, urlsplit
 from urllib.robotparser import RobotFileParser
 from xml.etree import ElementTree
@@ -54,6 +55,46 @@ def verify_live_transport(request):
     max_age = re.search(r"(?:^|;)\s*max-age\s*=\s*(\d+)\s*(?:;|$)", transport, flags=re.IGNORECASE)
     assert max_age and int(max_age[1]) > 0, transport
     print("PASS both HTTP hosts redirect permanently to the canonical HTTPS host with the query intact, and HSTS is active")
+
+
+def measure_mobile_performance(browser, origin):
+    routes = ("/", DEMO_PATHS[0], DEMO_PATHS[2], DEMO_PATHS[1])
+    runs = {route: [] for route in routes}
+    print(f"Chrome {browser.version}; 390x844 at 2x, 120 ms latency, 1.6 Mbps down, 4x CPU", flush=True)
+    for route in routes * 3:
+        with browser.new_page(viewport={"width": 390, "height": 844}, device_scale_factor=2,
+                              is_mobile=True, has_touch=True) as page:
+            cdp = page.context.new_cdp_session(page)
+            cdp.send("Network.enable")
+            cdp.send("Network.setCacheDisabled", {"cacheDisabled": True})
+            cdp.send("Network.emulateNetworkConditions", {
+                "offline": False, "latency": 120, "downloadThroughput": 200_000, "uploadThroughput": 96_000,
+            })
+            cdp.send("Emulation.setCPUThrottlingRate", {"rate": 4})
+            page.add_init_script("""(() => {
+                new PerformanceObserver(list => {
+                    window.portfolioLabLcp = list.getEntries().at(-1).startTime;
+                }).observe({type: 'largest-contentful-paint', buffered: true});
+            })()""")
+            premature = []
+            page.on("request", lambda request: premature.append(request.url) if (
+                "/demo-runtime.php?" in request.url or "/assets/models/" in request.url
+            ) else None)
+            assert page.goto(origin + route, wait_until="load", timeout=45_000).ok, route
+            page.wait_for_function("window.portfolioLabLcp > 0", timeout=10_000)
+            # Observe late font paints and lazy resources over the same post-load window.
+            page.wait_for_timeout(2000)
+            lcp = page.evaluate("window.portfolioLabLcp")
+            transfer = """() => performance.getEntriesByType('resource').reduce((total, entry) => total + entry.transferSize, 0)"""
+            top = page.evaluate(transfer)
+            child = sum(frame.evaluate(transfer) for frame in page.main_frame.child_frames)
+            assert not premature, (route, premature)
+            runs[route].append((lcp, top, child))
+            print(f"{route}: {lcp:.0f} ms LCP, {top:,} B top resources, {child:,} B frame resources", flush=True)
+    for route, samples in runs.items():
+        lcp, top, child = (round(median(values)) for values in zip(*samples))
+        print(f"{route} median: {lcp:,} ms LCP, {top:,} B top resources, {child:,} B frame resources")
+    print("PASS no inference model or runtime requests before input in all 12 cold loads")
 
 
 def verify_pages(page, origin):
@@ -4211,15 +4252,21 @@ def main():
     parser.add_argument("--axe-states", type=Path, metavar="AXE_MIN_JS",
                         help="run only the interactive accessibility checks with a local axe-core script")
     parser.add_argument("--transport-only", action="store_true", help="check public TLS, HTTP redirects, and HSTS only")
+    parser.add_argument("--mobile-performance", action="store_true", help="measure three cold mobile lab loads per key page")
     args = parser.parse_args()
     if args.axe_states and not args.axe_states.is_file():
         parser.error("--axe-states requires a readable local axe.min.js file")
-    if args.axe_states and (args.firefox_demos or args.media or args.comparison or args.transport_only):
-        parser.error("--axe-states is a separate smoke mode and cannot be combined with other modes")
+    separate_modes = (bool(args.axe_states), args.firefox_demos, args.transport_only, args.mobile_performance)
+    if sum(separate_modes) > 1 or (any(separate_modes) and (args.media or args.comparison)):
+        parser.error("focused modes run separately from one another and from --media or --comparison")
     origin = args.url.rstrip("/")
-    if args.transport_only and (origin != LIVE_ORIGIN or args.firefox_demos or args.media or args.comparison):
+    if args.transport_only and origin != LIVE_ORIGIN:
         parser.error("--transport-only is a separate smoke mode for the public portfolio origin")
     with sync_playwright() as playwright:
+        if args.mobile_performance:
+            with playwright.chromium.launch(channel="chrome") as browser:
+                measure_mobile_performance(browser, origin)
+            return
         if args.transport_only or (origin == LIVE_ORIGIN and not args.firefox_demos and not args.axe_states):
             request = playwright.request.new_context()
             try:
