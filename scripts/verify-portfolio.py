@@ -1456,6 +1456,66 @@ def verify_model_load_cancellation(browser, origin):
     print("PASS stuck runtimes hit the configured model deadlines and clear their loading state")
 
 
+def verify_model_offline_recovery(browser, origin):
+    for path in ("autonomous-driving-classifier.html", "automating-port-operations-detector.html",
+                 "session-10-maskdetector.html?engine=tm", "session-10-maskdetector.html?engine=capstone"):
+        with browser.new_context(viewport={"width": 390, "height": 844}) as ctx:
+            page = ctx.new_page()
+            page.add_init_script("""(() => {
+                const fetch = window.fetch.bind(window);
+                const check = window.offlineCheck = {waiting: false, aborted: false};
+                window.fetch = (resource, options) => {
+                    const url = String(resource);
+                    if (!check.waiting && url.includes('/assets/models/') && url.endsWith('/metadata.json')) {
+                        check.waiting = true;
+                        return new Promise((resolve, reject) => options.signal.addEventListener('abort', () => {
+                            check.aborted = true;
+                            reject(options.signal.reason);
+                        }, {once: true}));
+                    }
+                    return fetch(resource, options);
+                };
+            })()""")
+            url = origin + "/assets/demos/" + path
+            assert page.goto(url).ok
+            sample = page.locator(".sample-card").first
+            upload = page.locator("#imageInput")
+            sample_url = urljoin(url, sample.get_attribute("data-src"))
+            asset = page.request.get(sample_url)
+            assert asset.ok and asset.headers["content-type"].startswith("image/")
+            fixture = {"name": "sample.jpg", "mimeType": asset.headers["content-type"], "buffer": asset.body()}
+            status = page.get_by_role("status")
+            cancel = page.locator("#sampleFeedback").get_by_role("button", name="Cancel model load")
+            sample.press("Enter")
+            page.wait_for_function("offlineCheck.waiting")
+            cancel.focus()
+            ctx.set_offline(True)
+            expect(status).to_contain_text("The browser went offline during model loading.")
+            expect(status).to_contain_text("Choose the input again to retry")
+            expect(cancel).to_be_hidden()
+            expect(sample).to_be_focused()
+            assert page.evaluate("offlineCheck.aborted && !navigator.onLine"), path
+
+            ctx.set_offline(False)
+            expect(status).to_contain_text("Reconnect to the network")
+            with page.expect_response(lambda r: "/assets/models/" in r.url and r.url.endswith("/metadata.json")) as retry:
+                sample.press("Enter")
+            assert retry.value.ok
+            expect(status).to_have_text(RESULT, timeout=60_000)
+            assert page.url == url
+
+            unexpected = []
+            page.on("request", lambda r: unexpected.append(r.url)
+                    if "/assets/models/" in r.url or "/demo-runtime.php" in r.url else None)
+            ctx.set_offline(True)
+            expect(status).to_have_text(RESULT)
+            upload.set_input_files(fixture)
+            expect(status).to_contain_text("uploaded", timeout=30_000)
+            expect(status).to_have_text(RESULT)
+            assert not unexpected, unexpected
+            print(f"PASS {path}: offline cancellation, keyboard retry, and warmed model inference offline")
+
+
 def verify_model_download_progress(browser, origin):
     for path, asset in (
         ("autonomous-driving-classifier.html", r"/model\.onnx\?"),
@@ -3556,6 +3616,7 @@ def main():
             verify_camera_startup_recovery(browser, origin)
             verify_large_image_uploads(browser, origin)
             verify_model_load_cancellation(browser, origin)
+            verify_model_offline_recovery(browser, origin)
             verify_model_download_progress(browser, origin)
             verify_camera_stop_cancels_model(browser, origin)
             verify_demo_recovery(browser, origin)
