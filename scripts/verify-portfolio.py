@@ -2360,6 +2360,40 @@ def verify_home_brand_and_grouped_navigation(browser, origin, link_key="Tab"):
     print("PASS prominent original homepage logo and grouped navigation without nested scrollbars, including keyboard focus")
 
 
+def verify_home_link_names(browser, origin):
+    page = browser.new_page(viewport={"width": 320, "height": 720}, java_script_enabled=False)
+    try:
+        assert page.goto(origin + "/").ok
+        highlights = page.get_by_role("region", name="Training Highlights")
+        routes = (
+            ("View Project", "Autonomous Driving Vehicle Detection", "autonomous-driving-capstone.php"),
+            ("Live Demo", "Autonomous Driving Vehicle Classifier", "autonomous-driving-demo.php"),
+            ("View Project", "Vessel Type Classifier for Port Operations", "automating-port-operations.php"),
+            ("Live Demo", "Vessel Type Classifier", "vessel-demo.php"),
+            ("View Project", "Landsc8pe Instant Lawn Quote Concept", "landsc8pe.php"),
+            ("View Capstone", "3-Class Face Mask Detector", "capstone-session-10.php"),
+            ("Live Demo", "Face Mask Detector", "face-mask-demo.php"),
+            ("View Capstone", "Bike Rental Demand Estimation", "capstone-session-5.php"),
+            ("View Capstone", "Adult Census Income Classifier", "capstone-session-6.php"),
+            ("View Capstone", "Movie Recommendation Systems", "capstone-session-8.php"),
+            ("View Capstone", "Bank Customer Churn", "capstone-session-9.php"),
+            ("View Capstone", "Credit Card Customer Segmentation", "capstone-session-7.php"),
+        )
+        expect(highlights.get_by_role("link")).to_have_count(len(routes))
+        for label, detail, route in routes:
+            link = highlights.get_by_role("link", name=re.compile(rf"^{label}\s*:\s+{re.escape(detail)}$"))
+            expect(link).to_have_attribute("href", route)
+            assert page.request.head(origin + "/" + route, max_redirects=0).status == 200, route
+        playground = page.get_by_role("link", name=re.compile(r"^Open TF Playground\s*\(new tab\)$"))
+        expect(playground).to_have_attribute("target", "_blank")
+        expect(playground).to_have_attribute("href", "https://playground.tensorflow.org/")
+        highlights.get_by_role("link", name=re.compile(r"^Live Demo\s*:\s+Vessel Type Classifier$")).press("Enter")
+        expect(page).to_have_url(origin + "/vessel-demo.php")
+    finally:
+        page.close()
+    print("PASS distinct homepage project and demo link names, working destinations, and keyboard activation")
+
+
 def verify_navigation_fallback(browser, origin):
     for case in ("no JavaScript", "Bootstrap unavailable", "main script unavailable"):
         page = browser.new_page(viewport={"width": 320, "height": 720}, java_script_enabled=case != "no JavaScript")
@@ -2718,6 +2752,7 @@ def main():
         verify_first_party_fonts(browser, origin)
         verify_navigation_without_cdn(browser, origin)
         verify_home_brand_and_grouped_navigation(browser, origin)
+        verify_home_link_names(browser, origin)
         verify_navigation_fallback(browser, origin)
         verify_runtime_delivery(page, origin)
         verify_demo_entry(browser, origin)

@@ -171,8 +171,8 @@ require_once __DIR__ . '/../includes/nav.php';
                     <h3 class="h6 fw-bold mt-2 mb-1">Autonomous Driving Vehicle Detection</h3>
                     <p class="small mb-2">I compared bounding-box approaches and selected YOLOv8n.<?php if (isset($yoloResults['test_map50'])): ?> It scored <?php echo number_format($yoloResults['test_map50'], 4); ?> mAP@50 on the blind test.<?php endif; ?> The browser demo classifies vehicles; it does not draw boxes.</p>
                     <div class="d-flex flex-wrap gap-1 mt-auto">
-                        <a class="btn btn-sm btn-primary" href="autonomous-driving-capstone.php">View Project</a>
-                        <a class="btn btn-sm btn-outline-primary" href="autonomous-driving-demo.php">Live Demo</a>
+                        <a class="btn btn-sm btn-primary" href="autonomous-driving-capstone.php">View Project<span class="visually-hidden">: Autonomous Driving Vehicle Detection</span></a>
+                        <a class="btn btn-sm btn-outline-primary" href="autonomous-driving-demo.php">Live Demo<span class="visually-hidden">: Autonomous Driving Vehicle Classifier</span></a>
                     </div>
                 </div>
             </div>
@@ -183,8 +183,8 @@ require_once __DIR__ . '/../includes/nav.php';
                     <h3 class="h6 fw-bold mt-2 mb-1">Vessel Type Classifier for Port Operations</h3>
                     <p class="small mb-2">I compared a custom CNN with MobileNetV2 transfer learning.<?php if ($vesselComparison !== null): ?> On separate test splits, the saved runs recorded <?php echo $vesselComparison['baseline']; ?> accuracy for the custom CNN and <?php echo $vesselComparison['transfer']; ?> for MobileNetV2.<?php endif; ?></p>
                     <div class="d-flex flex-wrap gap-1 mt-auto">
-                        <a class="btn btn-sm btn-primary" href="automating-port-operations.php">View Project</a>
-                        <a class="btn btn-sm btn-outline-primary" href="vessel-demo.php">Live Demo</a>
+                        <a class="btn btn-sm btn-primary" href="automating-port-operations.php">View Project<span class="visually-hidden">: Vessel Type Classifier for Port Operations</span></a>
+                        <a class="btn btn-sm btn-outline-primary" href="vessel-demo.php">Live Demo<span class="visually-hidden">: Vessel Type Classifier</span></a>
                     </div>
                 </div>
             </div>
@@ -195,7 +195,7 @@ require_once __DIR__ . '/../includes/nav.php';
                     <h3 class="h6 fw-bold mt-2 mb-1">Landsc8pe Instant Lawn Quote Concept</h3>
                     <p class="small mb-2">A class mockup of a lawn-care quote and booking flow. It uses sample data and does not process photos, issue quotes, or accept bookings.</p>
                     <div class="d-flex flex-wrap gap-1 mt-auto">
-                        <a class="btn btn-sm btn-primary" href="landsc8pe.php">View Project</a>
+                        <a class="btn btn-sm btn-primary" href="landsc8pe.php">View Project<span class="visually-hidden">: Landsc8pe Instant Lawn Quote Concept</span></a>
                     </div>
                 </div>
             </div>
@@ -206,8 +206,8 @@ require_once __DIR__ . '/../includes/nav.php';
                     <h3 class="h6 fw-bold mt-2 mb-1">3-Class Face Mask Detector</h3>
                     <p class="small mb-2">I compared EfficientNetB0 and ResNet50 on three mask classes<?php if ($maskSplit !== null): ?>, using <?php echo number_format($maskSplit['train']); ?> training images and <?php echo number_format($maskSplit['test']); ?> held-out test images<?php endif; ?>.<?php if ($maskAccuracy !== null): ?> ResNet50 recorded <?php echo $maskAccuracy; ?> accuracy on the original course test split.<?php endif; ?> The browser offers the ResNet50 export and a separate Teachable Machine classifier.</p>
                     <div class="d-flex flex-wrap gap-1 mt-auto">
-                        <a class="btn btn-sm btn-primary" href="capstone-session-10.php">View Capstone</a>
-                        <a class="btn btn-sm btn-outline-primary" href="face-mask-demo.php">Live Demo</a>
+                        <a class="btn btn-sm btn-primary" href="capstone-session-10.php">View Capstone<span class="visually-hidden">: 3-Class Face Mask Detector</span></a>
+                        <a class="btn btn-sm btn-outline-primary" href="face-mask-demo.php">Live Demo<span class="visually-hidden">: Face Mask Detector</span></a>
                     </div>
                 </div>
             </div>
@@ -218,7 +218,7 @@ require_once __DIR__ . '/../includes/nav.php';
                     <h3 class="h6 fw-bold mt-2 mb-1">Bike Rental Demand Estimation</h3>
                     <p class="small mb-2">I used weather and calendar features to estimate bike rentals. I compared Linear, Lasso, and Ridge regression using RMSE, MAE, and R².</p>
                     <div class="d-flex flex-wrap gap-1 mt-auto">
-                        <a class="btn btn-sm btn-primary" href="capstone-session-5.php">View Capstone</a>
+                        <a class="btn btn-sm btn-primary" href="capstone-session-5.php">View Capstone<span class="visually-hidden">: Bike Rental Demand Estimation</span></a>
                     </div>
                 </div>
             </div>
@@ -229,7 +229,7 @@ require_once __DIR__ . '/../includes/nav.php';
                     <h3 class="h6 fw-bold mt-2 mb-1">Adult Census Income Classifier</h3>
                     <p class="small mb-2">I cleaned and encoded the Adult Census data, addressed class imbalance, and compared six classifiers using accuracy and F1.</p>
                     <div class="d-flex flex-wrap gap-1 mt-auto">
-                        <a class="btn btn-sm btn-primary" href="capstone-session-6.php">View Capstone</a>
+                        <a class="btn btn-sm btn-primary" href="capstone-session-6.php">View Capstone<span class="visually-hidden">: Adult Census Income Classifier</span></a>
                     </div>
                 </div>
             </div>
@@ -240,7 +240,7 @@ require_once __DIR__ . '/../includes/nav.php';
                     <h3 class="h6 fw-bold mt-2 mb-1">Movie Recommendation Systems</h3>
                     <p class="small mb-2">User-based, item-based, and model-based collaborative filtering built on a user-item movie ratings matrix.</p>
                     <div class="d-flex flex-wrap gap-1 mt-auto">
-                        <a class="btn btn-sm btn-primary" href="capstone-session-8.php">View Capstone</a>
+                        <a class="btn btn-sm btn-primary" href="capstone-session-8.php">View Capstone<span class="visually-hidden">: Movie Recommendation Systems</span></a>
                     </div>
                 </div>
             </div>
@@ -251,7 +251,7 @@ require_once __DIR__ . '/../includes/nav.php';
                     <h3 class="h6 fw-bold mt-2 mb-1">Bank Customer Churn</h3>
                     <p class="small mb-2">Artificial neural network workflow for predicting customer churn, with notebook evidence and model evaluation.</p>
                     <div class="d-flex flex-wrap gap-1 mt-auto">
-                        <a class="btn btn-sm btn-primary" href="capstone-session-9.php">View Capstone</a>
+                        <a class="btn btn-sm btn-primary" href="capstone-session-9.php">View Capstone<span class="visually-hidden">: Bank Customer Churn</span></a>
                     </div>
                 </div>
             </div>
@@ -262,7 +262,7 @@ require_once __DIR__ . '/../includes/nav.php';
                     <h3 class="h6 fw-bold mt-2 mb-1">Credit Card Customer Segmentation</h3>
                     <p class="small mb-2">Feature scaling, principal component analysis, and K-means clustering for customer segmentation.</p>
                     <div class="d-flex flex-wrap gap-1 mt-auto">
-                        <a class="btn btn-sm btn-primary" href="capstone-session-7.php">View Capstone</a>
+                        <a class="btn btn-sm btn-primary" href="capstone-session-7.php">View Capstone<span class="visually-hidden">: Credit Card Customer Segmentation</span></a>
                     </div>
                 </div>
             </div>
@@ -346,7 +346,7 @@ require_once __DIR__ . '/../includes/nav.php';
                     <p class="small mb-3">Google's browser-based sandbox for experimenting with neural networks on synthetic data.</p>
                     <a class="btn btn-outline-secondary btn-sm"
                        href="https://playground.tensorflow.org/"
-                       target="_blank" rel="noopener">Open TF Playground ↗</a>
+                       target="_blank" rel="noopener">Open TF Playground <span aria-hidden="true">↗</span><span class="visually-hidden">(new tab)</span></a>
                 </div>
             </div>
         </div>
