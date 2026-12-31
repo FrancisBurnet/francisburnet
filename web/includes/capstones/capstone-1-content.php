@@ -72,6 +72,7 @@ require __DIR__ . '/../page-hero.php';
 $outlinePdfPath = $capstoneRoot . '/Capstone_Session_1.pdf';
 require __DIR__ . '/page-outline.php';
 require __DIR__ . '/project-overview.php';
+require __DIR__ . '/assignment-directions-section.php';
 
 $assetLinks = [
     [

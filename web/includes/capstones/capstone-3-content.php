@@ -59,6 +59,7 @@ $heroImageAlt = 'Modern AI engineering workspace hero image for Capstone 3';
 require __DIR__ . '/../page-hero.php';
 require __DIR__ . '/page-outline.php';
 require __DIR__ . '/project-overview.php';
+require __DIR__ . '/assignment-directions-section.php';
 
 $assetLinks = [
     [

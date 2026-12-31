@@ -1,6 +1,9 @@
 <?php
 $capstonePath = '/' . $capstoneProject['href'];
 $capstoneTitle = $portfolioPages[$capstonePath][0];
+$assignmentDirections = require __DIR__ . '/assignment-directions.php';
+$outlinePdfPath = $outlinePdfPath ?? $projectPdfPath ?? null;
+$hasOutlinePdf = $outlinePdfPath !== null && project_artifact_exists($outlinePdfPath);
 $track = null;
 foreach ($capstoneProgramGroups as $group) {
     if (in_array($capstoneProject['key'], array_column($group['children'], 'key'), true)) {
@@ -46,8 +49,7 @@ $breadcrumb = [
         <?php if (isset($assignmentDirections)): ?>
             <li><a href="#assignment-directions">Directions</a></li>
         <?php endif; ?>
-        <?php $outlinePdfPath = $outlinePdfPath ?? $projectPdfPath ?? null; ?>
-        <?php if ($outlinePdfPath !== null && project_artifact_exists($outlinePdfPath)): ?>
+        <?php if ($hasOutlinePdf): ?>
             <li><a href="#project-directions">Project PDF</a></li>
         <?php endif; ?>
         <li><a href="#requirements-walkthrough">Walkthrough</a></li>
