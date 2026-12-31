@@ -387,7 +387,7 @@ $screenshotArtifacts = [
                     <h3 class="h5"><?php echo htmlspecialchars($screenshot['label'], ENT_QUOTES, 'UTF-8'); ?></h3>
                     <p class="mb-3"><?php echo htmlspecialchars($screenshot['summary'], ENT_QUOTES, 'UTF-8'); ?></p>
                     <?php if (project_artifact_exists($screenshot['path'])): ?>
-                        <img class="img-fluid rounded border mb-3" src="<?php echo htmlspecialchars(project_artifact_url($screenshot['path']), ENT_QUOTES, 'UTF-8'); ?>" alt="<?php echo htmlspecialchars($screenshot['label'], ENT_QUOTES, 'UTF-8'); ?>">
+                        <img class="img-fluid rounded border mb-3" src="<?php echo htmlspecialchars(project_artifact_url($screenshot['path']), ENT_QUOTES, 'UTF-8'); ?>" alt="<?php echo htmlspecialchars($screenshot['label'], ENT_QUOTES, 'UTF-8'); ?>" <?php echo project_lazy_artifact_image_attributes($screenshot['path']); ?>>
                         <div class="artifact-actions">
                             <a class="btn btn-outline-dark" href="<?php echo htmlspecialchars(project_artifact_url($screenshot['path'], true, false, $artifactSectionReturnPath), ENT_QUOTES, 'UTF-8'); ?>">View</a>
                             <a class="btn btn-primary" href="<?php echo htmlspecialchars(project_artifact_url($screenshot['path'], false, true), ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noreferrer">Download</a>

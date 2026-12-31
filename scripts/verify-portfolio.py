@@ -355,6 +355,43 @@ def verify_notebook_reader(browser, origin):
     print("PASS notebook outline and return without JavaScript, saved tables, embedded view, and keyboard table scrolling")
 
 
+def verify_capstone_evidence_images(browser, origin):
+    for number in range(1, 5):
+        page = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+        try:
+            requests = set()
+            page.on("request", lambda r: requests.add(r.url) if r.resource_type == "image" else None)
+            assert page.goto(origin + f"/capstone-{number}.php", wait_until="load").ok
+            hero = page.locator(".hero-image-slot .hero-image").first
+            expect(hero).to_have_attribute("fetchpriority", "high")
+            assert hero.evaluate("image => image.complete && image.naturalWidth > 0")
+
+            images = page.locator('main img[src^="artifact.php?"]')
+            details = images.evaluate_all("""images => images.map(image => ({
+                url: image.src, loading: image.loading, width: Number(image.getAttribute('width')),
+                height: Number(image.getAttribute('height')), top: image.getBoundingClientRect().top,
+            }))""")
+            assert details and all(i["loading"] == "lazy" and i["width"] > 0 and i["height"] > 0 for i in details), (number, details)
+            assert all(i["top"] > 2500 and i["url"] not in requests for i in details), (number, requests)
+
+            for image in (images.first, images.last):
+                before = image.bounding_box()
+                assert before and before["width"] > 0 and before["height"] > 0, number
+                image.scroll_into_view_if_needed()
+                dimensions_match = image.evaluate("""async image => {
+                    await image.decode();
+                    return image.naturalWidth === Number(image.getAttribute('width')) &&
+                        image.naturalHeight === Number(image.getAttribute('height'));
+                }""")
+                assert dimensions_match, (number, image.get_attribute("src"))
+                after = image.bounding_box()
+                assert isclose(before["width"], after["width"], abs_tol=1) and isclose(before["height"], after["height"], abs_tol=1), (number, before, after)
+            assert page.evaluate("document.documentElement.scrollWidth === 390"), number
+        finally:
+            page.close()
+    print("PASS Capstones 1-4 defer below-fold evidence and retain their dimensions when it loads")
+
+
 def verify_capstone_notebook_loading(browser, origin):
     page = browser.new_page(viewport={"width": 320, "height": 844})
     try:
@@ -3399,6 +3436,7 @@ def main():
         verify_notebook_reader(browser, origin)
         verify_share_metadata(page, origin, robots)
         verify_capstone_evidence(page, origin)
+        verify_capstone_evidence_images(browser, origin)
         verify_capstone_notebook_loading(browser, origin)
         verify_artifact_preview_recovery(browser, origin)
         verify_capstone_outline(browser, origin)
