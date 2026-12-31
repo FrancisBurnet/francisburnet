@@ -5,6 +5,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../includes/config.php';
 require __DIR__ . '/../includes/page-metadata.php';
 
+portfolio_redirect_page_alias($siteBaseUrl, '/sitemap.php');
 $paths = array_keys($portfolioPages);
 
 header('Content-Type: application/xml; charset=utf-8');

@@ -27,3 +27,23 @@ function portfolio_site_origin(): string
 
     return PORTFOLIO_LIVE_ORIGIN;
 }
+
+function portfolio_request_path(): string
+{
+    return explode('?', (string) ($_SERVER['REQUEST_URI'] ?? '/'), 2)[0];
+}
+
+function portfolio_redirect_page_alias(string $siteBaseUrl, string $canonicalPath): void
+{
+    if (!in_array($_SERVER['REQUEST_METHOD'] ?? '', ['GET', 'HEAD'], true)) {
+        return;
+    }
+    $wwwHost = strcasecmp((string) ($_SERVER['HTTP_HOST'] ?? ''), 'www.francisburnet.com') === 0;
+    if (!$wwwHost && portfolio_request_path() === $canonicalPath) {
+        return;
+    }
+
+    $query = (string) ($_SERVER['QUERY_STRING'] ?? '');
+    header('Location: ' . $siteBaseUrl . $canonicalPath . ($query !== '' ? '?' . $query : ''), true, 301);
+    exit;
+}
