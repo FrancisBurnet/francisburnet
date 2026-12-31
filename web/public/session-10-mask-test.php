@@ -40,10 +40,10 @@ require_once __DIR__ . '/../includes/nav.php';
         <details class="content-card live-demo-section mb-3" data-demo-disclosure>
             <summary class="fw-semibold"><?php echo $title; ?></summary>
             <p class="mt-2 mb-2"><?php echo htmlspecialchars($panel['summary'], ENT_QUOTES, 'UTF-8'); ?></p>
-            <iframe class="live-demo-frame" data-auto-height-frame data-src="<?php echo $url; ?>" title="<?php echo $title; ?> mask classifier" allow="camera 'self'"></iframe>
-            <noscript><a href="<?php echo $url; ?>">Open <?php echo $title; ?> demo</a></noscript>
+            <p class="mb-0"><a href="<?php echo $url; ?>">Open <?php echo $title; ?> standalone</a></p>
+            <iframe class="live-demo-frame mt-2" data-auto-height-frame data-src="<?php echo $url; ?>" title="<?php echo $title; ?> mask classifier" allow="camera 'self'" hidden></iframe>
         </details>
     <?php endforeach; ?>
 </main>
-<script src="assets/js/demo-frame.js" defer></script>
+<script src="assets/js/demo-frame.js?v=2" defer></script>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

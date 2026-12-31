@@ -33,8 +33,10 @@ document.addEventListener('DOMContentLoaded', () => {
             const syncSource = () => {
                 if (container.open) {
                     if (!frame.hasAttribute('src')) frame.src = frame.dataset.src;
+                    frame.hidden = false;
                 } else {
                     // Unload the model and stop any capture when the comparison is closed.
+                    frame.hidden = true;
                     frame.removeAttribute('src');
                     frame.style.removeProperty('height');
                 }

@@ -382,7 +382,7 @@ main[id], main section[id], .credential-thumb-card[id] {
     min-height: 860px;
 }
 
-.live-demo-frame {
+.live-demo-frame:not([hidden]) {
     display: block;
     width: 100%;
     height: 42rem;
