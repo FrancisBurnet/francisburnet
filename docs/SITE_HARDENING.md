@@ -68,6 +68,8 @@ Canonical portfolio pages use the executed PHP route rather than trusting append
 
 Thirteen core routes use nine purpose-built JPEG share images. Landscape cards are 1200 by 627 pixels; the profile uses a square portrait. Other pages retain the branded fallback. The homepage has a `WebSite` record linked to the portfolio owner's `Person` on the `ProfilePage`. The production smoke suite checks metadata, image URLs, and decoded dimensions. Public requests with LinkedIn, X, and Facebook crawler user agents fetched all 29 pages and decoded all advertised images; this does not verify platform card caches or search indexing. Rebuild the cards with `py -3.12 scripts/build-share-images.py` (Pillow and the staged driving sample fixtures).
 
+The tab icon and portable 404 use a 96-pixel PNG under 4 KB. The original 1000-pixel monogram stays available as the social fallback. Regenerate the tab icon with `py -3.12 scripts/build-favicon.py` (Pillow). The smoke suite checks the browser icon and social metadata independently.
+
 On December 30, 2026, verified TLS for the apex and `www`: both names serve the same trusted Let's Encrypt certificate through March 25, 2027 at 16:08 UTC. The active certificate matched Plesk's domain certificate record, and the SSL It! renewal task was scheduled hourly. The older, expired standalone Certbot copy was not the certificate being served. No forced issuance, renewal, DNS change, or shared-server configuration change was made. Both HTTP variants redirected to the canonical HTTPS site and preserved the query string.
 
 ## Demo Release Check

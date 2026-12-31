@@ -105,7 +105,7 @@ if (!headers_sent()) {
     <meta name="twitter:image" content="<?php echo htmlspecialchars($socialImageUrl, ENT_QUOTES, 'UTF-8'); ?>">
     <meta name="twitter:image:alt" content="<?php echo htmlspecialchars($socialImageAlt, ENT_QUOTES, 'UTF-8'); ?>">
     <link href="/bootstrap-5-3-3.php?asset=css" rel="stylesheet">
-    <link rel="icon" type="image/png" href="assets/images/fb-monogram.png">
+    <link rel="icon" type="image/png" sizes="96x96" href="/assets/images/fb-favicon-96.png">
     <link href="assets/css/styles.css?v=<?php echo rawurlencode($stylesVersion); ?>" rel="stylesheet">
     <?php echo $headExtras; ?>
 </head>
