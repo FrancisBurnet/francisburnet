@@ -434,7 +434,7 @@
 </main>
 
 <script src="../js/demo-camera.js?v=4"></script>
-<script src="../js/demo-input.js?v=6"></script>
+<script src="../js/demo-input.js?v=7"></script>
 <script src="../js/demo-runtime.js?v=2"></script>
 <script src="../js/demo-sample-feedback.js?v=3"></script>
 <script src="../js/demo-model-cache.js?v=3"></script>
@@ -606,11 +606,12 @@ function initializeDemo() {
         });
     }
 
-    async function predictElement(element) {
+    async function predictElement(element, resizeUpload = false) {
         await ensureModelLoaded();
         if (activeElement !== element) return null;
+        const input = resizeUpload ? prepareDemoImageForInference(element) : element;
         const probabilities = tf.tidy(() => {
-            const inputBatch = buildMultiViewInputTensor(element);
+            const inputBatch = buildMultiViewInputTensor(input);
             const outputBatch = model.predict(inputBatch);
             const averagedOutput = tf.mean(outputBatch, 0);
             return Array.from(averagedOutput.dataSync());
@@ -622,8 +623,8 @@ function initializeDemo() {
         }));
     }
 
-    async function predictAndRender(element, statusMessage) {
-        const prediction = await predictElement(element);
+    async function predictAndRender(element, statusMessage, resizeUpload = false) {
+        const prediction = await predictElement(element, resizeUpload);
         if (prediction === null || activeElement !== element) return;
         renderPredictions(prediction);
         statusEl.textContent = statusMessage + ' ' + laneStatusEl.textContent;
@@ -680,7 +681,7 @@ function initializeDemo() {
         }
         try {
             if (!model) statusEl.textContent = 'Loading the vessel classifier (about 10 MB of model files on the first run)...';
-            await predictAndRender(image, statusMessage);
+            await predictAndRender(image, statusMessage, !selectedSample);
         } catch (error) {
             if (activeElement !== image) return;
             const message = 'Could not complete the prediction: ' + (error.message || String(error)) + ' Choose the input again to retry.';

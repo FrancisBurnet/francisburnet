@@ -318,7 +318,7 @@
 </main>
 
 <script src="../js/demo-camera.js?v=4"></script>
-<script src="../js/demo-input.js?v=6"></script>
+<script src="../js/demo-input.js?v=7"></script>
 <script src="../js/demo-runtime.js?v=2"></script>
 <script src="../js/demo-sample-feedback.js?v=3"></script>
 <script src="../js/demo-model-cache.js?v=3"></script>
@@ -543,11 +543,12 @@ function initializeDemo() {
 
     }
 
-    async function predictFromElement(element, statusMessage) {
+    async function predictFromElement(element, statusMessage, resizeUpload) {
         if (!modelReady) statusEl.textContent = loadingModelMessage();
         await ensureModelLoaded();
         if (stillImage !== element) return;
-        const prediction = await predictMask(element);
+        const input = resizeUpload && modelEngine !== 'tm' ? prepareDemoImageForInference(element) : element;
+        const prediction = await predictMask(input);
         if (stillImage !== element) return;
         renderPredictions(prediction);
         const summary = summarizePrediction(prediction);
@@ -578,7 +579,7 @@ function initializeDemo() {
             return;
         }
         try {
-            await predictFromElement(image, statusMessage);
+            await predictFromElement(image, statusMessage, !selectedSample);
         } catch (error) {
             if (stillImage !== image) return;
             labelContainer.textContent = 'No prediction for this input.';

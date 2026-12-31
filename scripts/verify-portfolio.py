@@ -1200,6 +1200,72 @@ def verify_video_inference_pacing(browser, origin):
             page.close()
 
 
+def verify_large_image_uploads(browser, origin):
+    make_image = """([width, height]) => {
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const context = canvas.getContext('2d');
+        context.fillStyle = '#345976';
+        context.fillRect(0, 0, width, height);
+        context.fillStyle = '#ade4c0';
+        context.fillRect(0, 0, Math.floor(width / 2), height);
+        return canvas.toDataURL('image/jpeg').split(',')[1];
+    }"""
+    fixtures = browser.new_page()
+    try:
+        photos = [
+            (name, size, inference_size, b64decode(fixtures.evaluate(make_image, size)))
+            for name, size, inference_size in (
+                ("portrait.jpg", [3024, 4032], [768, 1024]),
+                ("landscape.jpg", [4032, 2268], [1024, 576]),
+                ("small.jpg", [320, 240], [320, 240]),
+            )
+        ]
+    finally:
+        fixtures.close()
+
+    for path, large_photo in (
+        ("automating-port-operations-detector.html", photos[0]),
+        ("session-10-maskdetector.html?engine=capstone", photos[0]),
+        ("session-10-maskdetector.html?engine=optimized", photos[1]),
+    ):
+        page = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+        try:
+            assert page.goto(origin + "/assets/demos/" + path, wait_until="domcontentloaded").ok
+            status = page.get_by_role("status")
+            page.locator(".sample-card").first.press("Enter")
+            expect(status).to_have_text(RESULT, timeout=150_000)
+            page.evaluate("""() => {
+                window.uploadInferenceSizes = [];
+                const fromPixels = tf.browser.fromPixels;
+                tf.browser.fromPixels = function(source, ...args) {
+                    uploadInferenceSizes.push([source.naturalWidth || source.width, source.naturalHeight || source.height]);
+                    return fromPixels.call(this, source, ...args);
+                };
+            }""")
+            requests = []
+            page.on("request", lambda request: requests.append(request))
+            upload = page.locator("#uploadBtn")
+            preview = page.locator("#viewer img")
+            for name, dimensions, inference_dimensions, payload in (large_photo, photos[-1]):
+                page.evaluate("uploadInferenceSizes.length = 0")
+                with page.expect_file_chooser() as pending:
+                    upload.press("Enter")
+                pending.value.set_files({"name": name, "mimeType": "application/octet-stream", "buffer": payload})
+                expect(status).to_have_text(re.compile(r"Prediction complete for .*uploaded.*(?:Top|Low-confidence) result"), timeout=45_000)
+                sizes = page.evaluate("uploadInferenceSizes")
+                assert sizes and all(size == inference_dimensions for size in sizes), (path, name, sizes)
+                assert preview.evaluate("image => [image.naturalWidth, image.naturalHeight]") == dimensions
+                assert page.evaluate("document.documentElement.scrollWidth === innerWidth"), path
+                expect(upload).to_be_focused()
+                check_upload_results_navigation(page, page, upload)
+            assert not any(r.post_data or r.method not in ("GET", "HEAD") for r in requests), path
+            print(f"PASS {path}: size-limited large-photo inference, original preview, and unchanged small uploads")
+        finally:
+            page.close()
+
+
 def verify_video_uploads(browser, origin):
     make_clip = """async (mimeType) => {
         const canvas = document.createElement('canvas');
@@ -2665,6 +2731,7 @@ def main():
             verify_driving_input_switch(page, origin)
             verify_mask_comparison(page, origin)
         if args.media:
+            verify_large_image_uploads(browser, origin)
             verify_model_load_cancellation(browser, origin)
             verify_model_download_progress(browser, origin)
             verify_camera_stop_cancels_model(browser, origin)
