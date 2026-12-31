@@ -29,7 +29,7 @@ function createDemoSampleFeedback(grid, status) {
     // The existing status region announces updates once; the nearby copy is visual only.
     new MutationObserver(syncStatus).observe(status, { childList: true, characterData: true, subtree: true });
 
-    function reveal(target) {
+    function reveal(target, onlyIfBehindNav = false) {
         // An auto-height frame's own viewport is the whole demo, not the phone screen.
         if (!frame) {
             target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -38,14 +38,28 @@ function createDemoSampleFeedback(grid, status) {
         const bounds = target.getBoundingClientRect();
         const top = frame.getBoundingClientRect().top + frame.clientTop + bounds.top;
         const stickyNav = host.document.querySelector('.nav-shell');
-        const topInset = stickyNav && host.getComputedStyle(stickyNav).position === 'sticky'
-            ? Math.max(12, stickyNav.getBoundingClientRect().bottom + 12) : 12;
+        const navBounds = stickyNav && host.getComputedStyle(stickyNav).position === 'sticky'
+            ? stickyNav.getBoundingClientRect() : null;
+        if (onlyIfBehindNav && (!navBounds || navBounds.top > 1 || navBounds.bottom >= host.innerHeight ||
+            top >= navBounds.bottom || top + bounds.height <= 0)) return;
+        const topInset = navBounds ? Math.max(12, navBounds.bottom + 12) : 12;
         const bottom = host.innerHeight - 12;
         if (top < topInset || bounds.height > bottom - topInset) {
             host.scrollBy({ top: top - topInset, behavior: 'instant' });
         } else if (top + bounds.height > bottom) {
             host.scrollBy({ top: top + bounds.height - bottom, behavior: 'instant' });
         }
+    }
+
+    if (frame) {
+        document.addEventListener('focusin', ({ target }) => {
+            if (!target.matches('button:focus-visible, a[href]:focus-visible, video[controls]:focus-visible')) return;
+            requestAnimationFrame(() => {
+                if (document.activeElement === target && frame.ownerDocument.activeElement === frame) {
+                    reveal(target, true);
+                }
+            });
+        });
     }
 
     const stopFollowing = () => { followSelection = false; };

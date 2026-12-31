@@ -2647,6 +2647,45 @@ def verify_demo_landscape(browser, origin):
     print("PASS landscape demo jump, compact sample rows, and portrait reflow")
 
 
+def verify_sticky_demo_focus(browser, origin):
+    with browser.new_page(viewport={"width": 1180, "height": 535}, reduced_motion="reduce") as page:
+        for path in DEMO_PATHS:
+            assert page.goto(origin + path).ok
+            frame = page.locator("iframe.live-demo-frame")
+            frame.scroll_into_view_if_needed()
+            demo = frame.content_frame
+            upload = demo.locator("#uploadBtn")
+            expect(upload).to_be_visible()
+            # Put the auto-height frame under the stuck header, then reverse-tab from Camera.
+            demo.locator("#startBtn").evaluate("(button) => button.focus({preventScroll: true})")
+            assert frame.evaluate("""frame => {
+                const upload = frame.contentDocument.getElementById('uploadBtn');
+                const offset = () => frame.getBoundingClientRect().top + frame.clientTop + upload.getBoundingClientRect().top;
+                window.scrollBy({top: offset() - 15, behavior: 'instant'});
+                const nav = document.querySelector('.nav-shell').getBoundingClientRect();
+                return nav.top <= 1 && offset() + upload.offsetHeight < nav.bottom;
+            }"""), path
+            if demo.locator("#videoBtn:visible").count():
+                page.keyboard.press("Shift+Tab")
+                expect(demo.locator("#videoBtn")).to_be_focused()
+                page.wait_for_function("""() => {
+                    const frame = document.querySelector('iframe.live-demo-frame');
+                    const nav = document.querySelector('.nav-shell').getBoundingClientRect();
+                    return frame.getBoundingClientRect().top + frame.clientTop +
+                        frame.contentDocument.activeElement.getBoundingClientRect().top >= nav.bottom + 3;
+                }""", timeout=5000)
+            page.keyboard.press("Shift+Tab")
+            expect(upload).to_be_focused()
+            page.wait_for_function("""() => {
+                const frame = document.querySelector('iframe.live-demo-frame');
+                const nav = document.querySelector('.nav-shell').getBoundingClientRect();
+                const rect = frame.contentDocument.querySelector('#uploadBtn').getBoundingClientRect();
+                const top = frame.getBoundingClientRect().top + frame.clientTop + rect.top;
+                return top >= nav.bottom + 3 && top + rect.height <= innerHeight;
+            }""", timeout=5000)
+    print("PASS keyboard focus in all flagship frames stays below the sticky desktop navigation")
+
+
 def verify_demo_startup_fallback(browser, origin):
     projects = (
         "/autonomous-driving-capstone.php", "/capstone-session-10.php", "/automating-port-operations.php",
@@ -3944,6 +3983,7 @@ def main():
                 verify_demo_entry(browser, origin)
                 verify_demo_touch_targets(browser, origin)
                 verify_demo_landscape(browser, origin)
+                verify_sticky_demo_focus(browser, origin)
                 page = browser.new_page(viewport={"width": 390, "height": 844}, has_touch=True)
                 try:
                     verify_demos(page, origin)
@@ -4002,6 +4042,7 @@ def main():
         verify_demo_entry(browser, origin)
         verify_demo_touch_targets(browser, origin)
         verify_demo_landscape(browser, origin)
+        verify_sticky_demo_focus(browser, origin)
         verify_demo_startup_fallback(browser, origin)
         verify_embed_delivery_recovery(browser, origin)
         verify_demos(page, origin)
