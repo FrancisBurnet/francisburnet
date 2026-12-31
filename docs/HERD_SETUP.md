@@ -76,7 +76,7 @@ Optional custom host or port:
 
 Use the loopback preview for development or verification where elevation is not available.
 
-The fallback uses Herd PHP 8.4 by default and scopes `SITE_BASE_URL` to the preview address, so canonical URLs and redirects stay on the preview while it runs. Select another installed runtime with `-PhpVersion 85` only when testing that specific version.
+The fallback uses Herd PHP 8.4 by default and scopes `SITE_BASE_URL` to its loopback address, so canonical URLs and redirects stay on the preview while it runs. The preview router serves the checked-in 404 for missing pages and assets instead of falling back to the homepage. It does not reproduce Plesk configuration or replace verification of the named HTTPS link. Select another installed runtime with `-PhpVersion 85` only when testing that specific version.
 
 ## Restore a Reviewed Preview
 

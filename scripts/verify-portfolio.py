@@ -174,8 +174,10 @@ def verify_error_recovery(page, origin):
     assert raw.status == 404 and raw.headers["content-type"].startswith("text/plain")
     assert "content-disposition" not in raw.headers
 
-    if origin == "https://francisburnet.com":
-        broken = origin + "/portfolio-smoke/unavailable-page"
+    for missing_path in ("/portfolio-smoke/unavailable-page", "/assets/demos/portfolio-smoke-missing.html"):
+        broken = origin + missing_path
+        head = page.request.head(broken, max_redirects=0)
+        assert head.status == 404 and not head.body(), (broken, head.status)
         response = page.goto(broken, wait_until="load")
         assert response.status == 404 and page.url == broken
         expect(page.locator('meta[name="robots"]')).to_have_attribute("content", "noindex, follow")
@@ -190,7 +192,7 @@ def verify_error_recovery(page, origin):
         expect(home_link).to_be_focused()
         page.get_by_role("link", name="Browse projects").press("Enter")
         expect(page).to_have_url(origin + "/projects.php")
-        print("PASS Plesk 404 status, responsive recovery links, and keyboard navigation")
+    print("PASS 404 status on missing pages and assets, responsive recovery links, and keyboard navigation")
     print("PASS unavailable artifact preview, embedded and raw error responses, and keyboard return")
 
 
