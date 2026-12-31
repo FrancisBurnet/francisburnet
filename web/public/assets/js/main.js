@@ -30,6 +30,16 @@ document.addEventListener('DOMContentLoaded', () => {
         details.hidden = false;
     });
 
+    if (typeof window.bootstrap?.Carousel?.getOrCreateInstance === 'function') {
+        document.querySelectorAll('[data-credential-carousel]').forEach((carousel) => {
+            window.bootstrap.Carousel.getOrCreateInstance(carousel);
+            carousel.setAttribute('aria-roledescription', 'carousel');
+            carousel.querySelector('.carousel-inner').setAttribute('aria-live', 'polite');
+            carousel.querySelectorAll('.carousel-item').forEach((slide) => slide.setAttribute('aria-roledescription', 'slide'));
+            carousel.querySelectorAll('[data-credential-controls]').forEach((controls) => { controls.hidden = false; });
+        });
+    }
+
     const navigation = document.querySelector('.nav-shell.sticky-top');
     if (navigation) {
         const fallback = navigation.querySelector('[data-nav-fallback]');

@@ -467,6 +467,10 @@ main[id], main section[id], .credential-thumb-card[id] {
     overflow: hidden;
 }
 
+.credential-carousel [data-credential-controls][hidden] {
+    display: none;
+}
+
 .credential-stage {
     display: grid;
     grid-template-columns: minmax(0, 1.25fr) minmax(20rem, 0.9fr);
