@@ -355,6 +355,45 @@ def verify_notebook_reader(browser, origin):
     print("PASS notebook outline and return without JavaScript, saved tables, embedded view, and keyboard table scrolling")
 
 
+def verify_capstone_artifact_link_names(browser, origin):
+    page = browser.new_page(viewport={"width": 320, "height": 844}, java_script_enabled=False)
+    try:
+        for number, screenshot in enumerate(("01 Data Load", "01 Memory Profile", "Dtype Audit Code Screenshot",
+                                             "Library Choice Code Screenshot"), start=1):
+            url = origin + f"/capstone-{number}.php"
+            assert page.goto(url).ok
+            main = page.get_by_role("main")
+            expect(main.get_by_role("link", name=re.compile(r"^(View|Download)$"))).to_have_count(0)
+            files = main.get_by_role("region", name="Data And Artifact Links")
+            expect(files.get_by_role("link", name=re.compile(r"^Download\s*: Notebook Evidence$"))).to_be_visible()
+            evidence = main.get_by_role("region", name="Screenshot Evidence")
+            view = evidence.get_by_role("link", name=re.compile(r"^View\s*: " + re.escape(screenshot) + "$"))
+            download = evidence.get_by_role("link", name=re.compile(r"^Download\s*: " + re.escape(screenshot) + "$"))
+            view_query = parse_qs(urlsplit(view.get_attribute("href")).query)
+            download_query = parse_qs(urlsplit(download.get_attribute("href")).query)
+            assert view_query["path"] == download_query["path"] and download_query["download"] == ["1"]
+            download_response = page.request.head(urljoin(url, download.get_attribute("href")))
+            assert download_response.ok and download_response.headers["content-disposition"].startswith("attachment;")
+            view.press("Enter")
+            page.get_by_role("link", name=f"Back to Capstone {number}", exact=True).press("Enter")
+            expect(page).to_have_url(url + "#screenshot-evidence")
+            expect(evidence).to_be_focused()
+            assert page.evaluate("document.documentElement.scrollWidth === 320"), number
+
+            if number == 1:
+                expect(main.get_by_role("link", name="Open full-size chart: Health category counts and income distribution (new tab)", exact=True)).to_be_visible()
+            if number == 4:
+                expect(main.get_by_role("link", name="Open full-size Count by region chart (new tab)", exact=True)).to_be_visible()
+                walkthrough = main.get_by_role("region", name="Requirement Walkthrough")
+                walkthrough.get_by_role("link", name=re.compile(r"^View\s*: Count by Region$")).press("Enter")
+                page.get_by_role("link", name="Back to Capstone 4", exact=True).press("Enter")
+                expect(page).to_have_url(url + "#requirements-walkthrough")
+                expect(walkthrough).to_be_focused()
+    finally:
+        page.close()
+    print("PASS applied capstone evidence links name their files and return keyboard focus to their sections")
+
+
 def verify_capstone_evidence_images(browser, origin):
     for number in range(1, 5):
         page = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
@@ -3436,6 +3475,7 @@ def main():
         verify_notebook_reader(browser, origin)
         verify_share_metadata(page, origin, robots)
         verify_capstone_evidence(page, origin)
+        verify_capstone_artifact_link_names(browser, origin)
         verify_capstone_evidence_images(browser, origin)
         verify_capstone_notebook_loading(browser, origin)
         verify_artifact_preview_recovery(browser, origin)
