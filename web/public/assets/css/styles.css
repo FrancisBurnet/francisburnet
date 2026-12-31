@@ -195,14 +195,6 @@ summary:focus-visible,
     width: auto;
 }
 
-.container.portfolio-home {
-    max-width: 82rem !important;
-}
-
-.portfolio-home-page {
-    background: #f4f8f9;
-}
-
 .portfolio-home a:not([class]) {
     color: #0846a0;
 }
@@ -226,32 +218,17 @@ summary:focus-visible,
     height: 3.5rem;
 }
 
-.portfolio-intro {
-    border-bottom: 1px solid #bdc9ce;
-}
-
-.portfolio-intro .lead {
-    max-width: 43rem;
-}
-
-.portfolio-kicker {
-    color: #0b3c5d;
-    font-weight: 700;
-}
-
-.portfolio-project {
-    background: #fff;
-    border: 1px solid #bdc9ce;
-    border-radius: 0.5rem;
-}
-
-.portfolio-project img {
+.home-hero-logo {
     display: block;
-    width: 100%;
+    width: min(680px, 90%);
     height: auto;
-    aspect-ratio: 2 / 1;
-    object-fit: cover;
-    border-radius: 0.45rem 0.45rem 0 0;
+    margin-inline: auto;
+    border-radius: 0.75rem;
+}
+
+.home-hero-intro {
+    max-width: 52rem;
+    margin-inline: auto;
 }
 
 .project-index a:not(.btn) {
@@ -262,7 +239,7 @@ main[id], main section[id], .credential-thumb-card[id] {
     scroll-margin-top: 5rem;
 }
 
-@media (max-width: 991.98px), (max-height: 420px) {
+@media (max-width: 991.98px), (max-height: 520px) {
     .nav-shell.sticky-top {
         position: static;
     }
@@ -792,23 +769,56 @@ main[id], main section[id], .credential-thumb-card[id] {
     outline-color: #fff;
 }
 
-.nav-shell .dropdown-menu {
-    max-height: min(65vh, 30rem);
-    overflow-y: auto;
-}
-
 .nav-shell .dropdown-item {
     white-space: normal;
+    overflow-wrap: anywhere;
+    min-block-size: 2rem;
 }
 
 .nav-shell .dropdown-item:focus-visible {
     outline-offset: -3px;
 }
 
+.dropdown-menu--grouped .dropdown-overview {
+    border-bottom: 1px solid #dbe4ee;
+    padding-block-end: 0.375rem;
+}
+
+.dropdown-group {
+    padding-block: 0.375rem;
+}
+
+.dropdown-group .dropdown-track {
+    font-weight: 700;
+}
+
+@media (min-width: 992px) {
+    #mainNav > .navbar-nav {
+        position: relative;
+    }
+
+    .nav-item--grouped {
+        position: static;
+    }
+
+    .dropdown-menu--grouped.show {
+        display: grid;
+        grid-template-columns: repeat(var(--nav-track-count), minmax(0, 1fr));
+        width: min(47rem, calc(100vw - 2rem));
+    }
+
+    .dropdown-menu--grouped .dropdown-overview {
+        grid-column: 1 / -1;
+    }
+
+    .dropdown-group + .dropdown-group {
+        border-inline-start: 1px solid #dbe4ee;
+    }
+}
+
 @media (max-width: 991.98px) {
-    .nav-shell #mainNav.show {
-        max-height: 70vh;
-        overflow-y: auto;
+    .dropdown-group + .dropdown-group {
+        border-top: 1px solid #dbe4ee;
     }
 }
 

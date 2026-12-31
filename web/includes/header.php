@@ -35,8 +35,7 @@ foreach ($stylesPathCandidates as $stylesPath) {
 $scriptName = basename((string) ($_SERVER['SCRIPT_FILENAME'] ?? $_SERVER['SCRIPT_NAME'] ?? ''));
 $scriptPath = $scriptName === 'index.php' ? '/' : '/' . $scriptName;
 $canonicalPath = $canonicalPath ?? (isset($portfolioPages[$scriptPath]) ? $scriptPath : portfolio_request_path());
-$compactHeader = $compactHeader || $canonicalPath === '/';
-if ($compactHeader && $canonicalPath !== '/') {
+if ($compactHeader) {
     $headerHeadshotPath = null;
 }
 $metadata = $portfolioPages[$canonicalPath] ?? null;
@@ -109,7 +108,7 @@ if (!headers_sent()) {
     <link href="assets/css/styles.css?v=<?php echo rawurlencode($stylesVersion); ?>" rel="stylesheet">
     <?php echo $headExtras; ?>
 </head>
-<body<?php echo $canonicalPath === '/' ? ' class="portfolio-home-page"' : ''; ?>>
+<body>
 <a class="skip-link" href="#main-content">Skip to main content</a>
 <header class="hero-shell<?php echo $compactHeader ? ' hero-shell--compact' : ''; ?>">
     <div class="container py-3 py-lg-4">
