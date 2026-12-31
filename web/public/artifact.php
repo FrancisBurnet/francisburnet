@@ -351,7 +351,8 @@ if ($mode === 'view') {
         ?>
         <p><a id="pdf-original" href="<?php echo htmlspecialchars($inlineUrl, ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noopener noreferrer">Open original PDF (new tab)</a></p>
         <noscript><p>Open the original PDF above to read it without JavaScript.</p></noscript>
-        <p id="pdf-status" class="pdf-status" role="status" aria-atomic="true"></p>
+        <p id="pdf-status" class="pdf-status" role="status" aria-atomic="true" tabindex="-1"></p>
+        <button id="pdf-retry" type="button" hidden>Retry PDF preview</button>
         <nav id="pdf-controls" aria-label="PDF pages" hidden>
             <button id="pdf-previous" type="button" aria-disabled="true">Previous page</button>
             <button id="pdf-next" type="button" aria-disabled="true">Next page</button>
@@ -367,7 +368,7 @@ if ($mode === 'view') {
         </section>
         <?php
         $renderedBody = (string) ob_get_clean();
-        $viewerScript = '<script type="module" src="/assets/js/artifact-pdf.js?v=2"></script>';
+        $viewerScript = '<script type="module" src="/assets/js/artifact-pdf.js?v=3"></script>';
     } elseif (in_array($extension, ['png', 'jpg', 'jpeg', 'webp'], true)) {
         $renderedBody = '<div class="image-frame">'
             . '<img class="artifact-image" src="' . htmlspecialchars($inlineUrl, ENT_QUOTES, 'UTF-8') . '" alt="' . htmlspecialchars($displayTitle, ENT_QUOTES, 'UTF-8') . '">'
@@ -597,6 +598,8 @@ HTML;
 
         .table-wrap:focus-visible,
         #pdf-controls button:focus-visible,
+        #pdf-retry:focus-visible,
+        .pdf-status:focus-visible,
         .pdf-page summary:focus-visible {
             outline: 3px solid #0b3c5d;
             outline-offset: -3px;
@@ -612,7 +615,8 @@ HTML;
             margin-bottom: 1rem;
         }
 
-        #pdf-controls button {
+        #pdf-controls button,
+        #pdf-retry {
             min-height: 44px;
             padding: 0.35rem 0.75rem;
             border: 1px solid #0b3c5d;
@@ -621,7 +625,8 @@ HTML;
             background: #fff;
         }
 
-        #pdf-controls button[aria-disabled="true"] {
+        #pdf-controls button[aria-disabled="true"],
+        #pdf-retry[aria-disabled="true"] {
             border-color: #8799a9;
             color: #506377;
         }

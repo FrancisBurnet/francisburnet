@@ -10,7 +10,7 @@ from urllib.parse import parse_qs, urlencode, urljoin, urlsplit
 from urllib.robotparser import RobotFileParser
 from xml.etree import ElementTree
 
-from playwright.sync_api import expect, sync_playwright
+from playwright.sync_api import Error as PlaywrightError, expect, sync_playwright
 
 
 DEMO_PATHS = (
@@ -241,14 +241,71 @@ def verify_pdf_preview(browser, origin):
             assert response.ok and response.headers["content-type"] == "application/pdf"
             assert ("content-disposition" in response.headers) == (url == download)
 
-        page.route(re.compile(r"/demo-runtime\.php\?asset=pdfjs-4-4-168$"), lambda route: route.abort())
+        runtime = re.compile(r"/demo-runtime\.php\?asset=pdfjs-4-4-168$")
+        page.route(runtime, lambda route: route.abort())
         assert page.goto(view + "&embed=1").ok
         expect(status).to_contain_text("The PDF preview could not load")
         expect(original).to_be_visible()
         expect(canvas).to_have_count(0)
+        with page.expect_response(re.compile(r"/demo-runtime\.php\?asset=pdfjs-4-4-168&retry=1$")) as response:
+            page.get_by_role("button", name="Retry PDF preview").press("Enter")
+        assert response.value.ok
+        expect(status).to_have_text("Page 1 of 4")
+        expect(status).to_be_focused()
+
+        page.unroute(runtime)
+        worker = re.compile(r"/demo-runtime\.php\?asset=pdfjs-4-4-168-worker$")
+        page.route(worker, lambda route: route.abort())
+        assert page.goto(view + "&embed=1").ok
+        expect(status).to_contain_text("The PDF preview could not load", timeout=25_000)
+        with page.expect_response(re.compile(r"/demo-runtime\.php\?asset=pdfjs-4-4-168-worker&retry=1$")) as response:
+            page.get_by_role("button", name="Retry PDF preview").press("Enter")
+        assert response.value.ok
+        expect(status).to_have_text("Page 1 of 4")
+        expect(status).to_be_focused()
     finally:
         page.close()
     print("PASS first-party PDF rendering, keyboard pagination and text, original file and outage fallback")
+
+
+def verify_pdf_preview_stall(browser, origin):
+    pdf_path = "Projects/Deep Learning Specialization/Autonomous Driving Capstone/writeup/Autonomous_Driving_Writeup.pdf"
+    raw = origin + "/artifact.php?" + urlencode({"path": pdf_path})
+    for suffix in ("", "&embed=1"):
+        page = browser.new_page(viewport={"width": 320, "height": 844})
+        held = []
+        try:
+            page.route(raw, lambda route: held.append(route) if not held else route.continue_())
+            page.add_init_script("""(() => {
+                const schedule = window.setTimeout;
+                window.setTimeout = (fn, delay, ...args) =>
+                    schedule(fn, delay === 20000 ? 2500 : delay, ...args);
+            })()""")
+            with page.expect_event("requestfailed", lambda request: request.url == raw, timeout=12_000) as aborted:
+                assert page.goto(raw + "&mode=view" + suffix).ok
+                expect(page.get_by_role("status")).to_have_text("Loading PDF preview...")
+            assert aborted.value.url == raw and len(held) == 1
+            status = page.get_by_role("status")
+            expect(status).to_contain_text("The PDF preview took too long to load")
+            expect(page.get_by_role("link", name="Open original PDF (new tab)")).to_be_visible()
+            retry = page.get_by_role("button", name="Retry PDF preview")
+            with page.expect_response(raw) as response:
+                retry.press("Enter")
+            assert response.value.ok
+            expect(status).to_have_text("Page 1 of 4")
+            expect(status).to_be_focused()
+            expect(retry).to_be_hidden()
+            page.get_by_role("button", name="Next page").press("Enter")
+            expect(status).to_have_text("Page 2 of 4")
+            assert page.evaluate("document.documentElement.scrollWidth === 320")
+        finally:
+            for route in held:
+                try:
+                    route.abort()
+                except PlaywrightError:
+                    pass  # The browser may have already discarded this interception.
+            page.close()
+    print("PASS standalone and embedded PDF timeouts cancel the stalled request and recover by keyboard")
 
 
 def verify_pdf_preview_resize(browser, origin):
@@ -3562,6 +3619,7 @@ def main():
         verify_index_boundaries(page, origin, robots)
         verify_error_recovery(page, origin)
         verify_pdf_preview(browser, origin)
+        verify_pdf_preview_stall(browser, origin)
         verify_pdf_preview_resize(browser, origin)
         verify_notebook_reader(browser, origin)
         verify_share_metadata(page, origin, robots)
