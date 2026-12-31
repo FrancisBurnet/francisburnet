@@ -161,6 +161,11 @@
             object-fit: cover;
         }
 
+        #viewer video {
+            aspect-ratio: 1;
+            object-position: center;
+        }
+
         #label-container {
             display: grid;
             gap: 0.55rem;
@@ -391,6 +396,7 @@ function initializeDemo() {
     let cameraRequest = null;
     let isRunning = false;
     let loopBusy = false;
+    const cameraInput = document.createElement('canvas');
     const videoScheduler = createDemoVideoScheduler();
     const params = new URLSearchParams(window.location.search);
     if (window.parent !== window && params.get('view') === 'embed') {
@@ -439,6 +445,17 @@ function initializeDemo() {
         if (modelEngine === 'tm') return model.predict(element);
 
         const { imageSize, labels, outputOrder = labels, preprocessing } = modelMetadata;
+        if (element instanceof HTMLVideoElement) {
+            // Match the square preview and Teachable Machine's existing camera crop.
+            const { videoWidth, videoHeight } = element;
+            const side = Math.min(videoWidth, videoHeight);
+            const [height, width] = imageSize;
+            if (cameraInput.width !== width) cameraInput.width = width;
+            if (cameraInput.height !== height) cameraInput.height = height;
+            cameraInput.getContext('2d').drawImage(element,
+                (videoWidth - side) / 2, (videoHeight - side) / 2, side, side, 0, 0, width, height);
+            element = cameraInput;
+        }
         const probabilities = tf.tidy(() => {
             const pixels = tf.browser.fromPixels(element).resizeBilinear(imageSize).toFloat();
             // MobileNetV2 uses normalized RGB; the original ResNet50 export uses ImageNet-centered BGR.
@@ -522,7 +539,11 @@ function initializeDemo() {
         prediction.forEach((item, index) => {
             const label = document.createElement('strong');
             label.textContent = formatLabel(item.className);
-            labelContainer.children[index].replaceChildren(label, document.createElement('br'), (item.probability * 100).toFixed(1) + '% confidence');
+            const percentage = item.probability * 100;
+            const score = percentage > 0 && percentage < 0.1
+                ? 'Less than 0.1% confidence'
+                : percentage.toFixed(1) + '% confidence';
+            labelContainer.children[index].replaceChildren(label, document.createElement('br'), score);
         });
     }
 
