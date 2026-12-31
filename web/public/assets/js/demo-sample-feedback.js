@@ -5,10 +5,12 @@ function createDemoSampleFeedback(grid, status) {
     const samples = document.getElementById('demo-samples');
     const sampleJump = document.getElementById('sampleJump');
     const results = document.getElementById('demo-predictions');
+    const uploadJump = document.getElementById('uploadResultsJump');
     const back = document.getElementById('backToSample');
     const frame = window.frameElement;
     const host = frame?.ownerDocument.defaultView ?? window;
     let selected = null;
+    let uploadControl = null;
     let followSelection = false;
     let revealRequest;
 
@@ -68,28 +70,44 @@ function createDemoSampleFeedback(grid, status) {
         stopFollowing();
         target.focus({ preventScroll: true });
         reveal(visibleTarget);
+        // Embedded browsers can finish their own focus scroll after the handler ends.
+        requestAnimationFrame(() => {
+            if (document.activeElement === target) reveal(visibleTarget);
+        });
     }
 
     sampleJump.addEventListener('click', () => jump(samples, samples.querySelector('h2')));
-    details.addEventListener('click', () => jump(results));
+    const jumpToResults = () => jump(results);
+    details.addEventListener('click', jumpToResults);
+    uploadJump.addEventListener('click', jumpToResults);
     back.addEventListener('click', () => {
-        if (selected) jump(selected);
+        const origin = selected ?? uploadControl;
+        if (origin) jump(origin);
     });
 
-    return (sourceUrl) => {
+    function select(sourceUrl, input = null) {
         selected = null;
+        uploadControl = input;
         for (const button of grid.querySelectorAll('.sample-card')) {
             const active = button.dataset.src === sourceUrl;
             button.classList.toggle('active', active);
             button.setAttribute('aria-pressed', String(active));
             if (active) selected = button;
         }
-        feedback.hidden = back.hidden = !selected;
+        feedback.hidden = !selected;
+        uploadJump.hidden = !uploadControl;
+        back.hidden = !selected && !uploadControl;
+        back.textContent = uploadControl ? 'Back to upload control' : 'Back to selected sample';
         followSelection = Boolean(selected);
         if (selected) {
             selected.after(feedback);
             syncStatus();
         }
+    }
+
+    return {
+        selectSample: select,
+        selectUpload: (input) => select('', input),
     };
 }
 

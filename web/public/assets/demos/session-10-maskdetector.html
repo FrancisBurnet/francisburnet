@@ -288,6 +288,7 @@
         <button class="demo-jump" type="button" data-cancel-model hidden>Cancel model load</button>
         <div id="status" class="status" role="status" aria-atomic="true" tabindex="-1">Choose a sample, upload an image, or start the camera.</div>
 
+        <button class="demo-jump" id="uploadResultsJump" type="button" aria-controls="demo-predictions" hidden>View upload results</button>
         <div class="stage">
             <div class="viewer-panel">
                 <div class="panel-title">Preview</div>
@@ -316,7 +317,7 @@
 <script src="../js/demo-camera.js?v=3"></script>
 <script src="../js/demo-input.js?v=3"></script>
 <script src="../js/demo-runtime.js?v=2"></script>
-<script src="../js/demo-sample-feedback.js?v=2"></script>
+<script src="../js/demo-sample-feedback.js?v=3"></script>
 <script src="../js/demo-model-cache.js?v=2"></script>
 <script src="../js/demo-startup.js?v=1"></script>
 <script>
@@ -409,7 +410,7 @@ function initializeDemo() {
     const uploadBtn = document.getElementById('uploadBtn');
     const imageInput = document.getElementById('imageInput');
     const statusEl = document.getElementById('status');
-    const setActiveSample = createDemoSampleFeedback(sampleGrid, statusEl);
+    const { selectSample: setActiveSample, selectUpload } = createDemoSampleFeedback(sampleGrid, statusEl);
     const labelContainer = document.getElementById('label-container');
 
     function formatLabel(label) {
@@ -544,7 +545,8 @@ function initializeDemo() {
 
     async function predictStillImage(src, alt, selectedSample, statusMessage, errorPrefix) {
         stopWebcam();
-        setActiveSample(selectedSample);
+        if (selectedSample) setActiveSample(selectedSample);
+        else selectUpload(uploadBtn);
         clearViewer();
 
         const image = new Image();

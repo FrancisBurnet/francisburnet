@@ -393,6 +393,7 @@
         <div id="status" class="status" role="status" aria-atomic="true" tabindex="-1">Choose a sample, upload a file, or use the camera.</div>
         <div class="disclosure"><strong>Inference note:</strong> this demo uses only the pixels from the selected sample, uploaded image, or live frame. The neutral sample IDs are not passed into the model.</div>
 
+        <button class="demo-jump" id="uploadResultsJump" type="button" aria-controls="demo-predictions" hidden>View upload results</button>
         <div class="stage">
             <div class="viewer-panel">
                 <div class="panel-title">Preview</div>
@@ -432,7 +433,7 @@
 <script src="../js/demo-camera.js?v=3"></script>
 <script src="../js/demo-input.js?v=3"></script>
 <script src="../js/demo-runtime.js?v=2"></script>
-<script src="../js/demo-sample-feedback.js?v=2"></script>
+<script src="../js/demo-sample-feedback.js?v=3"></script>
 <script src="../js/demo-model-cache.js?v=2"></script>
 <script src="../js/demo-startup.js?v=1"></script>
 <script>
@@ -478,7 +479,7 @@ function initializeDemo() {
     const imageInput = document.getElementById('imageInput');
     const videoInput = document.getElementById('videoInput');
     const statusEl = document.getElementById('status');
-    const setActiveSample = createDemoSampleFeedback(sampleGrid, statusEl);
+    const { selectSample: setActiveSample, selectUpload } = createDemoSampleFeedback(sampleGrid, statusEl);
     const laneStatusEl = document.getElementById('laneStatus');
     const predictionListEl = document.getElementById('predictionList');
 
@@ -652,7 +653,8 @@ function initializeDemo() {
 
     async function predictStillImage(src, alt, selectedSample, statusMessage, errorPrefix) {
         stopLiveInput();
-        setActiveSample(selectedSample);
+        if (selectedSample) setActiveSample(selectedSample);
+        else selectUpload(uploadBtn);
         clearViewer();
 
         const image = new Image();
@@ -792,7 +794,7 @@ function initializeDemo() {
         }
 
         stopLiveInput();
-        setActiveSample('');
+        selectUpload(videoBtn);
         clearViewer();
 
         const video = document.createElement('video');
@@ -881,6 +883,7 @@ function initializeDemo() {
         stopLiveInput();
         ensureModelLoaded.cancel();
         clearViewer();
+        if (wasVideoUpload) setActiveSample('');
         (wasVideoUpload ? videoBtn : startBtn).focus();
         statusEl.textContent = 'Live input stopped. Choose a built-in sample, upload an image, upload a video, or restart the webcam.';
         renderWaiting('Waiting for a sample, upload, or live frame.');
