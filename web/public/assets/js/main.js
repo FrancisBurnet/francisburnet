@@ -33,9 +33,19 @@ document.addEventListener('DOMContentLoaded', () => {
     if (typeof window.bootstrap?.Carousel?.getOrCreateInstance === 'function') {
         document.querySelectorAll('[data-credential-carousel]').forEach((carousel) => {
             window.bootstrap.Carousel.getOrCreateInstance(carousel);
+            const slides = carousel.querySelectorAll('.carousel-item');
             carousel.setAttribute('aria-roledescription', 'carousel');
             carousel.querySelector('.carousel-inner').setAttribute('aria-live', 'polite');
-            carousel.querySelectorAll('.carousel-item').forEach((slide) => slide.setAttribute('aria-roledescription', 'slide'));
+            slides.forEach((slide) => slide.setAttribute('aria-roledescription', 'slide'));
+            let focusedSlide;
+            carousel.addEventListener('slide.bs.carousel', ({ from }) => {
+                focusedSlide = slides[from]?.contains(document.activeElement) ? slides[from] : null;
+            });
+            carousel.addEventListener('slid.bs.carousel', ({ relatedTarget }) => {
+                const stillLeavingSlide = focusedSlide?.contains(document.activeElement) || document.activeElement === document.body;
+                if (focusedSlide && stillLeavingSlide) relatedTarget.querySelector('h3[tabindex="-1"]')?.focus();
+                focusedSlide = null;
+            });
             carousel.querySelectorAll('[data-credential-controls]').forEach((controls) => { controls.hidden = false; });
         });
     }
