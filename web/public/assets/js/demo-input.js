@@ -137,10 +137,28 @@ function waitForDemoLoad(work, signal) {
     });
 }
 
-function loadDemoImage(image, src) {
+function loadDemoImage(image, src, file) {
     return new Promise((resolve, reject) => {
-        image.onload = resolve;
-        image.onerror = () => reject(new Error('The image could not be decoded. Try a JPEG or PNG.'));
+        function finish(error) {
+            clearTimeout(deadline);
+            image.onload = null;
+            image.onerror = null;
+            if (error) reject(error);
+            else resolve();
+        }
+
+        const deadline = setTimeout(() => {
+            finish(new Error(file ? 'The image took too long to decode. Try a smaller JPEG or PNG.'
+                : 'The sample image took too long to load. Try the sample again or upload an image.'));
+            image.removeAttribute('src');
+        }, 15_000);
+        image.onload = () => finish();
+        image.onerror = () => {
+            const heif = file && (/\.(heic|heif)$/i.test(file.name) || /^image\/(heic|heif)(-sequence)?$/i.test(file.type));
+            const guidance = heif ? ' Your browser could not open this HEIC or HEIF photo. Export it as JPEG or PNG and try again.'
+                : file ? ' Try a JPEG or PNG.' : ' Try the sample again or upload an image.';
+            finish(new Error('The image could not be decoded.' + guidance));
+        };
         image.src = src;
     });
 }

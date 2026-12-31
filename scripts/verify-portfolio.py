@@ -1805,6 +1805,73 @@ def verify_video_inference_pacing(browser, origin):
             page.close()
 
 
+def verify_still_image_recovery(browser, origin):
+    for path in DEMO_PATHS:
+        page = browser.new_page(viewport={"width": 320, "height": 844}, has_touch=True)
+        held = []
+        try:
+            page.add_init_script("""(() => {
+                const schedule = window.setTimeout;
+                window.setTimeout = (fn, delay, ...args) => schedule(fn, delay === 15000 ? 1800 : delay, ...args);
+            })()""")
+            requests = []
+            page.on("request", lambda r: requests.append((r.method, r.url)))
+            assert page.goto(origin + path).ok
+            frame = page.locator("iframe.live-demo-frame")
+            demo = frame.content_frame
+            upload = demo.locator("#uploadBtn")
+            status = demo.get_by_role("status")
+            predictions = demo.locator("#predictionList, #label-container")
+            with page.expect_file_chooser() as pending:
+                upload.press("Enter")
+            pending.value.set_files({"name": "synthetic.heic", "mimeType": "image/heic",
+                                     "buffer": b"\x00\x00\x00\x18ftypheic\x00\x00\x00\x00mif1heic"})
+            expect(status).to_contain_text("Export it as JPEG or PNG and try again.")
+            expect(upload).to_be_focused()
+            expect(predictions).not_to_contain_text("% confidence")
+            check_upload_results_navigation(page, demo, upload)
+
+            sample = demo.locator(".sample-card").first
+            source = urljoin(origin + "/", sample.get_attribute("data-src"))
+            def hold_once(route):
+                if held:
+                    route.continue_()
+                else:
+                    held.append(route)
+            page.route(source, hold_once)
+            with page.expect_event("requestfailed", lambda request: request.url == source, timeout=10_000):
+                sample.press("Enter")
+                expect(status).to_contain_text("Preparing")
+            expect(status).to_contain_text("The sample image took too long to load.")
+            expect(demo.locator("#sampleFeedback .sample-feedback-message")).to_contain_text("Try the sample again")
+            expect(sample).to_be_focused()
+            assert not any("/demo-runtime.php" in url or "/assets/models/" in url for _, url in requests), requests
+
+            with page.expect_response(source) as recovered:
+                sample.press("Enter")
+            assert recovered.value.ok
+            expect(status).to_have_text(RESULT, timeout=60_000)
+            expect(demo.locator("#viewer img")).to_be_visible()
+            sample_bytes = page.request.get(source)
+            assert sample_bytes.ok
+            with page.expect_file_chooser() as pending:
+                upload.press("Enter")
+            pending.value.set_files({"name": "retry.jpg", "mimeType": sample_bytes.headers["content-type"],
+                                     "buffer": sample_bytes.body()})
+            expect(status).to_contain_text("uploaded")
+            expect(status).to_have_text(RESULT)
+            expect(upload).to_be_focused()
+            assert all(method in {"GET", "HEAD"} for method, _ in requests), requests
+            print(f"PASS {path}: unsupported photo guidance, stalled sample cancellation, keyboard retry, and local upload")
+        finally:
+            for route in held:
+                try:
+                    route.abort()
+                except PlaywrightError:
+                    pass  # The browser may have already discarded this interception.
+            page.close()
+
+
 def verify_large_image_uploads(browser, origin):
     make_image = """([width, height]) => {
         const canvas = document.createElement('canvas');
@@ -3729,6 +3796,7 @@ def main():
         if args.media:
             verify_corrupt_model_recovery(browser, origin)
             verify_camera_startup_recovery(browser, origin)
+            verify_still_image_recovery(browser, origin)
             verify_large_image_uploads(browser, origin)
             verify_model_load_cancellation(browser, origin)
             verify_model_offline_recovery(browser, origin)

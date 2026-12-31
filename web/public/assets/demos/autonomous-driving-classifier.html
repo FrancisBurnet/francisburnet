@@ -424,7 +424,7 @@
 </main>
 
 <script src="../js/demo-camera.js?v=5"></script>
-<script src="../js/demo-input.js?v=10"></script>
+<script src="../js/demo-input.js?v=11"></script>
 <script src="../js/demo-runtime.js?v=2"></script>
 <script src="../js/demo-sample-feedback.js?v=3"></script>
 <script src="../js/demo-startup.js?v=2"></script>
@@ -758,7 +758,7 @@ function initializeDemo() {
         if (isRunning && activeElement === videoElement && !videoElement.paused) scheduleVideoPrediction(videoElement);
     }
 
-    async function predictStillImage(src, alt, selectedSample, statusMessage, errorPrefix) {
+    async function predictStillImage(src, alt, selectedSample, statusMessage, errorPrefix, file) {
         stopLiveInput();
         if (selectedSample) setActiveSample(selectedSample);
         else selectUpload(uploadBtn);
@@ -770,7 +770,7 @@ function initializeDemo() {
         renderWaiting('Waiting for a prediction.');
         statusEl.textContent = 'Preparing ' + alt + '...';
         try {
-            await loadDemoImage(image, src);
+            await loadDemoImage(image, src, file);
             if (activeElement !== image) return;
             viewer.appendChild(image);
         } catch (error) {
@@ -799,7 +799,7 @@ function initializeDemo() {
         if (!file) return;
         const objectUrl = URL.createObjectURL(file);
         try {
-            await predictStillImage(objectUrl, 'Uploaded vehicle image', '', 'Prediction complete for the uploaded image.', 'Could not run uploaded image inference');
+            await predictStillImage(objectUrl, 'Uploaded vehicle image', '', 'Prediction complete for the uploaded image.', 'Could not run uploaded image inference', file);
         } finally {
             URL.revokeObjectURL(objectUrl);
         }
