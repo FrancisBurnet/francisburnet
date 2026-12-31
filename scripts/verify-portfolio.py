@@ -1707,7 +1707,7 @@ def verify_first_party_fonts(browser, origin):
         compact_serif = page.request.get(origin + "/assets/css/" + files[1])
         assert compact_serif.ok and len(compact_serif.body()) < 85_000
         for subset in ("cyrillic-ext", "cyrillic", "greek", "vietnamese", "latin-ext"):
-            font = page.request.head(origin + f"/assets/css/serif-4-v15-w400-600-{subset}.woff2")
+            font = page.request.get(origin + f"/assets/css/serif-4-v15-w400-600-{subset}.woff2")
             assert font.ok and font.headers["content-type"].split(";")[0] == "font/woff2", subset
 
         page.route("**/assets/css/*.woff2", lambda route: route.abort())
