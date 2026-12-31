@@ -376,48 +376,66 @@ if ($mode === 'view') {
         $handle = fopen($targetPath, 'rb');
         $rows = [];
         $headers = [];
+        $rowLimit = 40;
         if ($handle !== false) {
+            // Skip an optional UTF-8 BOM before CSV parsing, including before a quoted heading.
+            if (fread($handle, 3) !== "\xEF\xBB\xBF") {
+                rewind($handle);
+            }
             $headers = fgetcsv($handle, 0, ',', '"', '') ?: [];
-            $rowLimit = 40;
-            $rowCount = 0;
-            while (($row = fgetcsv($handle, 0, ',', '"', '')) !== false && $rowCount < $rowLimit) {
+            while (count($rows) < $rowLimit && ($row = fgetcsv($handle, 0, ',', '"', '')) !== false) {
                 $rows[] = $row;
-                $rowCount++;
             }
             fclose($handle);
         }
+        $columnCount = count($headers);
+        foreach ($rows as $row) {
+            $columnCount = max($columnCount, count($row));
+        }
+        $headers = array_pad($headers, $columnCount, '');
+        foreach ($headers as $i => &$header) {
+            if (trim((string) $header) === '') {
+                $header = 'Column ' . ($i + 1);
+            }
+        }
+        unset($header);
 
         ob_start();
         ?>
+        <?php if ($columnCount === 0): ?>
+        <p>No CSV data is available to preview.</p>
+        <?php else: ?>
         <div class="table-wrap" role="region" aria-label="CSV data" tabindex="0">
-            <table>
-                <caption>CSV preview (up to 40 data rows)</caption>
+            <table<?php if ($columnCount > 2): ?> style="min-width: <?php echo $columnCount * 7; ?>rem"<?php endif; ?>>
+                <caption>CSV preview (up to <?php echo $rowLimit; ?> data rows)</caption>
                 <thead>
                     <tr>
                         <?php foreach ($headers as $header): ?>
-                            <th scope="col"><?php echo htmlspecialchars((string) $header, ENT_QUOTES, 'UTF-8'); ?></th>
+                            <th scope="col"><?php echo htmlspecialchars((string) $header, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?></th>
                         <?php endforeach; ?>
                     </tr>
                 </thead>
                 <tbody>
                     <?php foreach ($rows as $row): ?>
                         <tr>
-                            <?php foreach ($row as $value): ?>
-                                <td><?php echo htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8'); ?></td>
+                            <?php foreach (array_pad($row, $columnCount, '') as $value): ?>
+                                <td><?php echo htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?></td>
                             <?php endforeach; ?>
                         </tr>
                     <?php endforeach; ?>
                 </tbody>
             </table>
         </div>
+        <?php endif; ?>
         <?php
         $renderedBody = (string) ob_get_clean();
         $viewerScript = <<<'HTML'
     <script>
         const csvPreview = document.querySelector('.table-wrap');
-        csvPreview.addEventListener('keydown', (event) => {
+        csvPreview?.addEventListener('keydown', (event) => {
             if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-            if (csvPreview.scrollWidth <= csvPreview.clientWidth) return;
+            if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+                csvPreview.scrollWidth <= csvPreview.clientWidth) return;
             event.preventDefault();
             csvPreview.scrollBy({ left: event.key === 'ArrowRight' ? 80 : -80 });
         });
@@ -553,10 +571,10 @@ HTML;
             color: #0b3c5d;
         }
 
-        table {
+        .table-wrap table {
             width: 100%;
             border-collapse: collapse;
-            min-width: 700px;
+            table-layout: fixed;
         }
 
         th,

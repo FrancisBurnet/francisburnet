@@ -1948,6 +1948,51 @@ def verify_project_banners(page, origin):
     print("PASS project banners: mobile WebP selection, visible copy, and page reflow")
 
 
+def verify_csv_preview_reflow(browser, origin):
+    page = browser.new_page(viewport={"width": 320, "height": 720})
+    try:
+        for path, columns, wide in (
+            (
+                "Projects/Deep Learning Specialization/Autonomous Driving Capstone/outputs/tables/4a_events_by_year.csv",
+                ["event_year_from_date", "event_count"], False,
+            ),
+            (
+                "Incremental Capstones/Machine Learning Using Python/Capstone Session 8/ratings.csv",
+                ["userId", "movieId", "rating", "timestamp"], True,
+            ),
+            (
+                "Incremental Capstones/Applied Data Science with Python/Capstone 1/NSMES1988.csv",
+                ["Column 1", "visits", "nvisits"], True,
+            ),
+        ):
+            for embed in (False, True):
+                address = origin + "/artifact.php?" + urlencode({"path": path, "mode": "view", "embed": int(embed)})
+                response = page.goto(address)
+                assert response.ok and "noindex" in response.headers["x-robots-tag"]
+                region = page.get_by_role("region", name="CSV data")
+                table = region.get_by_role("table", name=re.compile(r"^CSV preview"))
+                headers = table.get_by_role("columnheader").all_text_contents()
+                assert headers[:len(columns)] == columns and all(name.strip() for name in headers), path
+                row = table.locator("tbody tr").first
+                expect(row.get_by_role("cell")).to_have_count(len(headers))
+                assert table.locator("tbody tr").count() <= 40
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), path
+                assert region.evaluate("el => el.scrollWidth > el.clientWidth") == wide, path
+                if wide:
+                    region.focus()
+                    expect(region).to_be_focused()
+                    assert region.evaluate("""el => el.dispatchEvent(new KeyboardEvent('keydown', {
+                        key: 'ArrowRight', ctrlKey: true, bubbles: true, cancelable: true
+                    }))""")
+                    region.press("ArrowRight")
+                    assert region.evaluate("el => el.scrollLeft") > 0
+                    region.press("ArrowLeft")
+                    assert region.evaluate("el => el.scrollLeft") == 0
+    finally:
+        page.close()
+    print("PASS small CSV reflow, named headers, bounded rows, and keyboard scrolling in page and embed")
+
+
 def verify_datasets_and_profile(page, origin):
     page.set_viewport_size({"width": 320, "height": 844})
     assert page.goto(origin + "/#datasets", wait_until="load").ok
@@ -2535,6 +2580,7 @@ def main():
         verify_case_studies(page, origin)
         verify_vessel_baseline_predictions(browser, origin)
         verify_project_banners(page, origin)
+        verify_csv_preview_reflow(browser, origin)
         verify_datasets_and_profile(page, origin)
         verify_certificates(page, origin)
         verify_certificate_fallback(browser, origin)
