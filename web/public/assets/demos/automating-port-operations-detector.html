@@ -437,7 +437,7 @@
 <script src="../js/demo-input.js?v=7"></script>
 <script src="../js/demo-runtime.js?v=2"></script>
 <script src="../js/demo-sample-feedback.js?v=3"></script>
-<script src="../js/demo-model-cache.js?v=3"></script>
+<script src="../js/demo-model-cache.js?v=4"></script>
 <script src="../js/demo-startup.js?v=2"></script>
 <script>
 function initializeDemo() {
@@ -568,6 +568,7 @@ function initializeDemo() {
         notifyParentHeight();
     }
 
+    let reloadModelWeights = false;
     const ensureModelLoaded = retryableDemoLoader(async (signal, reportBytes) => {
         renderWaiting('Loading the published vessel model...');
 
@@ -580,8 +581,17 @@ function initializeDemo() {
         }
 
         const metadata = await metadataResponse.json();
-        const weights = cachedDemoWeights(modelBaseUrl, modelRevision, signal, reportBytes);
-        const loaded = await tf.loadLayersModel(modelUrl, weights.options);
+        const weights = cachedDemoWeights(modelBaseUrl, modelRevision, signal, reportBytes, reloadModelWeights);
+        let loaded;
+        try {
+            loaded = await tf.loadLayersModel(modelUrl, weights.options);
+        } catch (error) {
+            if (!signal.aborted) {
+                reloadModelWeights = true;
+                await weights.discardFailedLoad();
+            }
+            throw error;
+        }
         if (signal.aborted) {
             loaded.dispose();
             throw signal.reason;

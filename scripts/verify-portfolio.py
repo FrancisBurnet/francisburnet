@@ -1216,6 +1216,81 @@ def verify_demo_recovery(browser, origin):
             ctx.close()
 
 
+def verify_corrupt_model_recovery(browser, origin, require_cache_across_navigation=True):
+    for path, name in (
+        ("autonomous-driving-classifier.html", "model.onnx"),
+        ("automating-port-operations-detector.html", "group1-shard1of1.bin"),
+        ("session-10-maskdetector.html?engine=optimized", "group1-shard1of1.bin"),
+    ):
+        page = browser.new_page(viewport={"width": 390, "height": 844})
+        try:
+            requests = []
+            asset = re.compile(r"/assets/models/[^/?]+/" + re.escape(name) + r"\?v=")
+            assert page.goto(origin + "/assets/demos/" + path).ok
+            assert page.evaluate("Boolean(window.caches)"), "This test requires browser Cache Storage"
+            page.evaluate("""async () => {
+                const cache = await caches.open('portfolio-test-unrelated');
+                await cache.put('/unrelated-cache-fixture', new Response('unrelated'));
+                const originalFetch = window.fetch;
+                window.modelFetchOptions = [];
+                window.fetch = (input, options) => {
+                    window.modelFetchOptions.push([String(input), options?.cache]);
+                    return originalFetch.call(window, input, options);
+                };
+            }""")
+
+            def corrupt_first(route):
+                requests.append(route.request.url)
+                if len(requests) == 1:
+                    route.fulfill(status=200, content_type="application/octet-stream", body=b"short invalid model")
+                else:
+                    route.continue_()
+
+            page.route(asset, corrupt_first)
+            status = page.get_by_role("status")
+            sample = page.locator(".sample-card").first
+            sample.press("Enter")
+            expect(status).to_contain_text("Choose the input again to retry", timeout=60_000)
+            damaged_url = requests[0]
+            assert not page.evaluate("async url => Boolean(await caches.match(url))", damaged_url), path
+            sample.press("Enter")
+            expect(status).to_have_text(RESULT, timeout=60_000)
+            assert requests.count(damaged_url) == 2, (path, requests)
+            assert page.evaluate("url => modelFetchOptions.some(([name, cache]) => new URL(name, location.href).href === url && cache === 'reload')", damaged_url), path
+            page.wait_for_function("async url => Boolean(await caches.match(url))", arg=damaged_url)
+            assert page.evaluate("async () => (await (await caches.match('/unrelated-cache-fixture')).text()) === 'unrelated'")
+            if not require_cache_across_navigation:
+                continue
+            previous_requests = len(requests)
+            assert page.reload().ok
+            sample.press("Enter")
+            expect(status).to_have_text(RESULT, timeout=60_000)
+            assert len(requests) == previous_requests, (path, requests)
+
+            await_bad_cache = """async url => {
+                const cache = (await Promise.all((await caches.keys()).map(name => caches.open(name))))
+                for (const storage of cache) {
+                    if (!await storage.match(url)) continue;
+                    await storage.put(url, new Response('short invalid model'));
+                    return true;
+                }
+                return false;
+            }"""
+            assert page.evaluate(await_bad_cache, damaged_url), path
+            assert page.reload().ok
+            sample.press("Enter")
+            expect(status).to_contain_text("Choose the input again to retry", timeout=60_000)
+            assert requests.count(damaged_url) == 2
+            assert not page.evaluate("async url => Boolean(await caches.match(url))", damaged_url), path
+            sample.press("Enter")
+            expect(status).to_have_text(RESULT, timeout=60_000)
+            assert requests.count(damaged_url) == 3, (path, requests)
+        finally:
+            page.close()
+    print("PASS malformed model responses recover on retry and unrelated cache entries survive" +
+          (", including healthy and damaged caches across navigation" if require_cache_across_navigation else ""))
+
+
 def verify_model_load_cancellation(browser, origin):
     paths = (
         ("autonomous-driving-classifier.html", r"/assets/models/[^/]+/model\.onnx\?"),
@@ -3200,6 +3275,7 @@ def main():
             verify_driving_input_switch(page, origin)
             verify_mask_comparison(page, origin)
         if args.media:
+            verify_corrupt_model_recovery(browser, origin)
             verify_camera_startup_recovery(browser, origin)
             verify_large_image_uploads(browser, origin)
             verify_model_load_cancellation(browser, origin)
