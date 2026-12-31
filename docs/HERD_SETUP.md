@@ -99,6 +99,8 @@ The ResNet50 browser descriptor and label metadata must match the published weig
 
 The December 31, 2026 clean-worktree check at `d098f43` restored and reverified all 51 public fixtures, hydrated the one tracked image, and passed the loopback smoke check, notebook parser tests, and full Chromium comparison and media suite on Herd PHP 8.4.27. The tracked vessel heatmap depicts the earlier notebook run, so the clean preview correctly showed the fallback rather than the text transcription of the newer published heatmap. The relocated checkout was not edited by the verification, and the named HTTPS site still requires an elevated Herd link.
 
+A second isolated worktree at `53f416a` restored all 51 fixtures again and hydrated the same tracked image. On Herd PHP 8.4.27, the loopback verifier passed all 29 URLs, preview noindex, and the local 404. Focused Chrome checks passed share metadata, sample predictions, responsive thumbnails, keyboard bypass and sticky focus, 200% text, PDF text navigation and retry, camera startup and interruption, and all 11 interactive axe states. The notebook parser tests passed separately. This was a focused rerun, not the full media and comparison suite from the earlier clean-worktree check. The temporary worktree was removed; the relocated checkout's unrelated work was preserved. `francisburnet.test` still requires Windows elevation.
+
 ## Deployability Rule
 
 Keep all site code, scripts, content, data copies, assets, and deployment notes inside the `FrancisBurnetCom` folder.
