@@ -1674,7 +1674,7 @@ def verify_embed_delivery_recovery(browser, origin):
             }[outage]
             expect(status).to_contain_text(failure, timeout=10_000)
             expect(iframe).to_be_hidden()
-            assert not iframe.get_attribute("src")
+            expect(scope.locator("iframe.live-demo-frame[src]")).to_have_count(0)
             for route in held:
                 route.abort()
             standalone = scope.get_by_role("link", name=re.compile("standalone"))
@@ -1691,7 +1691,7 @@ def verify_embed_delivery_recovery(browser, origin):
             if comparison:
                 scope.locator("summary").press("Enter")
                 expect(iframe).to_be_hidden()
-                assert not iframe.get_attribute("src")
+                expect(scope.locator("iframe.live-demo-frame[src]")).to_have_count(0)
                 expect(status).to_be_empty()
                 scope.locator("summary").press("Enter")
                 expect(iframe.content_frame.locator("#uploadBtn")).to_be_visible()
