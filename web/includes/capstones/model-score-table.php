@@ -17,6 +17,7 @@ $comparison = match ($capstoneProject['key']) {
         'rows' => 'model_results',
         'columns' => ['accuracy' => ['Accuracy', 2, true], 'f1_score' => ['F1', 3]],
         'rank' => 'f1_score',
+        'tie' => 'accuracy',
         'descending' => true,
         'file' => 'session_6_model_metrics.csv',
     ],
@@ -27,6 +28,15 @@ $comparison = match ($capstoneProject['key']) {
         'columns' => ['rmse' => ['Mean RMSE', 3], 'best_score' => ['Lowest-fold RMSE', 3]],
         'rank' => 'rmse',
         'file' => 'session_8_model_cv_results.csv',
+    ],
+    'capstone-session-10' => [
+        'caption' => 'Face mask detection: course test scores',
+        'context' => 'Both models used the same generated course test split. These scores compare the original course runs, not the exported browser models or the separate Teachable Machine demo.',
+        'rows' => 'model_results',
+        'columns' => ['test_accuracy' => ['Test accuracy', 2, true], 'test_loss' => ['Test loss', 4]],
+        'rank' => 'test_accuracy',
+        'descending' => true,
+        'file' => 'session_10_model_comparison.csv',
     ],
     default => null,
 };
@@ -52,9 +62,10 @@ if ($scoreRows === []) {
 }
 
 $rankMetric = $comparison['rank'];
+$tieMetric = $comparison['tie'] ?? $rankMetric;
 usort($scoreRows, static fn(array $a, array $b): int => empty($comparison['descending'])
     ? $a[$rankMetric] <=> $b[$rankMetric]
-    : (($b[$rankMetric] <=> $a[$rankMetric]) ?: ($b['accuracy'] <=> $a['accuracy'])));
+    : (($b[$rankMetric] <=> $a[$rankMetric]) ?: ($b[$tieMetric] <=> $a[$tieMetric])));
 $metricsFile = $capstoneRoot . '/outputs/' . $comparison['file'];
 $escapeScore = static fn(string $text): string => htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
 ?>

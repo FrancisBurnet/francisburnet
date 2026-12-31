@@ -231,6 +231,8 @@ The capstone pages present their methods and findings as HTML rather than text b
 
 The Bike Rental, Adult Census, and Movie Recommendations Results sections render their saved model comparisons as semantic HTML tables. The pages distinguish held-out regression and classification scores from five-fold rating errors, and link to the full CSVs with keyboard return to Results. The browser regression checks the displayed values against the CSVs at 320px with JavaScript disabled. Adult Census is linked from the project index and its search and share descriptions name the recorded metrics, accuracy and F1.
 
+The bank churn and face mask capstones link their walkthrough charts to semantic Results tables. The churn matrix distinguishes actual and predicted outcomes and reports missed churn cases at the notebook's 0.5 cutoff. The face mask table distinguishes the original course test scores from the browser exports. Both tables are checked against their saved JSON or CSV, including keyboard return to Results at 320px without JavaScript. The original plots and downloads remain available.
+
 ## Remaining acceptance checks
 
 - Run the physical-phone checklist above with VoiceOver or TalkBack. Browser emulation and desktop NVDA do not validate native camera permission, phone app switching, or mobile screen-reader announcements.
