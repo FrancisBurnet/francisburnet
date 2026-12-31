@@ -361,7 +361,7 @@ def verify_capstone_outline(browser, origin):
         downloads = []
         page.on("request", lambda r: downloads.append(r.url) if ".pdf" in r.url.lower() or "pdfjs-" in r.url else None)
         sections = {
-            "Project PDF": "project-directions", "Walkthrough": "requirements-walkthrough",
+            "Directions": "assignment-directions", "Project PDF": "project-directions", "Walkthrough": "requirements-walkthrough",
             "Data and files": "data-artifact-links", "Notebook": "notebook-evidence", "Results": "outputs-and-results",
         }
         for route in ("/capstone-1.php", "/capstone-2.php", "/capstone-3.php", "/capstone-4.php",
@@ -370,11 +370,8 @@ def verify_capstone_outline(browser, origin):
             start_count = len(downloads)
             assert page.goto(url, wait_until="load").ok
             nav = page.get_by_role("navigation", name="On this page")
-            links = {"Directions": "assignment-directions", **sections} if route in (
-                "/capstone-session-5.php", "/capstone-session-7.php", "/capstone-session-8.php",
-            ) else sections
-            expect(nav.get_by_role("link")).to_have_count(len(links))
-            for label, fragment in links.items():
+            expect(nav.get_by_role("link")).to_have_count(len(sections))
+            for label, fragment in sections.items():
                 expect(nav.get_by_role("link", name=label, exact=True)).to_have_attribute("href", f"#{fragment}")
                 target = page.locator(f"section[id='{fragment}'][tabindex='-1']")
                 expect(target).to_have_count(1)
@@ -423,11 +420,21 @@ def verify_assignment_directions(browser, origin):
         requests = []
         page.on("request", lambda request: requests.append(request.url))
         for number, field_count, step_count, terms in (
+            (1, 8, 5, ("NSMES1988.csv", "NSMES1988.json", "NSMES1988new.csv", "memory usage")),
+            (2, 8, 5, ("NSMES1988new.csv", "10,000", "NSMES1988updated.csv", "describe()")),
+            (3, 8, 5, ("NSMES1988updated.csv", "pivot tables by health and region", "income distribution tables")),
+            (4, 8, 4, ("NSMES1988updated.csv", "Python plotting library", "correlations between numeric variables")),
             (5, 10, 7, ("FloridaBikeRentals.csv", "80:20", "random_state set to 1", "Lasso")),
+            (6, 7, 6, ("adultcensusincome.csv", "random_state set to 42", "training split only", "F1")),
             (7, 9, 5, ("CC GENERAL.csv", "get_covariance()", "85%", "2 through 11")),
             (8, 2, 6, ("movieId 32", "sum of the correlations", "Jurassic Park (1993)", "five-fold")),
+            (9, 6, 5, ("Churn_Modeling.csv", "random_state set to 0", "confusion matrix", "France, credit score 600")),
+            (10, 2, 5, ("mask_worn_incorrect", "EfficientNetB0", "ResNet50", "true and predicted labels")),
+            (11, 7, 5, ("reviews.rating", "20,000 words", "150 tokens", "64-unit LSTM")),
+            (12, 3, 5, ("Dental-Panaromic-Autoencoder.npz", "noise scaled by 0.2", "mean squared error", "grayscale")),
         ):
-            url = origin + f"/capstone-session-{number}.php"
+            prefix = "capstone" if number <= 4 else "capstone-session"
+            url = origin + f"/{prefix}-{number}.php"
             requests.clear()
             assert page.goto(url).ok
             nav = page.get_by_role("navigation", name="On this page")
@@ -435,6 +442,8 @@ def verify_assignment_directions(browser, origin):
             expect(page).to_have_url(url + "#assignment-directions")
             directions = page.get_by_role("region", name="Assignment Directions")
             expect(directions).to_be_focused()
+            for heading in ("Dataset fields", "Tasks"):
+                expect(directions.get_by_role("heading", name=heading, level=3)).to_be_visible()
             expect(directions.locator("dl dt")).to_have_count(field_count)
             expect(directions.locator("dl dd")).to_have_count(field_count)
             expect(directions.get_by_role("listitem")).to_have_count(step_count)
@@ -445,11 +454,13 @@ def verify_assignment_directions(browser, origin):
             expect(page).to_have_url(url + "#project-directions")
             pdf = page.get_by_role("region", name="Original Project PDF")
             expect(pdf).to_be_focused()
-            expect(pdf.get_by_role("link", name="Download PDF")).to_have_attribute("href", re.compile(r"download=1"))
+            expect(pdf.get_by_role("link", name="Download PDF")).to_have_attribute(
+                "href", re.compile(rf"Capstone_Session_{number}\.pdf.*download=1"),
+            )
             assert not [url for url in requests if ".pdf" in url.lower() or "pdfjs-" in url]
     finally:
         page.close()
-    print("PASS assignment directions, dataset definitions, keyboard navigation, and original PDF access without JavaScript")
+    print("PASS all 12 HTML assignment directions, dataset fields, keyboard navigation, and original PDFs without JavaScript")
 
 
 def verify_capstone_titles(browser, origin):
