@@ -180,6 +180,10 @@ def verify_error_recovery(page, origin):
         assert response.status == 404 and page.url == broken
         expect(page.locator('meta[name="robots"]')).to_have_attribute("content", "noindex, follow")
         expect(page.get_by_role("heading", name="Page not found", exact=True)).to_be_visible()
+        expect(page.locator('link[rel="icon"]')).to_have_attribute("href", "/assets/images/fb-favicon-96.png")
+        mark = page.locator("header img")
+        expect(mark).to_have_attribute("src", "/assets/images/fb-favicon-96.png")
+        assert mark.evaluate("async img => { await img.decode(); return img.naturalWidth === 96; }")
         assert page.evaluate("document.documentElement.scrollWidth") == browser_width
         home_link = page.get_by_role("link", name="Francis Burnet", exact=True)
         home_link.focus()
@@ -518,17 +522,29 @@ def verify_share_metadata(page, origin, robots):
     }
     images = set()
     schemas = {}
+    favicon_path = "/assets/images/fb-favicon-96.png"
+    favicon = page.request.get(origin + favicon_path)
+    assert favicon.ok and favicon.headers["content-type"] == "image/png"
+    assert len(favicon.body()) < 4096
+    assert page.evaluate("""async url => {
+        const image = new Image();
+        image.src = url;
+        await image.decode();
+        return image.naturalWidth === 96 && image.naturalHeight === 96;
+    }""", origin + favicon_path)
     for path, expected in routes.items():
         url = origin + path
         response = page.request.get(url, max_redirects=0)
         assert response.ok, url
-        og, twitter, schema = page.evaluate("""html => {
+        og, twitter, schema, icon = page.evaluate("""html => {
             const doc = new DOMParser().parseFromString(html, 'text/html');
             const tags = (attribute, prefix) => Object.fromEntries([...doc.querySelectorAll(`meta[${attribute}^="${prefix}:"]`)]
                 .map(tag => [tag.getAttribute(attribute).slice(prefix.length + 1), tag.content]));
             return [tags('property', 'og'), tags('name', 'twitter'),
-                [...doc.querySelectorAll('script[type="application/ld+json"]')].map(el => JSON.parse(el.textContent))];
+                [...doc.querySelectorAll('script[type="application/ld+json"]')].map(el => JSON.parse(el.textContent)),
+                [...doc.querySelectorAll('link[rel="icon"]')].map(el => [el.getAttribute('href'), el.getAttribute('sizes')])];
         }""", response.text())
+        assert icon == [[favicon_path, "96x96"]], (url, icon)
         image = origin + (f"/assets/images/share/{expected}.jpg" if expected else "/assets/images/fb-monogram.png")
         size = (600, 600) if expected == "francis-burnet" else (1200, 627) if expected else (1000, 1000)
         card = "summary" if size[0] == size[1] else "summary_large_image"
