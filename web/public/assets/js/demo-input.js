@@ -188,3 +188,39 @@ function prepareDemoVideo(video, src, signal) {
         video.load();
     });
 }
+
+function classifyPausedDemoFrames(video, signal, predict, render, fail) {
+    let requested = null;
+    let busy = false;
+
+    async function classifyLatest() {
+        if (busy) return;
+        busy = true;
+        try {
+            while (requested && !signal.aborted) {
+                const frame = requested;
+                const isCurrent = () => requested === frame && !signal.aborted &&
+                    video.paused && !video.seeking && !video.ended && video.currentTime === frame.time;
+                try {
+                    const prediction = await predict(video);
+                    if (prediction !== null && isCurrent()) render(prediction, frame.time);
+                } catch (error) {
+                    if (isCurrent()) fail(error);
+                } finally {
+                    if (requested === frame) requested = null;
+                }
+            }
+        } finally {
+            busy = false;
+        }
+    }
+
+    const discard = () => { requested = null; };
+    video.addEventListener('seeking', discard, { signal });
+    video.addEventListener('play', discard, { signal });
+    video.addEventListener('seeked', () => {
+        if (!video.paused || video.seeking || video.ended || video.readyState < 2) return;
+        requested = { time: video.currentTime };
+        classifyLatest();
+    }, { signal });
+}

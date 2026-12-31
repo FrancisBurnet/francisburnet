@@ -1641,7 +1641,7 @@ def verify_video_uploads(browser, origin):
             };
         });
         const draw = (frame) => {
-            ctx.fillStyle = '#345987';
+            ctx.fillStyle = frame < 10 ? '#ffffff' : '#345987';
             ctx.fillRect(0, 0, 128, 128);
             ctx.fillStyle = '#e88a40';
             ctx.fillRect(10 + frame * 2, 36, 50, 50);
@@ -1781,6 +1781,20 @@ def verify_video_uploads(browser, origin):
 
             page.evaluate("""() => {
                 const win = document.querySelector('iframe.live-demo-frame').contentWindow;
+                const classifyPausedFrames = win.classifyPausedDemoFrames;
+                const seekCheck = win.seekCheck = { hold: false, rendered: [] };
+                win.classifyPausedDemoFrames = (video, signal, predict, render, fail) => {
+                    classifyPausedFrames(video, signal, async element => {
+                        const hold = seekCheck.hold;
+                        seekCheck.hold = false;
+                        const prediction = await predict(element);
+                        if (hold) await new win.Promise(resolve => { seekCheck.release = resolve; });
+                        return prediction;
+                    }, (prediction, time) => {
+                        seekCheck.rendered.push(time);
+                        render(prediction, time);
+                    }, fail);
+                };
                 const media = win.HTMLMediaElement.prototype;
                 const play = media.play;
                 media.play = function () {
@@ -1792,6 +1806,23 @@ def verify_video_uploads(browser, origin):
             expect(status).to_have_text(re.compile(r"Press Play in the video preview\. .*result:"))
             assert video.evaluate("v => v.paused && v.controls")
             expect(results).to_contain_text("% confidence")
+            initial = demo.locator("#laneStatus").inner_text()
+            video.evaluate("v => { v.currentTime = 1.25; }")
+            expect(status).to_have_text(re.compile(r"Uploaded video paused at 1\.25 s\. .*result:"))
+            expect(demo.locator("#laneStatus")).not_to_have_text(initial)
+            video.evaluate("v => { v.currentTime = 0.20; }")
+            expect(status).to_have_text(re.compile(r"Uploaded video paused at 0\.20 s\. .*result:"))
+            assert video.evaluate("v => v.paused && v.controls")
+            video.evaluate("v => { window.seekCheck.hold = true; v.currentTime = 0.55; }")
+            page.wait_for_function("typeof document.querySelector('iframe.live-demo-frame').contentWindow.seekCheck.release === 'function'")
+            video.evaluate("""v => new Promise(resolve => {
+                v.addEventListener('seeked', resolve, {once: true});
+                v.currentTime = 1.4;
+            })""")
+            video.evaluate("() => window.seekCheck.release()")
+            expect(status).to_have_text(re.compile(r"Uploaded video paused at 1\.40 s\. .*result:"))
+            rendered_times = video.evaluate("() => window.seekCheck.rendered")
+            assert len(rendered_times) == 3 and isclose(rendered_times[-1], 1.4, abs_tol=0.005), rendered_times
             video.evaluate("v => v.play()")
             expect(status).to_contain_text("Uploaded video finished")
             stop.press("Enter")
@@ -1799,7 +1830,7 @@ def verify_video_uploads(browser, origin):
             expect(video).to_have_count(0)
             assert not sent, sent
             assert page.evaluate("document.documentElement.scrollWidth === 320")
-            print(f"PASS {path}: decode timeout, interrupted initialization, MP4 and WebM, playback, and no media uploads")
+            print(f"PASS {path}: decode timeout, interrupted initialization, MP4 and WebM, playback, paused seeks, and no media uploads")
         finally:
             page.close()
 
