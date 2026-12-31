@@ -17,11 +17,13 @@ $baselineSplitUrl = project_artifact_url(PORT_OPERATIONS_BASELINE_SPLIT, true, f
 $transferSplitUrl = project_artifact_url(PORT_OPERATIONS_TRANSFER_SPLIT, true, false, anchored_return_path('vessel-test-splits'));
 $comparisonNotesUrl = project_artifact_absolute_url($projectRoot . '/outputs/manifests/model_comparison_observations.txt', false, true);
 $customTrainingUrl = project_artifact_absolute_url($projectRoot . '/outputs/plots/custom_cnn_training_curves.png', false, true);
-$customConfusionUrl = project_artifact_absolute_url($projectRoot . '/outputs/plots/custom_cnn_confusion_matrix.png', false, true);
+$customConfusionUrl = project_artifact_url(PORT_OPERATIONS_BASELINE_MATRIX, true, false, anchored_return_path('vessel-baseline-predictions'));
+$customReportUrl = project_artifact_url(PORT_OPERATIONS_BASELINE_REPORT, true, false, anchored_return_path('vessel-baseline-predictions'));
 $transferTrainingUrl = project_artifact_absolute_url($projectRoot . '/outputs/plots/transfer_learning_training_curves.png', false, true);
 $vesselComparison = port_operations_comparison();
 $baselineSplit = port_operations_read_split(PORT_OPERATIONS_BASELINE_SPLIT);
 $transferSplit = port_operations_read_split(PORT_OPERATIONS_TRANSFER_SPLIT);
+$baselinePredictions = port_operations_baseline_predictions($baselineSplit, $vesselComparison['baseline'] ?? null);
 $matchingSplitClasses = $baselineSplit !== null && $transferSplit !== null
     && count(array_diff_key($baselineSplit['counts'], $transferSplit['counts'])) === 0;
 $demoMetadata = port_operations_read_json(__DIR__ . '/' . PORT_OPERATIONS_DEMO_METADATA);
@@ -87,12 +89,47 @@ $heroSummaryHtml = '<p class="mb-0">I compared a custom convolutional network wi
                         </tbody>
                     </table>
                 </details>
-                <ul class="mb-0">
+                <ul>
                     <li><a href="<?php echo htmlspecialchars($baselineSplitUrl, ENT_QUOTES, 'UTF-8'); ?>">Custom CNN split manifest</a></li>
                     <li><a href="<?php echo htmlspecialchars($transferSplitUrl, ENT_QUOTES, 'UTF-8'); ?>">MobileNetV2 split manifest</a></li>
                 </ul>
             </section>
         <?php endif; ?>
+        <section id="vessel-baseline-predictions" tabindex="-1" aria-labelledby="vessel-baseline-predictions-heading">
+            <h3 class="h5" id="vessel-baseline-predictions-heading">Custom CNN confusion matrix</h3>
+            <?php if ($baselinePredictions !== null): ?>
+                <p>The baseline correctly classified <?php echo $baselinePredictions['correct']; ?> of <?php echo $baselineSplit['total']; ?> test images. It correctly identified at least one image in <?php echo $baselinePredictions['classesCorrect']; ?> of <?php echo count($baselinePredictions['predictions']); ?> classes. These counts are for the baseline only, not MobileNetV2 or the browser demo.</p>
+                <details class="mb-3 vessel-split-details">
+                    <summary>Show predictions by actual class</summary>
+                    <table class="table table-sm align-middle mb-0 vessel-split-table">
+                        <caption class="caption-top">Custom CNN predictions for each actual class. Unlisted predictions have a count of zero.</caption>
+                        <thead><tr><th scope="col">Actual class</th><th scope="col">Correct</th><th scope="col">Incorrect predictions</th></tr></thead>
+                        <tbody>
+                            <?php foreach ($baselinePredictions['predictions'] as $actual => $counts): ?>
+                                <?php
+                                $notCorrect = array_diff_key($counts, [$actual => true]);
+                                $errorLabels = [];
+                                foreach ($notCorrect as $prediction => $count) {
+                                    $errorLabels[] = str_replace('_', ' ', $prediction) . ': ' . $count;
+                                }
+                                ?>
+                                <tr>
+                                    <th scope="row"><?php echo htmlspecialchars(ucfirst(str_replace('_', ' ', $actual)), ENT_QUOTES, 'UTF-8'); ?></th>
+                                    <td><?php echo $counts[$actual] ?? 0; ?></td>
+                                    <td><?php echo htmlspecialchars($errorLabels === [] ? 'None' : implode('; ', $errorLabels), ENT_QUOTES, 'UTF-8'); ?></td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </details>
+            <?php else: ?>
+                <p>The verified text breakdown is unavailable for the current saved files.</p>
+            <?php endif; ?>
+            <ul class="mb-0">
+                <li><a href="<?php echo htmlspecialchars($customConfusionUrl, ENT_QUOTES, 'UTF-8'); ?>">View original confusion matrix image</a></li>
+                <li><a href="<?php echo htmlspecialchars($customReportUrl, ENT_QUOTES, 'UTF-8'); ?>">Read the baseline classification report</a></li>
+            </ul>
+        </section>
     </section>
 
     <section class="content-card p-4 p-lg-5 mb-4">
@@ -120,10 +157,10 @@ $heroSummaryHtml = '<p class="mb-0">I compared a custom convolutional network wi
                 </a>
             </div>
             <div class="col">
-                <a class="artifact-card d-block p-3 h-100 text-decoration-none" href="<?php echo htmlspecialchars((string) $customConfusionUrl, ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noreferrer">
+                <a class="artifact-card d-block p-3 h-100 text-decoration-none" href="#vessel-baseline-predictions">
                     <span class="artifact-label d-inline-block mb-2">Custom CNN plot</span>
                     <h3 class="h5 mb-1">Confusion matrix</h3>
-                    <p class="text-secondary mb-0">Class-by-class review heatmap for the baseline lane.</p>
+                    <p class="text-secondary mb-0">Read the baseline prediction counts or open the original heatmap.</p>
                 </a>
             </div>
             <div class="col">
@@ -144,7 +181,7 @@ $heroSummaryHtml = '<p class="mb-0">I compared a custom convolutional network wi
                 <div class="artifact-card p-3 h-100">
                     <span class="artifact-label d-inline-block mb-2">Notebook access</span>
                     <h3 class="h5 mb-1">Source notebook</h3>
-                    <p class="text-secondary mb-3">Read the saved notebook here or inspect it in Colab. Retraining requires the project checkout and original training images, which are not included with the public notebook.</p>
+                    <p class="text-secondary mb-3">The notebook shows the training workflow and an earlier saved baseline run. Use the model results above for the run published on this page. Retraining requires the project checkout and original training images, which are not included with the public notebook.</p>
                     <div class="d-flex flex-wrap gap-2">
                         <a class="btn btn-primary btn-sm" href="<?php echo htmlspecialchars((string) $notebookSourceUrl, ENT_QUOTES, 'UTF-8'); ?>">Read Saved Notebook</a>
                         <a class="btn btn-outline-dark btn-sm" href="<?php echo htmlspecialchars((string) $colabNotebookUrl, ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noreferrer">View in Colab (new tab)</a>
