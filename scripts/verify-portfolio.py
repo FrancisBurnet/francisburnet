@@ -1004,6 +1004,69 @@ def verify_camera_stop_cancels_model(browser, origin):
     print("PASS camera stop, backgrounding, and disconnect release the stream, abort model loading, and allow sample retry")
 
 
+def verify_video_inference_pacing(browser, origin):
+    camera = """({ interval, fallback }) => {
+        const test = window.framePacingCheck = { draws: [], produced: 0 };
+        if (fallback) HTMLVideoElement.prototype.requestVideoFrameCallback = undefined;
+        const drawImage = CanvasRenderingContext2D.prototype.drawImage;
+        CanvasRenderingContext2D.prototype.drawImage = function (input, ...args) {
+            if (input instanceof HTMLVideoElement) test.draws.push(performance.now());
+            return drawImage.call(this, input, ...args);
+        };
+        navigator.mediaDevices.getUserMedia = async () => {
+            const canvas = document.createElement('canvas');
+            canvas.width = canvas.height = 128;
+            const ctx = canvas.getContext('2d');
+            const stream = canvas.captureStream(0);
+            const track = stream.getVideoTracks()[0];
+            function draw() {
+                ctx.fillStyle = test.produced++ % 2 ? '#2b5872' : '#efac51';
+                ctx.fillRect(0, 0, 128, 128);
+                track.requestFrame();
+            }
+            draw();
+            const timer = setInterval(() => track.readyState === 'live' ? draw() : clearInterval(timer), interval);
+            return stream;
+        };
+    }"""
+    driving = "autonomous-driving-classifier.html"
+    vessel = "automating-port-operations-detector.html"
+    mask = "session-10-maskdetector.html?engine=tm"
+    for route, interval, fallback in (
+        (driving, 250, False), (vessel, 250, False), (mask, 250, False),
+        (mask, 16, False), (mask, 16, True),
+    ):
+        page = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+        try:
+            page.add_init_script(f"({camera})({{interval: {interval}, fallback: {str(fallback).lower()}}})")
+            assert page.goto(origin + "/assets/demos/" + route).ok
+            assert page.evaluate("typeof HTMLVideoElement.prototype.requestVideoFrameCallback === 'function'") != fallback
+            page.locator("#startBtn").press("Enter")
+            expect(page.get_by_role("status")).to_contain_text("inference running", timeout=60_000)
+            page.wait_for_function("framePacingCheck.draws.length >= 2")
+            stats = page.evaluate("""async () => {
+                const test = framePacingCheck, start = performance.now(), produced = test.produced;
+                test.draws.length = 0;
+                await new Promise(resolve => setTimeout(resolve, 2000));
+                return { draws: test.draws.slice(), produced: test.produced - produced, elapsed: performance.now() - start };
+            }""")
+            draws = stats["draws"]
+            assert len(draws) >= 3 and len(draws) <= stats["elapsed"] / 100 + 2, (route, stats)
+            if interval == 250:
+                assert len(draws) <= stats["produced"] + 1, (route, stats)
+            assert all(b - a >= 85 for a, b in zip(draws, draws[1:])), (route, stats)
+            page.locator("#stopBtn").press("Enter")
+            expect(page.locator("#startBtn")).to_be_focused()
+            assert page.evaluate("""async () => {
+                const n = framePacingCheck.draws.length;
+                await new Promise(resolve => setTimeout(resolve, 300));
+                return framePacingCheck.draws.length === n;
+            }"""), route
+            print(f"PASS {route}: {len(draws)} inference draws for {stats['produced']} supplied frames in {stats['elapsed']:.0f} ms (fallback={fallback})")
+        finally:
+            page.close()
+
+
 def verify_video_uploads(browser, origin):
     make_clip = """async (mimeType) => {
         const canvas = document.createElement('canvas');
@@ -1995,6 +2058,7 @@ def main():
             verify_model_load_cancellation(browser, origin)
             verify_camera_stop_cancels_model(browser, origin)
             verify_demo_recovery(browser, origin)
+            verify_video_inference_pacing(browser, origin)
             verify_video_uploads(browser, origin)
         browser.close()
 

@@ -421,10 +421,10 @@
 </main>
 
 <script src="../js/demo-camera.js?v=3"></script>
-<script src="../js/demo-input.js?v=3"></script>
+<script src="../js/demo-input.js?v=4"></script>
 <script src="../js/demo-runtime.js?v=2"></script>
 <script src="../js/demo-sample-feedback.js?v=3"></script>
-<script src="../js/demo-startup.js?v=1"></script>
+<script src="../js/demo-startup.js?v=2"></script>
 <script>
 function initializeDemo() {
     const params = new URLSearchParams(window.location.search);
@@ -457,7 +457,7 @@ function initializeDemo() {
     let videoUpload = null;
     let isRunning = false;
     let loopBusy = false;
-    let videoFrameRequest = 0;
+    const videoScheduler = createDemoVideoScheduler();
 
     const viewer = document.getElementById('viewer');
     const sampleGrid = document.getElementById('sampleGrid');
@@ -678,7 +678,7 @@ function initializeDemo() {
         cameraRequest?.abort();
         cameraRequest = null;
         isRunning = false;
-        cancelAnimationFrame(videoFrameRequest);
+        videoScheduler.reset();
         startBtn.disabled = false;
         stopBtn.disabled = true;
         loopBusy = false;
@@ -701,8 +701,7 @@ function initializeDemo() {
 
 
     function scheduleVideoPrediction(video) {
-        cancelAnimationFrame(videoFrameRequest);
-        videoFrameRequest = requestAnimationFrame(() => loopVideoPredictions(video));
+        videoScheduler.schedule(video, loopVideoPredictions);
     }
 
     async function loopVideoPredictions(videoElement) {
@@ -826,13 +825,13 @@ function initializeDemo() {
             video.addEventListener('pause', () => {
                 if (activeElement !== video || video.ended) return;
                 isRunning = false;
-                cancelAnimationFrame(videoFrameRequest);
+                videoScheduler.cancel();
                 statusEl.textContent = 'Uploaded video paused. ' + laneStatusEl.textContent;
             });
             video.addEventListener('ended', () => {
                 if (activeElement !== video) return;
                 isRunning = false;
-                cancelAnimationFrame(videoFrameRequest);
+                videoScheduler.cancel();
                 statusEl.textContent = 'Uploaded video finished. ' + laneStatusEl.textContent;
             });
             video.addEventListener('error', () => fail(new Error('The video could not continue playing. Try another file.')));
