@@ -1119,7 +1119,8 @@ def verify_camera_startup_recovery(browser, origin):
         }
         navigator.mediaDevices.getUserMedia = async constraints => {
             test.calls.push(constraints);
-            const stream = useRealTracks ? canvas.captureStream(5) : (() => {
+            const source = test.playback === 'no-frame' ? document.createElement('canvas') : canvas;
+            const stream = useRealTracks ? source.captureStream(5) : (() => {
                 const track = new EventTarget();
                 track.readyState = 'live';
                 track.stop = () => { track.readyState = 'ended'; };
@@ -1134,6 +1135,7 @@ def verify_camera_startup_recovery(browser, origin):
             if (!this.srcObject) return play.call(this);
             test.startedPlayback = true;
             if (test.playback === 'throw') throw new Error('Playback failed synchronously');
+            if (test.playback === 'no-frame') return Promise.resolve();
             return new Promise(() => {});
         };
     }"""
@@ -1155,26 +1157,28 @@ def verify_camera_startup_recovery(browser, origin):
             status = page.get_by_role("status")
             start = page.locator("#startBtn")
             stop = page.locator("#stopBtn")
-            if failure == "throw":
-                page.evaluate("cameraStartupCheck.playback = 'throw'")
-            start.press("Enter")
-            page.wait_for_function("Boolean(cameraStartupCheck.startedPlayback)")
-            if failure == "disconnect":
-                page.evaluate("""() => {
-                    const track = cameraStartupCheck.tracks.at(-1);
-                    track.dispatchEvent(new Event('ended'));
-                }""")
             messages = {
                 "disconnect": "Camera disconnected before the preview started",
                 "timeout": "The camera preview took too long to start",
                 "throw": "Could not start the camera",
+                "no-frame": "The camera preview took too long to start",
             }
-            expect(status).to_contain_text(messages[failure], timeout=7000)
-            expect(start).to_be_enabled()
-            expect(stop).to_be_disabled()
-            expect(page.locator("#viewer video")).to_have_count(0)
-            assert page.evaluate("cameraStartupCheck.tracks.every(track => track.readyState === 'ended')")
-            assert not models, (path, models)
+            for attempt in (failure, "no-frame"):
+                page.evaluate("""attempt => {
+                    cameraStartupCheck.playback = ['throw', 'no-frame'].includes(attempt) ? attempt : 'hold';
+                    cameraStartupCheck.startedPlayback = false;
+                }""", attempt)
+                start.press("Enter")
+                page.wait_for_function("Boolean(cameraStartupCheck.startedPlayback)")
+                if attempt == "disconnect":
+                    page.evaluate("cameraStartupCheck.tracks.at(-1).dispatchEvent(new Event('ended'))")
+                expect(status).to_contain_text(messages[attempt], timeout=7000)
+                expect(status).to_contain_text("Try a built-in sample or upload instead.")
+                expect(start).to_be_enabled()
+                expect(stop).to_be_disabled()
+                expect(page.locator("#viewer video")).to_have_count(0)
+                assert page.evaluate("cameraStartupCheck.tracks.every(track => track.readyState === 'ended')")
+                assert not models, (path, attempt, models)
 
             page.evaluate("cameraStartupCheck.permissionHeld = true")
             start.press("Enter")
@@ -1191,7 +1195,7 @@ def verify_camera_startup_recovery(browser, origin):
             assert page.evaluate("cameraStartupCheck.calls.every(call => call.audio === false)")
         finally:
             page.close()
-    print("PASS camera playback disconnect, timeout, and exception recover; late permission does not replace a sample")
+    print("PASS camera disconnect, playback failures and no-frame timeout release the stream without model loading; late permission does not replace a sample")
 
 
 def verify_demo_recovery(browser, origin):

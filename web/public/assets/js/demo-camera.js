@@ -24,8 +24,10 @@ async function openDemoCamera(video, facingMode, signal) {
     signal.addEventListener('abort', stopTracks, { once: true });
     const tracks = stream.getVideoTracks();
     const disconnected = () => new DOMException('Camera disconnected.', 'CameraDisconnectedError');
+    const frameEvents = ['loadeddata', 'canplay', 'resize'];
     let onAbort;
     let onEnded;
+    let onFrame;
     let deadline;
     try {
         if (!tracks.some((track) => track.readyState === 'live')) throw disconnected();
@@ -38,17 +40,27 @@ async function openDemoCamera(video, facingMode, signal) {
                 reject(new DOMException('Camera preview did not start.', 'CameraPlaybackTimeoutError'));
             }, 12_000);
         });
+        const firstFrame = new Promise((resolve) => {
+            onFrame = () => {
+                if (video.srcObject === stream && video.readyState >= video.HAVE_CURRENT_DATA &&
+                    video.videoWidth > 0 && video.videoHeight > 0) resolve();
+            };
+            frameEvents.forEach((event) => video.addEventListener(event, onFrame));
+        });
         video.srcObject = stream;
+        onFrame();
         const playback = new Promise((resolve) => resolve(video.play()));
-        await Promise.race([interruption, playback]);
+        await Promise.race([interruption, Promise.all([playback, firstFrame])]);
         if (!signal.aborted && !tracks.some((track) => track.readyState === 'live')) throw disconnected();
     } catch (error) {
+        signal.removeEventListener('abort', stopTracks);
         stopTracks();
         throw error;
     } finally {
         clearTimeout(deadline);
         signal.removeEventListener('abort', onAbort);
         tracks.forEach((track) => track.removeEventListener('ended', onEnded));
+        frameEvents.forEach((event) => video.removeEventListener(event, onFrame));
     }
     return signal.aborted ? null : stream;
 }
