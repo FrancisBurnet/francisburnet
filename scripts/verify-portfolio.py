@@ -1644,6 +1644,77 @@ def verify_sample_thumbnail_failure(browser, origin):
     print("PASS unavailable sample thumbnail preserves keyboard selection and original-image inference")
 
 
+def verify_vessel_baseline_predictions(browser, origin):
+    from hashlib import sha256
+
+    page = browser.new_page(viewport={"width": 320, "height": 844}, java_script_enabled=False)
+    url = origin + "/automating-port-operations.php"
+    try:
+        assert page.goto(url).ok
+        card = page.get_by_role("link", name=re.compile(r"^Custom CNN plot Confusion matrix"))
+        card.press("Enter")
+        expect(page).to_have_url(url + "#vessel-baseline-predictions")
+        section = page.get_by_role("region", name="Custom CNN confusion matrix")
+        expect(section).to_be_focused()
+        chart = section.get_by_role("link", name="View original confusion matrix image")
+        chart_path = parse_qs(urlsplit(chart.get_attribute("href")).query)["path"][0]
+        chart_raw = page.request.get(origin + "/artifact.php?" + urlencode({"path": chart_path}))
+        assert chart_raw.ok and chart_raw.headers["content-type"].startswith("image/png")
+        digest = sha256(chart_raw.body()).hexdigest()
+        if origin != "https://francisburnet.com" and digest != "846c025c38c3207fff29bf72426ada140b43a3a8e9ebfb0ee8b27ffe889cb246":
+            expect(section).to_contain_text("verified text breakdown is unavailable")
+            expect(section.get_by_role("table")).to_have_count(0)
+            print("PASS vessel confusion matrix fallback for a different local heatmap")
+            return
+        assert digest == "846c025c38c3207fff29bf72426ada140b43a3a8e9ebfb0ee8b27ffe889cb246"
+        expect(section).to_contain_text("94 of 237 test images")
+        expect(section).to_contain_text("3 of 9 classes")
+        report = section.get_by_role("link", name="Read the baseline classification report")
+        path = parse_qs(urlsplit(report.get_attribute("href")).query)["path"][0]
+        raw = page.request.get(origin + "/artifact.php?" + urlencode({"path": path}))
+        assert raw.ok
+        saved = {}
+        for line in raw.text().splitlines():
+            if match := re.fullmatch(r"\s*([a-z_]+)\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+(\d+)\s*", line):
+                label, precision, recall, f1, support = match.groups()
+                saved[label.replace("_", " ").capitalize()] = (float(precision), float(recall), float(f1), int(support))
+        assert len(saved) == 9
+        section.get_by_text("Show predictions by actual class", exact=True).press("Enter")
+        table = section.get_by_role("table", name=re.compile("^Custom CNN predictions"))
+        expect(table).to_be_visible()
+        expect(table.locator("tbody tr")).to_have_count(9)
+        predicted_totals = dict.fromkeys(saved, 0)
+        correct_by_label = {}
+        for row in table.locator("tbody tr").all():
+            label = row.locator('th[scope="row"]').inner_text()
+            correct, errors = row.get_by_role("cell").all_inner_texts()
+            correct = int(correct)
+            wrong = {} if errors == "None" else {
+                name.capitalize(): int(count) for name, count in (entry.split(": ") for entry in errors.split("; "))
+            }
+            assert label not in wrong and set(wrong).issubset(saved)
+            assert correct + sum(wrong.values()) == saved[label][3]
+            correct_by_label[label] = correct
+            for prediction, count in (wrong | {label: correct}).items():
+                predicted_totals[prediction] += count
+        for label, correct in correct_by_label.items():
+            precision, recall, f1, support = saved[label]
+            denominator = predicted_totals[label]
+            assert round(correct / denominator, 4) == precision if denominator else precision == 0
+            assert round(correct / support, 4) == recall
+            assert round(2 * correct / (denominator + support), 4) == f1
+        assert sum(correct_by_label.values()) == 94
+        assert page.evaluate("document.documentElement.scrollWidth === 320")
+        for link in (chart, report):
+            link.press("Enter")
+            page.get_by_role("link", name=re.compile(r"^Back to .*Port Operations")).press("Enter")
+            expect(page).to_have_url(url + "#vessel-baseline-predictions")
+            expect(section).to_be_focused()
+    finally:
+        page.close()
+    print("PASS vessel matrix counts, matching classification report, 320px reflow, and keyboard artifact returns")
+
+
 def verify_case_studies(page, origin):
     page.set_viewport_size({"width": 320, "height": 844})
     vessel_url = origin + "/automating-port-operations.php"
@@ -2336,6 +2407,7 @@ def main():
         verify_capstone_overviews(browser, origin)
         verify_text_spacing(page, origin)
         verify_case_studies(page, origin)
+        verify_vessel_baseline_predictions(browser, origin)
         verify_project_banners(page, origin)
         verify_datasets_and_profile(page, origin)
         verify_certificates(page, origin)
