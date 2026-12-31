@@ -1690,7 +1690,7 @@ def verify_first_party_fonts(browser, origin):
         page.route(re.compile(r"^https://fonts\.(?:googleapis|gstatic)\.com/"), block_external_font)
         responses = {}
         page.on("response", lambda response: responses.update({response.url: response}) if response.url.endswith(".woff2") else None)
-        files = ("space-grotesk-v22-latin.woff2", "serif-4-v15-latin.woff2")
+        files = ("space-grotesk-v22-latin.woff2", "serif-4-v15-w400-600-latin.woff2")
         for route in ("/", "/who-is-francis-burnet.php"):
             assert page.goto(origin + route, wait_until="load").ok
             fonts_loaded = page.evaluate("""async () => {
@@ -1703,6 +1703,12 @@ def verify_first_party_fonts(browser, origin):
         for file in files:
             response = responses[origin + "/assets/css/" + file]
             assert response.ok and response.headers["content-type"].split(";")[0] == "font/woff2"
+        assert origin + "/assets/css/serif-4-v15-latin.woff2" not in responses
+        compact_serif = page.request.get(origin + "/assets/css/" + files[1])
+        assert compact_serif.ok and len(compact_serif.body()) < 85_000
+        for subset in ("cyrillic-ext", "cyrillic", "greek", "vietnamese", "latin-ext"):
+            font = page.request.get(origin + f"/assets/css/serif-4-v15-w400-600-{subset}.woff2")
+            assert font.ok and font.headers["content-type"].split(";")[0] == "font/woff2", subset
 
         page.route("**/assets/css/*.woff2", lambda route: route.abort())
         assert page.goto(origin + "/contact.php", wait_until="load").ok
@@ -1711,7 +1717,7 @@ def verify_first_party_fonts(browser, origin):
         assert page.evaluate("async () => { await document.fonts.ready; return document.documentElement.scrollWidth === 320; }")
     finally:
         page.close()
-    print("PASS same-origin WOFF2 fonts and narrow fallback with font downloads blocked")
+    print("PASS smaller same-origin serif, all language subsets, and narrow fallback without fonts")
 
 
 def verify_certificate_fallback(browser, origin):
