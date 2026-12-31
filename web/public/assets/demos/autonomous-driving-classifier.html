@@ -381,6 +381,7 @@
         <button class="demo-jump" id="sampleJump" type="button">Try a built-in sample</button>
         <button class="demo-jump" type="button" data-cancel-model hidden>Cancel model load</button>
         <div id="status" class="status" role="status" aria-atomic="true" tabindex="-1">Choose a sample, upload a file, or use the camera.</div>
+        <button class="demo-jump" id="cameraReadout" type="button" aria-controls="status" hidden>Read current camera prediction</button>
         <div class="disclosure"><strong>Important note:</strong> this browser demo is a probability-based vehicle classifier derived from the published image-backed capstone model. It does not draw YOLO bounding boxes in real time. The true detection evidence still lives on the project page and notebook.</div>
 
         <button class="demo-jump" id="uploadResultsJump" type="button" aria-controls="demo-predictions" hidden>View upload results</button>
@@ -420,7 +421,7 @@
     </div>
 </main>
 
-<script src="../js/demo-camera.js?v=3"></script>
+<script src="../js/demo-camera.js?v=4"></script>
 <script src="../js/demo-input.js?v=4"></script>
 <script src="../js/demo-runtime.js?v=2"></script>
 <script src="../js/demo-sample-feedback.js?v=3"></script>
@@ -468,6 +469,7 @@ function initializeDemo() {
     const imageInput = document.getElementById('imageInput');
     const videoInput = document.getElementById('videoInput');
     const statusEl = document.getElementById('status');
+    const cameraReadout = createDemoCameraReadout(document.getElementById('cameraReadout'), statusEl, startBtn);
     const { selectSample: setActiveSample, selectUpload } = createDemoSampleFeedback(sampleGrid, statusEl);
     const laneStatusEl = document.getElementById('laneStatus');
     const predictionListEl = document.getElementById('predictionList');
@@ -681,6 +683,7 @@ function initializeDemo() {
         videoScheduler.reset();
         startBtn.disabled = false;
         stopBtn.disabled = true;
+        cameraReadout.clear();
         loopBusy = false;
 
         if (activeElement && activeElement.tagName === 'VIDEO') {
@@ -719,6 +722,7 @@ function initializeDemo() {
             const prediction = await predictElement(videoElement);
             if (prediction === null || !isRunning || activeElement !== videoElement) return;
             renderPredictions(prediction);
+            if (cameraRequest) cameraReadout.update(laneStatusEl.textContent);
         } catch (error) {
             if (activeElement !== videoElement) return;
             renderError(error && error.message ? error.message : String(error));

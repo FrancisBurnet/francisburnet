@@ -58,6 +58,30 @@ function demoCameraErrorMessage(error) {
     }
 }
 
+function createDemoCameraReadout(button, status, startButton) {
+    let latest = '';
+    button.addEventListener('click', () => {
+        if (!latest) return;
+        const message = 'Camera prediction: ' + latest;
+        status.textContent = status.textContent === message
+            ? 'Camera prediction unchanged. ' + latest
+            : message;
+    });
+
+    return {
+        update(summary) {
+            latest = summary;
+            if (button.hidden) button.hidden = false;
+        },
+        clear() {
+            const wasFocused = document.activeElement === button;
+            latest = '';
+            if (!button.hidden) button.hidden = true;
+            if (wasFocused) startButton.focus({ preventScroll: true });
+        }
+    };
+}
+
 function watchDemoCameraVisibility(onLeave) {
     const stop = () => onLeave('Camera stopped when you left the demo. Start it again, choose a sample, or upload.');
     document.addEventListener('visibilitychange', () => {

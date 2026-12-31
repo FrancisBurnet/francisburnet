@@ -768,12 +768,15 @@ def verify_demo_recovery(browser, origin):
             start = page.locator("#startBtn")
             stop = page.locator("#stopBtn")
             sample = page.locator(".sample-card").first
+            readout = page.get_by_role("button", name="Read current camera prediction")
             expect(status).to_contain_text("Choose a sample")
+            expect(readout).not_to_be_visible()
             assert not requests, path
 
             before_deny = len(requests)
             start.press("Enter")
             expect(status).to_contain_text("Camera permission was denied")
+            expect(readout).not_to_be_visible()
             expect(start).to_be_enabled()
             expect(stop).to_be_disabled()
             assert page.evaluate("cameraCheck.calls.length") == 1 and len(requests) == before_deny
@@ -820,6 +823,7 @@ def verify_demo_recovery(browser, origin):
                 upload.press("Enter")
             pending.value.set_files({"name": "sample", "mimeType": preview.headers["content-type"], "buffer": preview.body()})
             expect(status).to_have_text(re.compile(r"Prediction complete for .*uploaded.*(?:Top|Low-confidence) result"))
+            expect(readout).not_to_be_visible()
             expect(upload).to_be_focused()
             check_upload_results_navigation(page, page, upload)
             with page.expect_file_chooser() as pending:
@@ -842,8 +846,36 @@ def verify_demo_recovery(browser, origin):
             start.press("Enter")
             expect(status).to_contain_text("inference running")
             expect(page.locator("#label-container, #predictionList")).to_contain_text("%", timeout=20_000)
+            expect(readout).to_be_visible()
+            expect(status).to_contain_text("inference running")
+            readout.press("Enter")
+            announced = re.compile(r"^Camera prediction: (?:Top|Low-confidence) result: .+ \(\d+\.\d% confidence\)\.")
+            expect(status).to_have_text(announced)
+            expect(readout).to_be_focused()
+            status_text = status.inner_text()
+            assert page.evaluate("""() => new Promise(resolve => {
+                const results = document.querySelector('#label-container, #predictionList');
+                const status = document.querySelector('#status');
+                let updated = false;
+                const liveStatus = new MutationObserver(() => { updated = true; });
+                liveStatus.observe(status, {childList: true, subtree: true, characterData: true});
+                const frames = new MutationObserver(() => finish(!updated && !liveStatus.takeRecords().length));
+                frames.observe(results, {childList: true, subtree: true});
+                const timeout = setTimeout(() => finish(false), 10_000);
+                function finish(quiet) {
+                    clearTimeout(timeout);
+                    frames.disconnect();
+                    liveStatus.disconnect();
+                    resolve(quiet);
+                }
+            })"""), path
+            expect(status).to_have_text(status_text)
+            readout.press("Enter")
+            expect(status).to_have_text(status_text.replace("Camera prediction: ", "Camera prediction unchanged. ", 1))
+            assert page.evaluate("cameraCheck.tracks.at(-1).readyState") == "live"
             stop.press("Enter")
             expect(start).to_be_focused()
+            expect(readout).not_to_be_visible()
             expect(page.locator("#label-container, #predictionList")).not_to_contain_text("% confidence")
 
             page.evaluate("cameraCheck.mode = 'hold'; delete cameraCheck.release")
@@ -866,11 +898,14 @@ def verify_demo_recovery(browser, origin):
                 start.press("Enter")
                 expect(status).to_contain_text("inference running")
                 expect(page.locator("#label-container, #predictionList")).to_contain_text("%", timeout=20_000)
-                stop.focus()
+                readout.tap()
+                expect(status).to_have_text(announced)
+                readout.focus()
                 page.evaluate(event)
                 expect(status).to_contain_text(message)
                 expect(start).to_be_focused()
                 expect(stop).to_be_disabled()
+                expect(readout).not_to_be_visible()
                 expect(page.locator("#viewer video")).to_have_count(0)
                 expect(page.locator("#label-container, #predictionList")).not_to_contain_text("%")
                 calls = page.evaluate("cameraCheck.calls.length")
@@ -879,12 +914,13 @@ def verify_demo_recovery(browser, origin):
 
             sample.press("Enter")
             expect(status).to_have_text(RESULT)
+            expect(readout).not_to_be_visible()
             expect(page.get_by_role("button", name="View upload results")).not_to_be_visible()
             expect(page.get_by_role("button", name="Back to selected sample")).to_be_visible()
             page.evaluate("cameraCheck.visibility(true); cameraCheck.visibility(false)")
             expect(status).to_have_text(RESULT)
             assert page.evaluate("cameraCheck.calls.every(call => call.audio === false) && cameraCheck.tracks.every(track => track.readyState === 'ended')")
-            print(f"PASS {path}: retry, image upload, camera permission, cancellation, backgrounding, and disconnect")
+            print(f"PASS {path}: retry, image upload, camera permission and readout, cancellation, backgrounding, and disconnect")
         finally:
             ctx.close()
 
@@ -1179,6 +1215,7 @@ def verify_video_uploads(browser, origin):
                 assert video.evaluate("v => v.controls && v.ended && v.src.startsWith('blob:')")
                 expect(stop).to_be_enabled()
                 expect(results).to_contain_text("% confidence")
+                expect(demo.get_by_role("button", name="Read current camera prediction")).not_to_be_visible()
             check_upload_results_navigation(page, demo, video_btn)
             video.evaluate("v => { v.currentTime = 0; return v.play(); }")
             expect(status).to_contain_text("Uploaded video inference running")
