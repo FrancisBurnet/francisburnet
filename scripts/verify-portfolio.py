@@ -987,29 +987,41 @@ def verify_model_load_cancellation(browser, origin):
         finally:
             page.close()
 
-    page = browser.new_page()
-    try:
-        # Shorten only the model deadline while leaving the production code path intact.
-        page.add_init_script("""(() => {
-            const schedule = window.setTimeout;
-            window.setTimeout = (fn, delay, ...args) => schedule(fn, delay === 120000 ? 1000 : delay, ...args);
-            const insert = Node.prototype.appendChild;
-            Node.prototype.appendChild = function (node) {
-                if (node instanceof HTMLScriptElement && node.src.includes('asset=tfjs-4-22-0')) {
-                    node.type = 'application/octet-stream';
-                }
-                return insert.call(this, node);
-            };
-        })()""")
-        assert page.goto(origin + "/assets/demos/automating-port-operations-detector.html").ok
-        page.locator(".sample-card").first.press("Enter")
-        expect(page.get_by_role("status")).to_contain_text("Model loading timed out. Check your connection.")
-        expect(page.locator("[data-cancel-model]:not([hidden])")).to_have_count(0)
-        expect(page.locator("#sampleFeedback p")).to_contain_text("Choose the input again to retry")
-        assert page.locator('script[src*="asset=tfjs-4-22-0"]').count() == 0
-    finally:
-        page.close()
-    print("PASS a stuck inference runtime reaches the model timeout and clears its loading state")
+    for path, deadline in (
+        ("automating-port-operations-detector.html", 120_000),
+        ("session-10-maskdetector.html?engine=tm", 120_000),
+        ("session-10-maskdetector.html?engine=capstone", 300_000),
+    ):
+        page = browser.new_page()
+        try:
+            # Shorten only the model deadline while leaving the production code path intact.
+            page.add_init_script("""(() => {
+                const schedule = window.setTimeout;
+                window.setTimeout = (fn, delay, ...args) => {
+                    if (delay === 120000 || delay === 300000) {
+                        window.observedModelDeadline = delay;
+                        delay = 1000;
+                    }
+                    return schedule(fn, delay, ...args);
+                };
+                const insert = Node.prototype.appendChild;
+                Node.prototype.appendChild = function (node) {
+                    if (node instanceof HTMLScriptElement && node.src.includes('asset=tfjs-4-22-0')) {
+                        node.type = 'application/octet-stream';
+                    }
+                    return insert.call(this, node);
+                };
+            })()""")
+            assert page.goto(origin + "/assets/demos/" + path).ok
+            page.locator(".sample-card").first.press("Enter")
+            expect(page.get_by_role("status")).to_contain_text("Model loading timed out. Check your connection.")
+            assert page.evaluate("window.observedModelDeadline") == deadline, path
+            expect(page.locator("[data-cancel-model]:not([hidden])")).to_have_count(0)
+            expect(page.locator("#sampleFeedback p")).to_contain_text("Choose the input again to retry")
+            assert page.locator('script[src*="asset=tfjs-4-22-0"]').count() == 0
+        finally:
+            page.close()
+    print("PASS stuck runtimes hit the configured model deadlines and clear their loading state")
 
 
 def verify_camera_stop_cancels_model(browser, origin):
@@ -1314,18 +1326,14 @@ def verify_demos(page, origin):
         assert not runtime_requests and not original_requests, (path, runtime_requests, original_requests)
         original = urljoin(origin + "/", first.get_attribute("data-src"))
         if path == "/face-mask-demo.php":
-            expect(demo.get_by_role("heading", level=1)).to_have_text("ResNet50 Mask Classifier")
-            assert urlsplit(page.get_by_role("link", name="Try lightweight benchmark").get_attribute("href")).query == "engine=tm"
-            with page.expect_response(re.compile(r"/assets/models/session-10-capstone-resnet50-fp16/model\.json\?v=[a-f0-9]{12}$")) as packed:
-                first.press("Enter")
-            assert packed.value.ok
-            assert any(weight.get("quantization", {}).get("dtype") == "float16"
-                       for group in packed.value.json()["weightsManifest"] for weight in group["weights"])
-        else:
-            first.press("Enter")
+            expect(demo.get_by_role("heading", level=1)).to_have_text("Teachable Machine Mask Classifier")
+        first.press("Enter")
         expect(status).to_have_text(RESULT, timeout=60_000)
         expect(first.locator("+ #sampleFeedback p")).to_have_text(status.inner_text())
         assert any("/demo-runtime.php?" in url for url in runtime_requests)
+        if path == "/face-mask-demo.php":
+            model_requests = [url for url in runtime_requests if "/assets/models/" in url]
+            assert model_requests and all("/session-10-tm/" in url for url in model_requests), model_requests
         assert original_requests == [original], (path, original_requests)
         expect(demo.locator("#viewer img")).to_have_attribute("src", first.get_attribute("data-src"))
         page.remove_listener("request", watch_runtime)
@@ -1416,6 +1424,52 @@ def verify_demo_entry(browser, origin):
     finally:
         page.close()
     print("PASS demo input controls above the fold and full standalone context on a 390px mobile viewport")
+
+
+def verify_mask_model_choice(browser, origin):
+    url = origin + "/face-mask-demo.php"
+    page = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    try:
+        model_requests = []
+        page.on("request", lambda r: model_requests.append(r.url) if "/assets/models/" in r.url else None)
+        assert page.goto(url, wait_until="load").ok
+        choices = page.get_by_role("navigation", name="Face mask model")
+        light = choices.get_by_role("link", name="Teachable Machine (2 MB)")
+        capstone = choices.get_by_role("link", name="ResNet50 (47 MB)")
+        frame = page.locator("iframe#live-demo")
+        title = frame.content_frame.get_by_role("heading", level=1)
+        expect(light).to_have_attribute("aria-current", "true")
+        expect(title).to_have_text("Teachable Machine Mask Classifier")
+        capstone.press("Enter")
+        expect(page).to_have_url(url + "?engine=capstone")
+        expect(page.locator('link[rel="canonical"]')).to_have_attribute("href", url)
+        expect(capstone).to_have_attribute("aria-current", "true")
+        expect(light).not_to_have_attribute("aria-current", "true")
+        expect(title).to_have_text("ResNet50 Mask Classifier")
+        standalone = page.get_by_role("link", name="Open standalone demo")
+        assert urlsplit(standalone.get_attribute("href")).query == "engine=capstone"
+        assert not model_requests, model_requests
+
+        sample = frame.content_frame.locator(".sample-card").first
+        with page.expect_response(re.compile(r"/assets/models/session-10-capstone-resnet50-fp16/model\.json\?v=[a-f0-9]{12}$")) as packed:
+            sample.press("Enter")
+        assert packed.value.ok
+        assert any(weight.get("quantization", {}).get("dtype") == "float16"
+                   for group in packed.value.json()["weightsManifest"] for weight in group["weights"])
+        expect(frame.content_frame.get_by_role("status")).to_have_text(RESULT, timeout=60_000)
+        assert model_requests and all("/session-10-capstone-resnet50-fp16/" in item for item in model_requests)
+        model_requests.clear()
+        light.tap()
+        expect(page).to_have_url(url)
+        expect(title).to_have_text("Teachable Machine Mask Classifier")
+        expect(light).to_have_attribute("aria-current", "true")
+        assert not model_requests, model_requests
+        assert page.goto(url + "?engine[]=capstone").ok
+        expect(light).to_have_attribute("aria-current", "true")
+        expect(title).to_have_text("Teachable Machine Mask Classifier")
+    finally:
+        page.close()
+    print("PASS face mask model choice, distinct standalone and embedded modes, canonical URL, and on-demand ResNet50 inference")
 
 
 def verify_demo_landscape(browser, origin):
@@ -2190,6 +2244,7 @@ def main():
         verify_demo_landscape(browser, origin)
         verify_demo_startup_fallback(browser, origin)
         verify_demos(page, origin)
+        verify_mask_model_choice(browser, origin)
         if args.comparison:
             verify_sample_thumbnail_failure(browser, origin)
             verify_driving_input_switch(page, origin)

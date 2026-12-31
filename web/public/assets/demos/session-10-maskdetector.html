@@ -316,7 +316,7 @@
 </main>
 
 <script src="../js/demo-camera.js?v=4"></script>
-<script src="../js/demo-input.js?v=4"></script>
+<script src="../js/demo-input.js?v=5"></script>
 <script src="../js/demo-runtime.js?v=2"></script>
 <script src="../js/demo-sample-feedback.js?v=3"></script>
 <script src="../js/demo-model-cache.js?v=2"></script>
@@ -494,7 +494,7 @@ function initializeDemo() {
         modelMetadata = metadata;
         weights?.pruneOldVersions().catch(() => {});
         modelReady = true;
-    });
+    }, modelEngine === 'capstone' ? 300_000 : undefined);
 
     function renderPredictions(prediction) {
         if (labelContainer.children.length !== prediction.length) {

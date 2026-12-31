@@ -53,7 +53,7 @@ function createDemoVideoScheduler() {
 }
 
 // Share one in-flight load. A timeout or explicit cancellation clears it for retry.
-function retryableDemoLoader(load) {
+function retryableDemoLoader(load, deadlineMs = demoModelDeadlineMs) {
     let active;
     let ready;
     const cancelButtons = [...document.querySelectorAll('[data-cancel-model]')];
@@ -80,7 +80,7 @@ function retryableDemoLoader(load) {
         showCancel(true);
         const timer = setTimeout(() => controller.abort(
             new Error('Model loading timed out. Check your connection.')
-        ), demoModelDeadlineMs);
+        ), deadlineMs);
         const work = Promise.resolve().then(() => {
             if (signal.aborted) throw signal.reason;
             return load(signal);
