@@ -409,6 +409,22 @@ main[id], main section[id], .credential-thumb-card[id] {
     max-inline-size: 100%;
 }
 
+.demo-page-actions .demo-entry-jump {
+    display: none;
+}
+
+@media (max-height: 540px) {
+    .demo-page-actions .demo-entry-jump {
+        display: inline-flex;
+    }
+}
+
+@media (min-width: 992px) and (min-height: 421px) {
+    .portfolio-demo-page .live-demo-frame {
+        scroll-margin-block-start: 5rem;
+    }
+}
+
 .vessel-split-details summary {
     min-block-size: 1.75rem;
     cursor: pointer;
