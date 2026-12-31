@@ -1693,6 +1693,53 @@ def verify_video_uploads(browser, origin):
             assert not downloads, downloads
             check_upload_results_navigation(page, demo, video_btn)
 
+            frame = page.locator("iframe.live-demo-frame")
+            frame.evaluate("""element => {
+                const win = element.contentWindow;
+                const schedule = win.setTimeout.bind(win);
+                win.setTimeout = (callback, delay, ...args) =>
+                    schedule(callback, delay === 15000 ? 1500 : delay, ...args);
+                const media = win.HTMLMediaElement.prototype;
+                const load = media.load;
+                media.load = function () {
+                    if (!this.getAttribute('src')?.startsWith('blob:')) return load.call(this);
+                    media.load = load;
+                    this.removeAttribute('src');
+                };
+            }""")
+            video_input.set_input_files(fixtures[0])
+            expect(status).to_contain_text("first video frame took too long to decode", timeout=7000)
+            expect(video).to_have_count(0)
+            expect(stop).to_be_disabled()
+            assert not downloads, downloads
+
+            frame.evaluate("""element => {
+                const win = element.contentWindow;
+                const fetch = win.fetch.bind(win);
+                win.interruptedVideoCheck = { waiting: false, aborted: false };
+                win.fetch = (resource, options) => {
+                    const check = win.interruptedVideoCheck;
+                    if (!check.waiting && String(resource).endsWith('/metadata.json')) {
+                        check.waiting = true;
+                        return new win.Promise((resolve, reject) => options.signal.addEventListener('abort', () => {
+                            check.aborted = true;
+                            reject(options.signal.reason);
+                        }, { once: true }));
+                    }
+                    return fetch(resource, options);
+                };
+            }""")
+            video_input.set_input_files(fixtures[0])
+            expect(status).to_contain_text("Classifying the first video frame")
+            page.wait_for_function("document.querySelector('iframe.live-demo-frame').contentWindow.interruptedVideoCheck.waiting")
+            stop.focus()
+            video.dispatch_event("error")
+            expect(status).to_contain_text("The video could not continue playing")
+            expect(video).to_have_count(0)
+            expect(stop).to_be_disabled()
+            expect(video_btn).to_be_focused()
+            assert frame.evaluate("element => element.contentWindow.interruptedVideoCheck.aborted")
+
             # Hold model metadata during preparation; Stop must not wait for inference to initialize.
             model_url = re.compile(r"/assets/models/[^/]+/metadata\.json$")
             pending = []
@@ -1750,7 +1797,7 @@ def verify_video_uploads(browser, origin):
             expect(video).to_have_count(0)
             assert not sent, sent
             assert page.evaluate("document.documentElement.scrollWidth === 320")
-            print(f"PASS {path}: invalid clip, MP4 and WebM, cancellation, pause/replay, autoplay fallback, and no media uploads")
+            print(f"PASS {path}: decode timeout, interrupted initialization, MP4 and WebM, playback, and no media uploads")
         finally:
             page.close()
 

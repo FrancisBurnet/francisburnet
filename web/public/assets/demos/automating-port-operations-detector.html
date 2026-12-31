@@ -434,7 +434,7 @@
 </main>
 
 <script src="../js/demo-camera.js?v=5"></script>
-<script src="../js/demo-input.js?v=7"></script>
+<script src="../js/demo-input.js?v=8"></script>
 <script src="../js/demo-runtime.js?v=2"></script>
 <script src="../js/demo-sample-feedback.js?v=3"></script>
 <script src="../js/demo-model-cache.js?v=4"></script>
@@ -649,6 +649,7 @@ function initializeDemo() {
         stopBtn.disabled = true;
         cameraReadout.clear();
         loopBusy = false;
+        videoUpload?.controller.abort();
 
         if (activeElement && activeElement.tagName === 'VIDEO') {
             activeElement.pause();
@@ -658,7 +659,6 @@ function initializeDemo() {
         }
 
         if (videoUpload) {
-            videoUpload.controller.abort();
             URL.revokeObjectURL(videoUpload.url);
             videoUpload = null;
         }
@@ -828,16 +828,20 @@ function initializeDemo() {
         statusEl.textContent = 'Preparing uploaded video...';
         const fail = (error) => {
             if (activeElement !== video) return;
+            const restoreFocus = [document.body, video, stopBtn].includes(document.activeElement);
             stopLiveInput();
+            ensureModelLoaded.cancel();
             clearViewer();
             const message = 'Could not run uploaded video inference: ' + error.message;
             renderError(message);
             statusEl.textContent = message;
-            if (document.activeElement === document.body) videoBtn.focus();
+            if (restoreFocus) videoBtn.focus();
         };
         try {
             await prepareDemoVideo(video, upload.url, upload.controller.signal);
             if (activeElement !== video) return;
+            video.addEventListener('error', () => fail(new Error('The video could not continue playing. Try another file.')),
+                { once: true, signal: upload.controller.signal });
             statusEl.textContent = 'Classifying the first video frame...';
             await predictAndRender(video, 'First frame classified.');
             if (activeElement !== video) return;
@@ -860,7 +864,6 @@ function initializeDemo() {
                 videoScheduler.cancel();
                 statusEl.textContent = 'Uploaded video finished. ' + laneStatusEl.textContent;
             });
-            video.addEventListener('error', () => fail(new Error('The video could not continue playing. Try another file.')));
             await video.play();
         } catch (error) {
             if (activeElement !== video) return;
