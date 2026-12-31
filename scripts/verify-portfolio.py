@@ -864,6 +864,101 @@ def check_upload_results_navigation(page, demo, upload):
     expect(upload).to_be_in_viewport()
 
 
+def verify_camera_startup_recovery(browser, origin):
+    camera = """() => {
+        const test = window.cameraStartupCheck = { tracks: [], playback: 'hold', calls: [] };
+        const schedule = window.setTimeout;
+        window.setTimeout = (callback, delay, ...args) =>
+            schedule(callback, delay === 12000 ? 1500 : delay, ...args);
+        navigator.mediaDevices ||= {};
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 64;
+        canvas.getContext('2d').fillRect(0, 0, 64, 64);
+        if (!canvas.captureStream) {
+            // Windows WebKit has no media capture; emulate only the startup contract.
+            Object.defineProperty(HTMLMediaElement.prototype, 'srcObject', {
+                configurable: true,
+                get() { return this.cameraStartupSource || null; },
+                set(value) { this.cameraStartupSource = value; }
+            });
+        }
+        navigator.mediaDevices.getUserMedia = async constraints => {
+            test.calls.push(constraints);
+            const stream = canvas.captureStream ? canvas.captureStream(5) : (() => {
+                const track = new EventTarget();
+                track.readyState = 'live';
+                track.stop = () => { track.readyState = 'ended'; };
+                return { getTracks: () => [track], getVideoTracks: () => [track] };
+            })();
+            test.tracks.push(stream.getVideoTracks()[0]);
+            if (test.permissionHeld) await new Promise(resolve => { test.release = resolve; });
+            return stream;
+        };
+        const play = HTMLMediaElement.prototype.play;
+        HTMLMediaElement.prototype.play = function() {
+            if (!this.srcObject) return play.call(this);
+            test.startedPlayback = true;
+            if (test.playback === 'throw') throw new Error('Playback failed synchronously');
+            return new Promise(() => {});
+        };
+    }"""
+    paths = (
+        ("autonomous-driving-classifier.html", "disconnect"),
+        ("automating-port-operations-detector.html", "timeout"),
+        ("session-10-maskdetector.html?engine=tm", "throw"),
+    )
+    for path, failure in paths:
+        page = browser.new_page(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True)
+        try:
+            page.add_init_script(f"({camera})()")
+            models = []
+            page.on("request", lambda request: models.append(request.url) if (
+                "/demo-runtime.php?" in request.url or "/assets/models/" in request.url
+            ) else None)
+            assert page.goto(origin + "/assets/demos/" + path).ok
+            status = page.get_by_role("status")
+            start = page.locator("#startBtn")
+            stop = page.locator("#stopBtn")
+            if failure == "throw":
+                page.evaluate("cameraStartupCheck.playback = 'throw'")
+            start.press("Enter")
+            page.wait_for_function("Boolean(cameraStartupCheck.startedPlayback)")
+            if failure == "disconnect":
+                page.evaluate("""() => {
+                    const track = cameraStartupCheck.tracks.at(-1);
+                    track.stop();
+                    track.dispatchEvent(new Event('ended'));
+                }""")
+            messages = {
+                "disconnect": "Camera disconnected before the preview started",
+                "timeout": "The camera preview took too long to start",
+                "throw": "Could not start the camera",
+            }
+            expect(status).to_contain_text(messages[failure], timeout=7000)
+            expect(start).to_be_enabled()
+            expect(stop).to_be_disabled()
+            expect(page.locator("#viewer video")).to_have_count(0)
+            assert page.evaluate("cameraStartupCheck.tracks.every(track => track.readyState === 'ended')")
+            assert not models, (path, models)
+
+            page.evaluate("cameraStartupCheck.permissionHeld = true")
+            start.press("Enter")
+            page.wait_for_function("Boolean(cameraStartupCheck.release)")
+            sample = page.locator(".sample-card").first
+            sample.press("Enter")
+            expect(status).to_have_text(RESULT, timeout=60_000)
+            result = status.inner_text()
+            page.evaluate("cameraStartupCheck.release()")
+            page.wait_for_function("cameraStartupCheck.tracks.every(track => track.readyState === 'ended')")
+            expect(status).to_have_text(result)
+            expect(page.locator("#viewer video")).to_have_count(0)
+            expect(page.locator("#viewer img")).to_be_visible()
+            assert page.evaluate("cameraStartupCheck.calls.every(call => call.audio === false)")
+        finally:
+            page.close()
+    print("PASS camera playback disconnect, timeout, and exception recover; late permission does not replace a sample")
+
+
 def verify_demo_recovery(browser, origin):
     camera = """() => {
         const test = window.cameraCheck = { calls: [], tracks: [], mode: 'deny' };
@@ -3037,6 +3132,7 @@ def main():
             verify_driving_input_switch(page, origin)
             verify_mask_comparison(page, origin)
         if args.media:
+            verify_camera_startup_recovery(browser, origin)
             verify_large_image_uploads(browser, origin)
             verify_model_load_cancellation(browser, origin)
             verify_model_download_progress(browser, origin)
