@@ -4235,8 +4235,17 @@ def verify_mask_comparison(page, origin):
             frame.locator(".sample-card").nth(sample).click()
             expect(status).to_contain_text("Top result: " + label)
             rows = frame.locator("#label-container .prediction").all_inner_texts()
-            scores = [float(re.search(r"([\d.]+)%", row)[1]) for row in rows]
-            assert len(scores) == 3 and isclose(sum(scores), 100, abs_tol=0.2), (title, scores)
+            assert len(rows) == 3, (title, rows)
+            bounds = []
+            for row in rows:
+                if row.endswith("Less than 0.1% confidence"):
+                    bounds.append((0, 0.1))
+                else:
+                    score = float(re.search(r"(\d+\.\d)% confidence$", row)[1])
+                    assert 0 <= score <= 100, (title, row)
+                    bounds.append((max(0, score - 0.05), min(100, score + 0.05)))
+            assert sum(low for low, _ in bounds) <= 100.000001, (title, rows)
+            assert sum(high for _, high in bounds) >= 99.999999, (title, rows)
         summary.focus()
         page.keyboard.press("Enter")
         expect(page.locator("details[data-demo-disclosure] iframe[src]")).to_have_count(0)
