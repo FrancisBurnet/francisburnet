@@ -664,6 +664,51 @@ def verify_capstone_titles(browser, origin):
     print("PASS all 12 capstone headings, hub links, matching breadcrumbs, and responsive layout")
 
 
+def verify_enlarged_navigation_and_banners(browser, origin):
+    page = browser.new_page(viewport={"width": 992, "height": 780})
+    try:
+        for route in ("/about.php", "/certificates.php", "/incremental-capstone.php",
+                      "/autonomous-driving-capstone.php", "/automating-port-operations.php",
+                      "/capstone-session-6.php", "/capstone-session-10.php"):
+            assert page.goto(origin + route, wait_until="domcontentloaded").ok
+            for mode, css in (
+                ("custom spacing", "*{line-height:1.5!important;letter-spacing:.12em!important;word-spacing:.16em!important} p{margin-bottom:2em!important}"),
+                ("200% root text", "html{font-size:200%!important}"),
+            ):
+                override = page.add_style_tag(content=css)
+                nav = page.get_by_role("navigation", name="Primary")
+                projects = nav.get_by_role("button", name="Projects", exact=True)
+                projects.press("Enter")
+                panel = page.locator("#" + projects.get_attribute("aria-controls"))
+                expect(panel.get_by_role("link", name="All Projects", exact=True)).to_be_visible()
+                assert panel.evaluate("""async menu => {
+                    await document.fonts.ready;
+                    const nav = menu.closest('nav');
+                    const right = document.documentElement.clientWidth;
+                    const within = item => {
+                        const bounds = item.getBoundingClientRect();
+                        return bounds.left >= -1 && bounds.right <= right + 1;
+                    };
+                    return document.body.scrollWidth <= right && within(menu)
+                        && [...nav.querySelectorAll('#mainNav .nav-link, .dropdown-menu.show a')].every(within);
+                }"""), (route, mode)
+                projects.press("Escape")
+                expect(projects).to_be_focused()
+                expect(panel).to_be_hidden()
+                assert page.locator("main .hero-visual").first.evaluate("""element => {
+                    const box = element.getBoundingClientRect();
+                    return [...element.querySelectorAll('.hero-overlay, .hero-overlay > *')].every(node => {
+                        const bounds = node.getBoundingClientRect();
+                        return bounds.top >= box.top && bounds.bottom <= box.bottom + 1
+                            && bounds.left >= box.left && bounds.right <= box.right + 1;
+                    });
+                }"""), (route, mode)
+                override.evaluate("element => element.remove()")
+    finally:
+        page.close()
+    print("PASS enlarged desktop navigation and banner text with spacing overrides and 200% root text")
+
+
 def verify_share_metadata(page, origin, robots):
     routes = {
         "/": "portfolio", "/about.php": "portfolio", "/projects.php": "portfolio",
@@ -3097,6 +3142,7 @@ def main():
         verify_capstone_outline(browser, origin)
         verify_assignment_directions(browser, origin)
         verify_capstone_titles(browser, origin)
+        verify_enlarged_navigation_and_banners(browser, origin)
         verify_playground_handoff(page, origin)
         verify_capstone_overviews(browser, origin)
         verify_text_spacing(page, origin)
