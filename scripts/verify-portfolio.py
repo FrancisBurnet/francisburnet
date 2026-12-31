@@ -1044,6 +1044,7 @@ def verify_demo_entry(browser, origin):
             assert page.goto(origin + path, wait_until="load").ok
             frame = page.locator("iframe.live-demo-frame")
             frame.content_frame.locator("#uploadBtn").wait_for(state="attached", timeout=15_000)
+            expect(frame.content_frame.locator(".shell")).to_have_class("shell shell--embedded")
             # Read the child controls without scrolling the outer page to the iframe.
             box = frame.evaluate("""async (frame) => {
                 await document.fonts.ready;
