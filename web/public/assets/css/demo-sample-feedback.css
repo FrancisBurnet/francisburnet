@@ -45,6 +45,12 @@
     outline-offset: 3px;
 }
 
+@media (pointer: coarse) {
+    .controls button {
+        min-block-size: 44px;
+    }
+}
+
 @media (forced-colors: active) {
     .sample-choice .sample-card[aria-pressed="true"] {
         border: 3px double ButtonText;
