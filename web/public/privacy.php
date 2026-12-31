@@ -23,7 +23,7 @@ require_once __DIR__ . '/../includes/nav.php';
 
         <h2 class="h5 mt-4" id="demo-privacy">Browser Demos and Your Media</h2>
         <p>The first-party vehicle, vessel, and face-mask classifiers process your selected images, supported video clips, and camera frames in your browser. They do not upload that media to FrancisBurnet.com or to the services that provide the model libraries.</p>
-        <p>The demos ask for camera access only when you select the camera control. They do not request microphone access. Stop the camera from the demo or revoke the permission in your browser.</p>
+        <p>The demos ask for camera access only when you select the camera control. They do not request microphone access. The camera stops when you use Stop, switch to a sample or file, or leave the demo or switch away from its tab. It does not restart automatically. You can revoke camera permission in your browser.</p>
         <p>Your browser downloads the models, supporting libraries, and any built-in samples it displays. It may keep copies of model weights on your device for repeat visits. Selected media and camera frames are not stored in that model cache. You can remove cached copies through your browser's site-data settings.</p>
 
         <h2 class="h5 mt-4">Cookies and Similar Technologies</h2>

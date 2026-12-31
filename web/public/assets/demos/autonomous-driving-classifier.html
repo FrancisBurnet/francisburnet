@@ -419,7 +419,7 @@
     </div>
 </main>
 
-<script src="../js/demo-camera.js?v=2"></script>
+<script src="../js/demo-camera.js?v=3"></script>
 <script src="../js/demo-input.js?v=3"></script>
 <script src="../js/demo-runtime.js?v=2"></script>
 <script src="../js/demo-sample-feedback.js?v=2"></script>
@@ -845,6 +845,17 @@ function initializeDemo() {
         }
     }
 
+    function interruptCamera(message, request = cameraRequest) {
+        if (!request || cameraRequest !== request) return;
+        const stopFocused = document.activeElement === stopBtn;
+        stopLiveInput();
+        ensureModelLoaded.cancel();
+        clearViewer();
+        renderWaiting('No live prediction.');
+        statusEl.textContent = message;
+        if (stopFocused) startBtn.focus({ preventScroll: true });
+    }
+
     async function startCamera() {
         stopLiveInput();
         clearViewer();
@@ -869,11 +880,7 @@ function initializeDemo() {
             if (!stream) return;
             cameraOpened = true;
             stream.getVideoTracks().forEach((track) => track.addEventListener('ended', () => {
-                if (cameraRequest !== request) return;
-                stopLiveInput();
-                clearViewer();
-                renderWaiting('No live prediction.');
-                statusEl.textContent = 'Camera disconnected. Try a built-in sample or upload.';
+                interruptCamera('Camera disconnected. Try a built-in sample or upload.', request);
             }, { once: true }));
             statusEl.textContent = 'Preparing the autonomous-driving model for the camera...';
             await ensureModelLoaded();
@@ -913,7 +920,10 @@ function initializeDemo() {
         predictFromUploadedVideo(selectedFile);
     });
     startBtn.addEventListener('click', startCamera);
-    window.addEventListener('pagehide', stopLiveInput);
+    watchDemoCameraVisibility(interruptCamera);
+    window.addEventListener('pagehide', () => {
+        if (videoUpload) stopLiveInput();
+    });
     stopBtn.addEventListener('click', () => {
         const wasVideoUpload = Boolean(videoUpload);
         stopLiveInput();
