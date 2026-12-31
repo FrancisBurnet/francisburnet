@@ -117,6 +117,30 @@ def verify_index_boundaries(page, origin, robots):
     print("PASS discoverable noindex directives on artifact, sample, and embed routes")
 
 
+def verify_canonical_aliases(page, origin):
+    for alias, target in (
+        ("/index.php/old", "/"),
+        ("/projects.php/", "/projects.php"),
+        ("/projects.php/old", "/projects.php"),
+        ("/capstone-session-10.php/old", "/capstone-session-10.php"),
+        ("/face-mask-demo.php/old", "/face-mask-demo.php"),
+        ("/landsc8pe/index.php/old", "/landsc8pe.php"),
+        ("/sitemap.php/old", "/sitemap.php"),
+    ):
+        query = "?source=test%2Balias&view=brief"
+        for method in ("GET", "HEAD"):
+            reply = page.request.fetch(origin + alias + query, method=method, max_redirects=0)
+            assert reply.status == 301 and reply.headers.get("location") == origin + target + query, (alias, method, reply.status, reply.headers)
+        reply = page.request.get(origin + target + query, max_redirects=0)
+        assert reply.ok, (target, reply.status)
+
+    if origin == "https://francisburnet.com":
+        for alias, target in (("/projects.php/old", "/projects.php"), ("/sitemap.php", "/sitemap.php")):
+            reply = page.request.head("https://www.francisburnet.com" + alias + "?source=www", max_redirects=0)
+            assert reply.status == 301 and reply.headers.get("location") == origin + target + "?source=www", alias
+    print("PASS permanent PHP alias redirects, query preservation, and unchanged canonical routes")
+
+
 def verify_error_recovery(page, origin):
     browser_width = 320
     page.set_viewport_size({"width": browser_width, "height": 844})
@@ -1935,6 +1959,7 @@ def main():
         browser = playwright.chromium.launch(channel="chrome")
         page = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
         robots = verify_pages(page, origin)
+        verify_canonical_aliases(page, origin)
         verify_index_boundaries(page, origin, robots)
         verify_error_recovery(page, origin)
         verify_pdf_preview(browser, origin)

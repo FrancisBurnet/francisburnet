@@ -31,24 +31,17 @@ foreach ($stylesPathCandidates as $stylesPath) {
     }
 }
 
-$requestUri = (string) ($_SERVER['REQUEST_URI'] ?? '/');
-$requestPath = (string) (parse_url($requestUri, PHP_URL_PATH) ?? '/');
-$homepageAlias = $requestPath === '/index.php';
-if ($requestPath === '' || $requestPath === '/index.php') {
-    $requestPath = '/';
-}
-$canonicalPath = $canonicalPath ?? $requestPath;
+// Use the executed PHP file so path-info suffixes never become canonical pages.
+$scriptName = basename((string) ($_SERVER['SCRIPT_FILENAME'] ?? $_SERVER['SCRIPT_NAME'] ?? ''));
+$scriptPath = $scriptName === 'index.php' ? '/' : '/' . $scriptName;
+$canonicalPath = $canonicalPath ?? (isset($portfolioPages[$scriptPath]) ? $scriptPath : portfolio_request_path());
 $compactHeader = $compactHeader || $canonicalPath === '/';
 if ($compactHeader && $canonicalPath !== '/') {
     $headerHeadshotPath = null;
 }
 $metadata = $portfolioPages[$canonicalPath] ?? null;
-$wwwHost = strcasecmp((string) ($_SERVER['HTTP_HOST'] ?? ''), 'www.francisburnet.com') === 0;
-$isPageView = in_array((string) ($_SERVER['REQUEST_METHOD'] ?? ''), ['GET', 'HEAD'], true);
-if ($isPageView && $metadata !== null && ($homepageAlias || $wwwHost || $canonicalPath !== $requestPath)) {
-    $query = (string) ($_SERVER['QUERY_STRING'] ?? '');
-    header('Location: ' . $siteBaseUrl . $canonicalPath . ($query !== '' ? '?' . $query : ''), true, 301);
-    exit;
+if ($metadata !== null) {
+    portfolio_redirect_page_alias($siteBaseUrl, $canonicalPath);
 }
 $pageLabel = $metadata[0] ?? ($currentSubPage !== '' ? $currentSubPage : $currentPage);
 $pageTitle = $pageTitle ?? ($canonicalPath === '/' ? $siteName . ' | ' . $pageLabel : ($pageLabel !== '' ? $pageLabel . ' | ' : '') . $siteName);
@@ -60,15 +53,7 @@ $shareCard = $portfolioShareRoutes[$canonicalPath] ?? null;
 $socialImageUrl = $siteBaseUrl . ($shareCard !== null ? '/assets/images/share/' . $shareCard . '.jpg' : '/assets/images/fb-monogram.png');
 $socialImageType = $shareCard !== null ? 'image/jpeg' : 'image/png';
 $twitterCard = $socialImageWidth > $socialImageHeight ? 'summary_large_image' : 'summary';
-$scriptName = basename((string) ($_SERVER['SCRIPT_NAME'] ?? ''));
-$defaultNoIndexScripts = [
-    'artifact.php',
-    'capstone-template.php',
-    'session-10-mask-test.php',
-    'session-10-sample.php',
-    'vessel-sample.php',
-];
-if ($isPreview || ($pageRobots === '' && in_array($scriptName, $defaultNoIndexScripts, true))) {
+if ($isPreview || ($pageRobots === '' && $metadata === null)) {
     $pageRobots = 'noindex, nofollow';
 }
 if ($pageRobots === '') {
