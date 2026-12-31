@@ -910,7 +910,7 @@ def check_upload_results_navigation(page, demo, upload):
 
 
 def verify_camera_startup_recovery(browser, origin):
-    camera = """() => {
+    camera = """(simulateTracks) => {
         const test = window.cameraStartupCheck = { tracks: [], playback: 'hold', calls: [] };
         const schedule = window.setTimeout;
         window.setTimeout = (callback, delay, ...args) =>
@@ -919,8 +919,9 @@ def verify_camera_startup_recovery(browser, origin):
         const canvas = document.createElement('canvas');
         canvas.width = canvas.height = 64;
         canvas.getContext('2d').fillRect(0, 0, 64, 64);
-        if (!canvas.captureStream) {
-            // Windows WebKit has no media capture; emulate only the startup contract.
+        const useRealTracks = !simulateTracks && Boolean(canvas.captureStream);
+        if (!useRealTracks) {
+            // Some engines lack capture or do not dispatch synthetic events on native tracks.
             Object.defineProperty(HTMLMediaElement.prototype, 'srcObject', {
                 configurable: true,
                 get() { return this.cameraStartupSource || null; },
@@ -929,7 +930,7 @@ def verify_camera_startup_recovery(browser, origin):
         }
         navigator.mediaDevices.getUserMedia = async constraints => {
             test.calls.push(constraints);
-            const stream = canvas.captureStream ? canvas.captureStream(5) : (() => {
+            const stream = useRealTracks ? canvas.captureStream(5) : (() => {
                 const track = new EventTarget();
                 track.readyState = 'live';
                 track.stop = () => { track.readyState = 'ended'; };
@@ -953,9 +954,10 @@ def verify_camera_startup_recovery(browser, origin):
         ("session-10-maskdetector.html?engine=tm", "throw"),
     )
     for path, failure in paths:
-        page = browser.new_page(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True)
+        page = browser.new_page(viewport={"width": 390, "height": 844},
+                                is_mobile=browser.browser_type.name != "firefox", has_touch=True)
         try:
-            page.add_init_script(f"({camera})()")
+            page.add_init_script(f"({camera})({str(browser.browser_type.name == 'firefox').lower()})")
             models = []
             page.on("request", lambda request: models.append(request.url) if (
                 "/demo-runtime.php?" in request.url or "/assets/models/" in request.url
@@ -971,7 +973,6 @@ def verify_camera_startup_recovery(browser, origin):
             if failure == "disconnect":
                 page.evaluate("""() => {
                     const track = cameraStartupCheck.tracks.at(-1);
-                    track.stop();
                     track.dispatchEvent(new Event('ended'));
                 }""")
             messages = {
@@ -1585,7 +1586,8 @@ def verify_large_image_uploads(browser, origin):
         ("session-10-maskdetector.html?engine=capstone", photos[0]),
         ("session-10-maskdetector.html?engine=optimized", photos[1]),
     ):
-        page = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+        page = browser.new_page(viewport={"width": 390, "height": 844},
+                                is_mobile=browser.browser_type.name != "firefox", has_touch=True)
         try:
             assert page.goto(origin + "/assets/demos/" + path, wait_until="domcontentloaded").ok
             status = page.get_by_role("status")
@@ -1917,7 +1919,8 @@ def verify_demos(page, origin):
 
 
 def verify_demo_entry(browser, origin):
-    page = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    page = browser.new_page(viewport={"width": 390, "height": 844},
+                            is_mobile=browser.browser_type.name != "firefox", has_touch=True)
     try:
         for path in DEMO_PATHS:
             assert page.goto(origin + path, wait_until="load").ok
@@ -1997,7 +2000,8 @@ def verify_mask_model_choice(browser, origin):
 
 
 def verify_demo_landscape(browser, origin):
-    page = browser.new_page(viewport={"width": 844, "height": 390}, is_mobile=True, has_touch=True)
+    page = browser.new_page(viewport={"width": 844, "height": 390},
+                            is_mobile=browser.browser_type.name != "firefox", has_touch=True)
     try:
         for path in DEMO_PATHS:
             page.set_viewport_size({"width": 844, "height": 390})
@@ -2013,6 +2017,10 @@ def verify_demo_landscape(browser, origin):
             expect(target).to_be_focused()
             expect(demo.locator("#uploadBtn")).to_be_in_viewport()
             page.keyboard.press("Tab")
+            if browser.browser_type.name == "firefox":
+                # Gecko exposes the iframe itself before entering its controls.
+                expect(frame).to_be_focused()
+                page.keyboard.press("Tab")
             expect(demo.locator("#uploadBtn")).to_be_focused()
             assert frame.evaluate("""(el) => {
                 const doc = el.contentDocument;
@@ -3266,9 +3274,22 @@ def main():
     parser.add_argument("--url", default="https://francisburnet.com")
     parser.add_argument("--comparison", action="store_true", help="also test the driving input race and all three mask comparison models")
     parser.add_argument("--media", action="store_true", help="also test model outages, file uploads, and simulated camera recovery")
+    parser.add_argument("--firefox-demos", action="store_true", help="run the focused Firefox demo suite instead of the Chromium suite")
     args = parser.parse_args()
     origin = args.url.rstrip("/")
     with sync_playwright() as playwright:
+        if args.firefox_demos:
+            with playwright.firefox.launch() as browser:
+                verify_demo_entry(browser, origin)
+                verify_demo_landscape(browser, origin)
+                page = browser.new_page(viewport={"width": 390, "height": 844}, has_touch=True)
+                try:
+                    verify_demos(page, origin)
+                finally:
+                    page.close()
+                verify_camera_startup_recovery(browser, origin)
+                verify_large_image_uploads(browser, origin)
+            return
         browser = playwright.chromium.launch(channel="chrome")
         page = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
         robots = verify_pages(page, origin)
