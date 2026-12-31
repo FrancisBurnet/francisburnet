@@ -11,6 +11,7 @@ $escapeDemoText = static fn(string $value): string => htmlspecialchars($value, E
         <p class="mb-3">Your files and camera frames stay in your browser. <a href="privacy.php#demo-privacy">Demo privacy details</a></p>
 
         <div class="demo-page-actions d-flex flex-wrap gap-2">
+            <a class="btn btn-outline-dark demo-entry-jump" href="#live-demo">Jump to demo</a>
             <a class="btn btn-primary" href="<?php echo $escapeDemoText($demoAssetUrl); ?>">Open standalone demo</a>
             <a class="btn btn-outline-dark" href="<?php echo $escapeDemoText($projectPageUrl); ?>">View project evidence</a>
             <?php if (isset($lightweightDemoUrl)): ?>
@@ -20,6 +21,7 @@ $escapeDemoText = static fn(string $value): string => htmlspecialchars($value, E
     </section>
 
     <iframe
+        id="live-demo"
         src="<?php echo $escapeDemoText($demoAssetUrl . '?view=embed'); ?>"
         class="live-demo-frame"
         data-auto-height-frame

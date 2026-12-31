@@ -40,11 +40,7 @@
     outline-offset: 3px;
 }
 
-@media (max-width: 560px) {
-    .sample-grid {
-        grid-template-columns: minmax(0, 1fr);
-    }
-
+@media (max-width: 860px) {
     .sample-choice .sample-card {
         display: grid;
         grid-template-columns: 4rem minmax(0, 1fr);
@@ -60,5 +56,17 @@
     .sample-choice .sample-card-body {
         padding: 0;
         overflow-wrap: anywhere;
+    }
+}
+
+@media (561px <= width <= 860px) {
+    .sample-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 560px) {
+    .sample-grid {
+        grid-template-columns: minmax(0, 1fr);
     }
 }

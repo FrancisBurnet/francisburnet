@@ -1370,6 +1370,42 @@ def verify_demo_entry(browser, origin):
     print("PASS demo input controls above the fold and full standalone context on a 390px mobile viewport")
 
 
+def verify_demo_landscape(browser, origin):
+    page = browser.new_page(viewport={"width": 844, "height": 390}, is_mobile=True, has_touch=True)
+    try:
+        for path in DEMO_PATHS:
+            page.set_viewport_size({"width": 844, "height": 390})
+            url = origin + path
+            assert page.goto(url, wait_until="load").ok
+            frame = page.locator("iframe#live-demo")
+            demo = frame.content_frame
+            link = page.get_by_role("link", name="Jump to demo")
+            expect(link).to_be_visible()
+            link.press("Enter")
+            expect(page).to_have_url(url + "#live-demo")
+            expect(demo.locator("#uploadBtn")).to_be_in_viewport()
+            assert frame.evaluate("""(el) => {
+                const doc = el.contentDocument;
+                const grid = doc.querySelector('.sample-grid');
+                const cards = [...grid.querySelectorAll('.sample-card')];
+                return cards.length > 0 && grid.scrollHeight < 660 && cards.every(card => {
+                    const image = card.querySelector('img').getBoundingClientRect();
+                    return image.width === 64 && image.height === 64 && card.scrollWidth <= card.clientWidth + 2;
+                });
+            }"""), path
+            # A resize back to portrait must preserve the same loaded input controls.
+            page.set_viewport_size({"width": 390, "height": 844})
+            expect(link).not_to_be_visible()
+            expect(demo.get_by_role("button", name="Try a built-in sample")).to_be_visible()
+            assert frame.evaluate("""(el) => {
+                const doc = el.contentDocument;
+                return doc.documentElement.scrollWidth <= el.clientWidth + 1 && document.documentElement.scrollWidth === 390;
+            }"""), path
+    finally:
+        page.close()
+    print("PASS landscape demo jump, compact sample rows, and portrait reflow")
+
+
 def verify_demo_startup_fallback(browser, origin):
     projects = (
         "/autonomous-driving-capstone.php", "/capstone-session-10.php", "/automating-port-operations.php",
@@ -2103,6 +2139,7 @@ def main():
         verify_navigation_fallback(browser, origin)
         verify_runtime_delivery(page, origin)
         verify_demo_entry(browser, origin)
+        verify_demo_landscape(browser, origin)
         verify_demo_startup_fallback(browser, origin)
         verify_demos(page, origin)
         if args.comparison:
