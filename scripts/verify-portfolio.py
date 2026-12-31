@@ -2534,6 +2534,27 @@ def verify_first_party_fonts(browser, origin):
     print("PASS smaller same-origin serif, all language subsets, and narrow fallback without fonts")
 
 
+def verify_home_font_preload(browser, origin):
+    font = "/assets/css/space-grotesk-v22-latin.woff2"
+    for width, route, preloaded in ((390, "/", True), (1440, "/", False), (390, "/about.php", False)):
+        page = browser.new_page(viewport={"width": width, "height": 844})
+        try:
+            requests = []
+            page.on("request", lambda request: requests.append(request.url) if request.url == origin + font else None)
+            assert page.goto(origin + route, wait_until="load").ok
+            assert page.evaluate("""async () => {
+                await document.fonts.ready;
+                return [...document.fonts].some(face => face.family.replace(/["']/g, '') === 'Space Grotesk'
+                    && face.status === 'loaded');
+            }""")
+            assert requests == [origin + font], (width, route, requests)
+            initiators = page.evaluate("url => performance.getEntriesByName(url).map(entry => entry.initiatorType)", origin + font)
+            assert initiators == ["link" if preloaded else "css"], (width, route, initiators)
+        finally:
+            page.close()
+    print("PASS mobile homepage preload reuses the existing font request and does not affect desktop or other pages")
+
+
 def verify_certificate_fallback(browser, origin):
     for mode in ("no JavaScript", "Bootstrap blocked", "site script blocked"):
         page = browser.new_page(viewport={"width": 320, "height": 844}, java_script_enabled=mode != "no JavaScript")
@@ -3160,6 +3181,7 @@ def main():
         verify_project_index(browser, origin)
         verify_navigation_and_prototypes(page, origin)
         verify_first_party_fonts(browser, origin)
+        verify_home_font_preload(browser, origin)
         verify_navigation_without_cdn(browser, origin)
         verify_home_brand_and_grouped_navigation(browser, origin)
         verify_home_wordmark_delivery(browser, origin)

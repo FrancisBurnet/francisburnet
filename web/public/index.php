@@ -20,7 +20,8 @@ $portfolioDatasets = [
 ];
 $currentPage = 'Home';
 $homeUrl = rtrim($siteBaseUrl, '/') . '/';
-$headExtras = '<script type="application/ld+json">' . json_encode([
+$headExtras = '<link rel="preload" href="/assets/css/space-grotesk-v22-latin.woff2" as="font" type="font/woff2" crossorigin media="(max-width: 767px)">' . "\n"
+    . '<script type="application/ld+json">' . json_encode([
     '@context' => 'https://schema.org',
     '@type' => 'WebSite',
     '@id' => $homeUrl . '#website',
