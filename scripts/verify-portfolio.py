@@ -1760,6 +1760,62 @@ def verify_portfolio_descriptions(page, origin):
     print("PASS architecture links and source-backed homepage model and prototype descriptions")
 
 
+def verify_project_index(browser, origin):
+    url = origin + "/projects.php"
+    groups = (
+        ("Computer Vision", "projects-deep-learning", (
+            "autonomous-driving-capstone.php", "automating-port-operations.php", "capstone-session-10.php",
+        )),
+        ("Applied Data Science", "projects-applied-data-science", ("capstone-4.php",)),
+        ("Machine Learning", "projects-machine-learning", ("capstone-session-5.php", "capstone-session-8.php")),
+        ("Product Prototype", "projects-live-class-project", ("landsc8pe.php",)),
+        ("Python for AI", "projects-python-for-ai", ("certificates.php#certificate-python-for-ai",)),
+    )
+    page = browser.new_page(viewport={"width": 320, "height": 844}, java_script_enabled=False)
+    try:
+        assert page.goto(url, wait_until="load").ok
+        expect(page.get_by_role("heading", level=1, name="Selected AI Engineering Projects")).to_be_visible()
+        main = page.get_by_role("main")
+        expect(main).not_to_contain_text(re.compile(r"Placeholder|View Section|\bPlanned\b"))
+        sections = page.get_by_role("navigation", name="Project categories")
+        for title, anchor, paths in groups:
+            sections.get_by_role("link", name=title, exact=True).press("Enter")
+            section = main.get_by_role("region", name=title, exact=True)
+            expect(page).to_have_url(url + "#" + anchor)
+            expect(section).to_be_focused()
+            for path in paths:
+                link = section.locator(f'a[href="{path}"]')
+                expect(link).to_be_visible()
+                assert page.request.head(urljoin(url, path)).ok, path
+        vision = main.get_by_role("region", name="Computer Vision")
+        expect(vision.get_by_role("img")).to_have_count(3)
+        for label, path in (("vehicle", "autonomous-driving"), ("vessel", "vessel"), ("mask", "face-mask")):
+            expect(vision.get_by_role("link", name=f"Try {label} classifier")).to_have_attribute("href", path + "-demo.php")
+        for width in (320, 768, 1440):
+            page.set_viewport_size({"width": width, "height": 844})
+            assert page.evaluate("document.documentElement.scrollWidth === innerWidth"), width
+            assert vision.locator("img").evaluate_all("async imgs => { await Promise.all(imgs.map(img => img.decode())); return imgs.every(img => img.naturalWidth === 720); }")
+        main.get_by_role("link", name="Python for AI course certificate").press("Enter")
+        expect(page).to_have_url(origin + "/certificates.php#certificate-python-for-ai")
+        expect(page.locator("#certificate-python-for-ai")).to_be_focused()
+    finally:
+        page.close()
+
+    page = browser.new_page(viewport={"width": 1440, "height": 844})
+    try:
+        assert page.goto(origin + "/").ok
+        nav = page.get_by_role("navigation", name="Primary")
+        nav.get_by_role("button", name="Projects", exact=True).press("Enter")
+        expect(nav.get_by_role("link", name="View Computer Vision", exact=True)).to_be_visible()
+        expect(nav.get_by_role("link", name=re.compile("Python For AI Projects|Machine Learning Projects|Applied Data Science Projects"))).to_have_count(0)
+        nav.get_by_role("link", name="View Machine Learning", exact=True).press("Enter")
+        expect(page).to_have_url(url + "#projects-machine-learning")
+        expect(page.get_by_role("region", name="Machine Learning", exact=True)).to_be_focused()
+    finally:
+        page.close()
+    print("PASS project categories, published evidence and demo links, image reflow, and legacy bookmark targets")
+
+
 def verify_navigation_and_prototypes(page, origin):
     for width, height, position in ((320, 256, "static"), (1280, 400, "static"), (1440, 880, "sticky")):
         page.set_viewport_size({"width": width, "height": height})
@@ -1863,6 +1919,7 @@ def main():
         verify_datasets_and_profile(page, origin)
         verify_certificates(page, origin)
         verify_portfolio_descriptions(page, origin)
+        verify_project_index(browser, origin)
         verify_navigation_and_prototypes(page, origin)
         verify_first_party_fonts(browser, origin)
         verify_navigation_without_cdn(browser, origin)

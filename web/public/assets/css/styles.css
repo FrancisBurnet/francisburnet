@@ -254,6 +254,10 @@ summary:focus-visible,
     border-radius: 0.45rem 0.45rem 0 0;
 }
 
+.project-index a:not(.btn) {
+    color: #0b3c5d;
+}
+
 main[id], main section[id], .credential-thumb-card[id] {
     scroll-margin-top: 5rem;
 }
