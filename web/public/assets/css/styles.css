@@ -890,6 +890,27 @@ main[id], main section[id], .credential-thumb-card[id] {
         0 10px 22px rgba(0, 0, 0, 0.4);
 }
 
+.capstone-hero .hero-overlay-title {
+    max-width: min(32ch, 100%);
+    overflow-wrap: anywhere;
+}
+
+.capstone-index-item h3 {
+    overflow-wrap: anywhere;
+}
+
+.capstone-breadcrumb .breadcrumb {
+    align-items: baseline;
+    column-gap: 0.1rem;
+    overflow-wrap: anywhere;
+}
+
+.capstone-breadcrumb .breadcrumb-item a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 1.75rem;
+}
+
 .capstone-summary-card,
 .capstone-summary-copy {
     text-align: left;

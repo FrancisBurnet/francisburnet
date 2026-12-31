@@ -318,6 +318,67 @@ def verify_capstone_outline(browser, origin):
     print("PASS all 12 capstone outlines, on-demand PDFs, and keyboard artifact round trips")
 
 
+def verify_capstone_titles(browser, origin):
+    page = browser.new_page(viewport={"width": 320, "height": 844}, java_script_enabled=False)
+    try:
+        hub = origin + "/incremental-capstone.php"
+        assert page.goto(hub).ok
+        hub_title = page.title().split(" | ")[0]
+        expect(page.get_by_role("heading", name=hub_title, level=1)).to_be_visible()
+        tracks = (
+            ("applied-data-science", "Applied Data Science"),
+            ("machine-learning", "Machine Learning"),
+            ("deep-learning", "Deep Learning"),
+        )
+        for number in range(1, 13):
+            if number != 1:
+                assert page.goto(hub).ok
+            track, track_name = tracks[(number - 1) // 4]
+            prefix = "capstone" if number <= 4 else "capstone-session"
+            route = f"/{prefix}-{number}.php"
+            card = page.locator(f"#{track} article").filter(has=page.get_by_text(f"Capstone {number}", exact=True))
+            link = card.get_by_role("link")
+            title = link.inner_text()
+            assert len(title.split()) >= 3 and not title.startswith("Capstone "), title
+            expect(link).to_have_attribute("href", route.removeprefix("/"))
+            link.press("Enter")
+            expect(page).to_have_url(origin + route)
+            expect(page.get_by_role("heading", level=1)).to_have_text(title)
+            expect(page.locator("main .hero-overlay-eyebrow")).to_have_text(f"Capstone {number}")
+            assert page.title().split(" | ")[0] == title
+            assert page.locator('meta[property="og:title"]').get_attribute("content") == page.title()
+            trail = page.get_by_role("navigation", name="Breadcrumb", exact=True)
+            expect(trail.locator('[aria-current="page"]')).to_have_text(title)
+            expect(trail.get_by_role("link", name="Capstones")).to_have_attribute("href", "/incremental-capstone.php")
+            track_link = trail.get_by_role("link", name=track_name)
+            expect(track_link).to_have_attribute("href", f"/incremental-capstone.php#{track}")
+            data = [json.loads(text) for text in page.locator('script[type="application/ld+json"]').all_text_contents()]
+            breadcrumbs = [item for item in data if item.get("@type") == "BreadcrumbList"]
+            assert len(breadcrumbs) == 1
+            assert breadcrumbs[0]["itemListElement"] == [
+                {"@type": "ListItem", "position": 1, "name": "Capstones", "item": hub},
+                {"@type": "ListItem", "position": 2, "name": track_name, "item": f"{hub}#{track}"},
+                {"@type": "ListItem", "position": 3, "name": title, "item": origin + route},
+            ]
+            for width in (320, 768, 992, 1440):
+                page.set_viewport_size({"width": width, "height": 844})
+                assert page.locator("main .hero-visual").evaluate("""async (banner) => {
+                    await document.fonts.ready;
+                    const outer = banner.getBoundingClientRect();
+                    const title = banner.querySelector('.hero-overlay').getBoundingClientRect();
+                    return title.top >= outer.top && title.bottom <= outer.bottom + 1
+                        && document.documentElement.scrollWidth === document.documentElement.clientWidth;
+                }"""), (route, width)
+            if number in (1, 5, 10):
+                track_link.press("Enter")
+                expect(page).to_have_url(f"{hub}#{track}")
+                expect(page.get_by_role("region", name=track_name, exact=True)).to_be_focused()
+            page.set_viewport_size({"width": 320, "height": 844})
+    finally:
+        page.close()
+    print("PASS all 12 capstone headings, hub links, matching breadcrumbs, and responsive layout")
+
+
 def verify_share_metadata(page, origin, robots):
     routes = {
         "/": "portfolio", "/about.php": "portfolio", "/projects.php": "portfolio",
@@ -1502,6 +1563,7 @@ def main():
         verify_share_metadata(page, origin, robots)
         verify_capstone_evidence(page, origin)
         verify_capstone_outline(browser, origin)
+        verify_capstone_titles(browser, origin)
         verify_playground_handoff(page, origin)
         verify_capstone_overviews(browser, origin)
         verify_text_spacing(page, origin)
