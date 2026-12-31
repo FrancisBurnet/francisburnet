@@ -1953,6 +1953,33 @@ def verify_demo_entry(browser, origin):
     print("PASS demo input controls above the fold and full standalone context on a 390px mobile viewport")
 
 
+def verify_demo_touch_targets(browser, origin):
+    page = browser.new_page(viewport={"width": 320, "height": 844},
+                            is_mobile=browser.browser_type.name != "firefox", has_touch=True)
+    try:
+        assert page.evaluate("matchMedia('(pointer: coarse)').matches")
+        for path in DEMO_PATHS:
+            assert page.goto(origin + path, wait_until="load").ok
+            frame = page.locator("iframe.live-demo-frame").content_frame
+            upload = frame.locator("#uploadBtn")
+            expect(upload).to_be_visible()
+            buttons = frame.locator(".controls button")
+            sizes = buttons.evaluate_all("""buttons => buttons.map(button => {
+                const {left, right, width, height} = button.getBoundingClientRect();
+                return {id: button.id, left, right, width, height, view: innerWidth};
+            })""")
+            assert sizes and all(s["width"] >= 44 and s["height"] >= 44 and
+                                 0 <= s["left"] < s["right"] <= s["view"] for s in sizes), (path, sizes)
+
+            bounds = upload.bounding_box()
+            with page.expect_file_chooser() as chooser:
+                upload.tap(position={"x": bounds["width"] / 2, "y": bounds["height"] - 3})
+            assert chooser.value.element.get_attribute("id") == "imageInput", path
+    finally:
+        page.close()
+    print("PASS 44px demo touch targets and image chooser activation at 320px")
+
+
 def verify_mask_model_choice(browser, origin):
     url = origin + "/face-mask-demo.php"
     page = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
@@ -3281,6 +3308,7 @@ def main():
         if args.firefox_demos:
             with playwright.firefox.launch() as browser:
                 verify_demo_entry(browser, origin)
+                verify_demo_touch_targets(browser, origin)
                 verify_demo_landscape(browser, origin)
                 page = browser.new_page(viewport={"width": 390, "height": 844}, has_touch=True)
                 try:
@@ -3333,6 +3361,7 @@ def main():
         verify_navigation_fallback(browser, origin)
         verify_runtime_delivery(page, origin)
         verify_demo_entry(browser, origin)
+        verify_demo_touch_targets(browser, origin)
         verify_demo_landscape(browser, origin)
         verify_demo_startup_fallback(browser, origin)
         verify_embed_delivery_recovery(browser, origin)
