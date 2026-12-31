@@ -6,6 +6,7 @@ from csv import DictReader
 from datetime import date, datetime, timezone
 import json
 from math import isclose
+from pathlib import Path
 import re
 from urllib.parse import parse_qs, urlencode, urljoin, urlsplit
 from urllib.robotparser import RobotFileParser
@@ -4031,15 +4032,95 @@ def verify_mask_comparison(page, origin):
         print(f"PASS {title}: mask comparison fixtures, keyboard and mobile reflow")
 
 
+def verify_accessibility_states(browser, origin, axe_script):
+    def scan(frame, label):
+        if not frame.evaluate("typeof axe === 'object'"):
+            frame.add_script_tag(path=axe_script)
+        violations = frame.evaluate("""async () => {
+            const {violations} = await axe.run({
+                runOnly: {type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']},
+                resultTypes: ['violations']
+            });
+            return violations.map(rule => [rule.id, rule.nodes.map(node => node.target)]);
+        }""")
+        assert not violations, (label, violations)
+        print(f"PASS axe: {label}", flush=True)
+
+    dimensions = {"width": 320, "height": 720}
+    with browser.new_page(viewport=dimensions, has_touch=True) as page:
+        assert page.goto(origin + "/").ok
+        page.get_by_role("button", name="Toggle navigation").press("Enter")
+        page.locator("#mainNav.show").wait_for()
+        for label in ("About", "Incremental Capstone", "Projects", "Live Demos"):
+            trigger = page.get_by_role("button", name=label, exact=True)
+            trigger.press("Enter")
+            expect(trigger).to_have_attribute("aria-expanded", "true")
+            scan(page, "open " + label + " menu")
+            trigger.press("Escape")
+            expect(trigger).to_have_attribute("aria-expanded", "false")
+
+    for path in DEMO_PATHS:
+        with browser.new_page(viewport=dimensions, has_touch=True, is_mobile=True) as page:
+            assert page.goto(origin + path).ok
+            iframe = page.locator("iframe.live-demo-frame")
+            iframe.scroll_into_view_if_needed()
+            demo = iframe.element_handle().content_frame()
+            demo.locator(".sample-card").last.press("Enter")
+            expect(demo.get_by_role("status")).to_have_text(RESULT, timeout=90_000)
+            scan(demo, path + " embedded prediction")
+
+    with browser.new_page(viewport=dimensions, has_touch=True) as page:
+        page.route("**/assets/demos/session-10-maskdetector.html?**", lambda route: route.fulfill(
+            status=503, content_type="text/html", body="<title>Demo unavailable</title>"))
+        assert page.goto(origin + "/face-mask-demo.php").ok
+        page.locator("iframe.live-demo-frame").evaluate("el => { if (!el.hidden) el.scrollIntoView({block:'center'}); }")
+        expect(page.get_by_role("button", name="Retry embedded demo")).to_be_visible(timeout=25_000)
+        scan(page, "failed frame and retry control")
+
+    with browser.new_page(viewport=dimensions, has_touch=True) as page:
+        page.route("**/assets/models/**/metadata.json", lambda route: route.fulfill(status=503, body="Unavailable"))
+        assert page.goto(origin + "/assets/demos/automating-port-operations-detector.html").ok
+        page.locator(".sample-card").last.press("Enter")
+        expect(page.get_by_role("status")).to_contain_text("Could not complete the prediction")
+        scan(page, "vessel model failure")
+
+    with browser.new_page(viewport=dimensions, has_touch=True) as page:
+        assert page.goto(origin + "/assets/demos/session-10-maskdetector.html?engine=tm").ok
+        page.evaluate("""() => {
+            navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('Test denied', 'NotAllowedError'));
+        }""")
+        page.locator("#startBtn").press("Enter")
+        expect(page.get_by_role("status")).to_contain_text("Camera permission was denied")
+        scan(page, "mask camera denial")
+
+    with browser.new_page(viewport=dimensions, has_touch=True) as page:
+        assert page.goto(origin + "/assets/demos/autonomous-driving-classifier.html").ok
+        with page.expect_file_chooser() as pending:
+            page.locator("#uploadBtn").press("Enter")
+        pending.value.set_files({"name": "invalid.png", "mimeType": "image/png", "buffer": b"not an image"})
+        expect(page.get_by_role("status")).to_contain_text("Could not run uploaded image inference")
+        scan(page, "driving invalid image")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--url", default="https://francisburnet.com")
     parser.add_argument("--comparison", action="store_true", help="also test the driving input race and all three mask comparison models")
     parser.add_argument("--media", action="store_true", help="also test model outages, file uploads, and simulated camera recovery")
     parser.add_argument("--firefox-demos", action="store_true", help="run the focused Firefox demo suite instead of the Chromium suite")
+    parser.add_argument("--axe-states", type=Path, metavar="AXE_MIN_JS",
+                        help="run only the interactive accessibility checks with a local axe-core script")
     args = parser.parse_args()
+    if args.axe_states and not args.axe_states.is_file():
+        parser.error("--axe-states requires a readable local axe.min.js file")
+    if args.axe_states and (args.firefox_demos or args.media or args.comparison):
+        parser.error("--axe-states is a separate smoke mode and cannot be combined with other modes")
     origin = args.url.rstrip("/")
     with sync_playwright() as playwright:
+        if args.axe_states:
+            with playwright.chromium.launch(channel="chrome") as browser:
+                verify_accessibility_states(browser, origin, args.axe_states.resolve())
+            return
         if args.firefox_demos:
             with playwright.firefox.launch() as browser:
                 verify_demo_entry(browser, origin)
