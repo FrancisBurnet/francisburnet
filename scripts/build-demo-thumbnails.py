@@ -1,5 +1,6 @@
 """Build gallery-only WebP thumbnails from the reviewed demo fixtures."""
 
+import argparse
 import hashlib
 import json
 from pathlib import Path
@@ -33,6 +34,9 @@ def thumbnail_name(entry):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--compact-only", action="store_true", help="leave the existing desktop thumbnails unchanged")
+    args = parser.parse_args()
     samples = {}
     for entry in json.loads(MANIFEST.read_text(encoding="utf-8")):
         name = thumbnail_name(entry)
@@ -51,9 +55,15 @@ def main():
     for name, original in samples.items():
         with Image.open(original) as source:
             preview = ImageOps.exif_transpose(source).convert("RGB")
-            preview.thumbnail((320, 320), Image.Resampling.LANCZOS)
-            preview.save(OUTPUT / name, "WEBP", quality=78, method=6)
-        print(f"{name}: {(OUTPUT / name).stat().st_size:,} bytes")
+            compact_path = OUTPUT / name.replace(".webp", "-compact.webp")
+            # The compact rows show a centered square crop at up to 64 CSS pixels.
+            compact = ImageOps.fit(preview, (192, 192), Image.Resampling.LANCZOS)
+            compact.save(compact_path, "WEBP", quality=76, method=6)
+            print(f"{compact_path.name}: {compact_path.stat().st_size:,} bytes")
+            if not args.compact_only:
+                preview.thumbnail((320, 320), Image.Resampling.LANCZOS)
+                preview.save(OUTPUT / name, "WEBP", quality=78, method=6)
+                print(f"{name}: {(OUTPUT / name).stat().st_size:,} bytes")
 
 
 if __name__ == "__main__":

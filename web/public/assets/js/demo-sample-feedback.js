@@ -139,7 +139,14 @@ function renderDemoSampleGallery(grid, group, samples, onSelect) {
         image.loading = 'lazy';
         image.decoding = 'async';
         image.addEventListener('error', () => { image.style.visibility = 'hidden'; }, { once: true });
-        image.src = '../images/demo-samples/' + group + '-' + sample.id + '.webp';
+        const preview = '../images/demo-samples/' + group + '-' + sample.id;
+        const compact = document.createElement('source');
+        compact.media = '(max-width: 860px)';
+        compact.type = 'image/webp';
+        compact.srcset = preview + '-compact.webp';
+        const picture = document.createElement('picture');
+        picture.append(compact, image);
+        image.src = preview + '.webp';
 
         const body = document.createElement('span');
         body.className = 'sample-card-body';
@@ -150,7 +157,7 @@ function renderDemoSampleGallery(grid, group, samples, onSelect) {
         note.className = 'sample-card-note';
         note.textContent = sample.note;
         body.append(title, ' ', note);
-        button.append(image, body);
+        button.append(picture, body);
 
         const choice = document.createElement('div');
         choice.className = 'sample-choice';
