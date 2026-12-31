@@ -233,10 +233,14 @@ def verify_pdf_preview(browser, origin):
                 const pixels = el.getContext('2d').getImageData(0, 0, el.width, el.height).data;
                 return el.width > el.clientWidth && pixels.some((value, i) => i % 4 !== 3 && value < 128);
             }"""), number
-            page.get_by_text(f"Page {number} text", exact=True).press("Enter")
+            summary = page.get_by_text(f"Page {number} text", exact=True)
+            assert summary.evaluate("""node => Boolean(node.compareDocumentPosition(
+                document.getElementById('pdf-viewer')) & Node.DOCUMENT_POSITION_FOLLOWING)""")
+            summary.press("Enter")
+            expect(summary).to_be_focused()
             expect(page.locator("#pdf-page-text")).to_be_visible()
             assert len(page.locator("#pdf-page-text").inner_text().strip()) > 80
-            page.get_by_text(f"Page {number} text", exact=True).press("Enter")
+            summary.press("Enter")
             if number < 4:
                 next_page.press("Enter")
                 expect(next_page).to_be_focused()
@@ -248,6 +252,27 @@ def verify_pdf_preview(browser, origin):
         original = page.get_by_role("link", name="Open original PDF (new tab)")
         original_path = urljoin(view, original.get_attribute("href"))
         download = urljoin(view, page.get_by_role("link", name="Download Original File").get_attribute("href"))
+        assert page.goto(view + "&embed=1", wait_until="load").ok
+        page.set_viewport_size({"width": 320, "height": 568})
+        expect(status).to_have_text("Page 1 of 4")
+        summary = page.locator("#pdf-page-text-label")
+        expect(summary).to_be_in_viewport(ratio=1)
+        next_page.focus()
+        page.keyboard.press("Tab")
+        expect(summary).to_be_focused()
+        page.keyboard.press("Enter")
+        first_text = page.locator("#pdf-page-text").inner_text()
+        assert first_text.strip()
+        page.keyboard.press("Shift+Tab")
+        expect(next_page).to_be_focused()
+        page.keyboard.press("Enter")
+        expect(status).to_have_text("Page 2 of 4")
+        expect(next_page).to_be_focused()
+        expect(summary).to_have_text("Page 2 text")
+        expect(page.locator("#pdf-page-text")).to_be_visible()
+        assert page.locator("#pdf-page-text").inner_text() != first_text
+        assert page.evaluate("document.documentElement.scrollWidth === 320")
+
         for url in (original_path, download):
             response = page.request.head(url)
             assert response.ok and response.headers["content-type"] == "application/pdf"

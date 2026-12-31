@@ -359,12 +359,12 @@ if ($mode === 'view') {
         </nav>
         <section id="pdf-page" class="pdf-page" aria-labelledby="pdf-page-heading" hidden>
             <h2 id="pdf-page-heading" class="h5"></h2>
-            <div id="pdf-viewer"></div>
             <details>
                 <summary id="pdf-page-text-label"></summary>
                 <p>Extracted text may not preserve tables, images, or reading order.</p>
                 <pre id="pdf-page-text"></pre>
             </details>
+            <div id="pdf-viewer"></div>
         </section>
         <?php
         $renderedBody = (string) ob_get_clean();
@@ -641,11 +641,12 @@ HTML;
         }
 
         .pdf-page details {
-            margin-top: 0.75rem;
+            margin-bottom: 0.75rem;
         }
 
         .pdf-page summary {
-            padding: 0.45rem 0;
+            min-block-size: 2.75rem;
+            padding: 0.65rem 0;
             color: #0b3c5d;
             width: fit-content;
         }
