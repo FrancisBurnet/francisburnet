@@ -355,6 +355,87 @@ def verify_capstone_notebook_loading(browser, origin):
     print("PASS 12 on-demand notebook previews, keyboard reader round trips, and reader without the site script")
 
 
+def verify_artifact_preview_recovery(browser, origin):
+    url = origin + "/capstone-1.php"
+    for kind, outage in (("notebook", "abort"), ("pdf", "503"), ("notebook", "timeout")):
+        page = browser.new_page(viewport={"width": 320, "height": 844})
+        attempts = []
+        held = []
+        try:
+            page.add_init_script("""(() => {
+                const schedule = window.setTimeout;
+                window.setTimeout = (callback, delay, ...args) =>
+                    schedule(callback, delay === 20000 ? 1800 : delay, ...args);
+            })()""")
+
+            def fail_once(route):
+                attempts.append(route.request.url)
+                if len(attempts) > 1:
+                    route.continue_()
+                elif outage == "abort":
+                    route.abort()
+                elif outage == "503":
+                    route.fulfill(status=503, content_type="text/html", body="<h1>Unavailable</h1>")
+                else:
+                    held.append(route)
+
+            page.route(re.compile(r"/artifact\.php\?.*&embed=1$"), fail_once)
+            assert page.goto(url).ok
+            section = page.locator("#notebook-evidence" if kind == "notebook" else "#project-directions")
+            disclosure = section.locator(f"[data-{kind}-disclosure]")
+            summary = disclosure.locator("summary")
+            frame = disclosure.locator("iframe")
+            status = disclosure.get_by_role("status")
+            assert not attempts
+            summary.press("Enter")
+            failure = "took too long" if outage == "timeout" else re.compile(r"could not load|took too long")
+            expect(status).to_contain_text(failure, timeout=7000)
+            expect(frame).to_be_hidden()
+            expect(disclosure.locator("iframe[src]")).to_have_count(0)
+            for route in held:
+                route.abort()
+            full_page = section.get_by_role("link", name="Open notebook reader" if kind == "notebook" else "Open PDF Viewer")
+            expect(full_page).to_be_visible()
+            retry = disclosure.get_by_role("button", name="Retry inline preview")
+            expect(summary).to_be_focused()
+            page.keyboard.press("Tab")
+            expect(retry).to_be_focused()
+            page.keyboard.press("Enter")
+            expect(status).to_have_text("Inline preview ready.", timeout=9000)
+            expect(status).to_be_focused()
+            expect(retry).to_be_hidden()
+            if kind == "notebook":
+                expect(frame.content_frame.locator(".notebook-cell").first).to_be_visible()
+            else:
+                expect(frame.content_frame.get_by_role("status")).to_have_text(re.compile(r"^Page 1 of \d+$"), timeout=30_000)
+                assert frame.content_frame.locator("canvas.pdf-canvas").evaluate("canvas => canvas.width >= 180")
+            assert attempts == [attempts[0], attempts[0]]
+            summary.press("Enter")
+            expect(disclosure.locator("iframe[src]")).to_have_count(0)
+            expect(disclosure.get_by_role("status", include_hidden=True)).to_be_empty()
+            summary.press("Enter")
+            expect(frame).to_be_visible()
+            expect(status).to_be_empty()
+            assert len(attempts) == 3
+            full_page.press("Enter")
+            expect(page.get_by_role("link", name="Download Original File")).to_be_visible()
+            page.get_by_role("link", name="Back to Capstone 1").press("Enter")
+            expect(page).to_have_url(url + "#" + section.get_attribute("id"))
+            expect(section).to_be_focused()
+        finally:
+            page.close()
+
+    page = browser.new_page(java_script_enabled=False)
+    try:
+        assert page.goto(url).ok
+        expect(page.locator("[data-pdf-disclosure]")).to_be_hidden()
+        expect(page.get_by_role("link", name="Open PDF Viewer")).to_be_visible()
+        expect(page.get_by_role("link", name="Download PDF").first).to_be_visible()
+    finally:
+        page.close()
+    print("PASS notebook/PDF inline outage, retry, fresh reopen, full viewer, and no-script links")
+
+
 def verify_capstone_outline(browser, origin):
     page = browser.new_page(viewport={"width": 320, "height": 844})
     try:
@@ -2857,6 +2938,7 @@ def main():
         verify_share_metadata(page, origin, robots)
         verify_capstone_evidence(page, origin)
         verify_capstone_notebook_loading(browser, origin)
+        verify_artifact_preview_recovery(browser, origin)
         verify_capstone_outline(browser, origin)
         verify_assignment_directions(browser, origin)
         verify_capstone_titles(browser, origin)

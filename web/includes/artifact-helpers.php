@@ -330,7 +330,7 @@ function project_render_embedded_pdf_section(string $pdfPath): string
     ?>
     <section id="project-directions" class="content-card p-4 p-lg-5 mb-4" tabindex="-1" aria-labelledby="project-directions-heading">
         <h2 id="project-directions-heading" class="section-title">Original Project PDF</h2>
-        <details class="mb-3" data-pdf-disclosure>
+        <details class="mb-3" data-pdf-disclosure hidden>
             <summary>Preview project PDF</summary>
             <div class="pdf-embed-frame mt-2">
                 <iframe
@@ -338,7 +338,6 @@ function project_render_embedded_pdf_section(string $pdfPath): string
                     title="Original project PDF preview"
                 ></iframe>
             </div>
-            <noscript><a href="<?php echo htmlspecialchars($viewUrl, ENT_QUOTES, 'UTF-8'); ?>">Open project PDF preview</a></noscript>
         </details>
         <div class="artifact-actions">
             <a class="btn btn-outline-dark" href="<?php echo htmlspecialchars($viewUrl, ENT_QUOTES, 'UTF-8'); ?>">Open PDF Viewer</a>

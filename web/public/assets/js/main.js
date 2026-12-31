@@ -17,14 +17,79 @@ document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('details[data-pdf-disclosure], details[data-notebook-disclosure]').forEach((details) => {
         const frame = details.querySelector('iframe[data-src]');
         if (!frame) return;
+        const summary = details.querySelector('summary');
+        const preview = frame.closest('.pdf-embed-frame') || frame;
+        const status = document.createElement('p');
+        status.className = 'mb-0';
+        status.setAttribute('role', 'status');
+        status.tabIndex = -1;
+        const retry = document.createElement('button');
+        retry.type = 'button';
+        retry.textContent = 'Retry inline preview';
+        retry.className = 'btn btn-outline-dark mt-2';
+        retry.hidden = true;
+        preview.before(status, retry);
+
+        let pending = false;
+        let deadline;
+        let retrying = false;
+        const stopWaiting = () => {
+            pending = false;
+            clearTimeout(deadline);
+        };
+
+        const fail = (message) => {
+            if (!pending || !details.open) return;
+            stopWaiting();
+            preview.classList.add('d-none');
+            frame.removeAttribute('src');
+            status.textContent = message + ' Retry here or use the full-page link in this section.';
+            retry.hidden = false;
+            if (document.activeElement === status) retry.focus();
+        };
+
+        const startPreview = () => {
+            pending = true;
+            status.textContent = 'Loading inline preview.';
+            deadline = setTimeout(() => fail('The inline preview took too long to load.'), 20_000);
+            // The PDF renderer needs a sized frame while its module initializes.
+            preview.classList.remove('d-none');
+            preview.style.visibility = 'hidden';
+            frame.src = frame.dataset.src;
+        };
+
+        frame.addEventListener('load', () => {
+            if (!pending || !details.open || frame.contentDocument?.URL === 'about:blank') return;
+            if (!frame.contentDocument?.querySelector('main.embed-shell > h1')) {
+                fail('The inline preview could not load.');
+                return;
+            }
+            stopWaiting();
+            status.textContent = retrying ? 'Inline preview ready.' : '';
+            preview.style.removeProperty('visibility');
+        });
+
+        retry.addEventListener('click', () => {
+            retrying = true;
+            startPreview();
+            status.focus({ preventScroll: true });
+            retry.hidden = true;
+        });
 
         const syncPreview = () => {
             if (details.open) {
-                if (!frame.hasAttribute('src')) frame.src = frame.dataset.src;
+                if (!frame.hasAttribute('src') && retry.hidden) startPreview();
             } else {
+                if ([frame, retry, status].includes(document.activeElement)) summary.focus();
+                stopWaiting();
+                retrying = false;
+                preview.classList.add('d-none');
                 frame.removeAttribute('src');
+                status.textContent = '';
+                retry.hidden = true;
             }
         };
+        preview.classList.add('d-none');
         details.addEventListener('toggle', syncPreview);
         syncPreview();
         details.hidden = false;
