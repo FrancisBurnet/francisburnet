@@ -2414,6 +2414,12 @@ def verify_demos(page, origin):
             "/face-mask-demo.php": 45_000,
             "/vessel-demo.php": 110_000,
         }[path]
+        compact_limit = {
+            "/autonomous-driving-demo.php": 38_000,
+            "/face-mask-demo.php": 30_000,
+            "/vessel-demo.php": 57_000,
+        }[path]
+        compact_total = 0
         thumbnail_urls = set()
         for card in cards.all():
             thumb = card.locator("img")
@@ -2423,8 +2429,16 @@ def verify_demos(page, origin):
             response = page.request.head(href)
             assert response.ok and response.headers["content-type"] == "image/webp", href
             thumbnail_total += int(response.headers["content-length"])
+            compact_source = card.locator("picture source")
+            expect(compact_source).to_have_attribute("media", "(max-width: 860px)")
+            compact = compact_source.evaluate("source => new URL(source.srcset, source.baseURI).href")
+            assert compact == href.removesuffix(".webp") + "-compact.webp", compact
+            response = page.request.head(compact)
+            assert response.ok and response.headers["content-type"] == "image/webp", compact
+            compact_total += int(response.headers["content-length"])
             thumbnail_urls.add(href)
         assert 0 < thumbnail_total <= limit and len(thumbnail_urls) == cards.count(), (path, thumbnail_total)
+        assert 0 < compact_total <= compact_limit and compact_total < thumbnail_total, (path, compact_total)
         assert not runtime_requests and not original_requests, (path, runtime_requests, original_requests)
         original = urljoin(origin + "/", first.get_attribute("data-src"))
         if path == "/face-mask-demo.php":
@@ -2836,7 +2850,7 @@ def verify_embed_delivery_recovery(browser, origin):
 def verify_sample_thumbnail_failure(browser, origin):
     page = browser.new_page(viewport={"width": 390, "height": 844})
     try:
-        preview = re.compile(r"/assets/images/demo-samples/vessel-v01\.webp$")
+        preview = re.compile(r"/assets/images/demo-samples/vessel-v01-compact\.webp$")
         page.route(preview, lambda route: route.abort())
         assert page.goto(origin + "/assets/demos/automating-port-operations-detector.html").ok
         sample = page.locator(".sample-card").first
@@ -2849,6 +2863,37 @@ def verify_sample_thumbnail_failure(browser, origin):
     finally:
         page.close()
     print("PASS unavailable sample thumbnail preserves keyboard selection and original-image inference")
+
+
+def verify_responsive_demo_thumbnails(browser, origin):
+    for width, compact in ((390, True), (844, True), (1100, False)):
+        with browser.new_page(viewport={"width": width, "height": 844}, device_scale_factor=2) as page:
+            for path in DEMO_PATHS:
+                requested = []
+
+                def record(request):
+                    if "/assets/images/demo-samples/" in request.url:
+                        requested.append(request.url)
+
+                page.on("request", record)
+                assert page.goto(origin + path).ok
+                frame = page.locator("iframe.live-demo-frame")
+                frame.scroll_into_view_if_needed()
+                assert frame.evaluate("(el, compact) => (el.clientWidth <= 860) === compact", compact), path
+                image = frame.content_frame.locator(".sample-card img").first
+                image.scroll_into_view_if_needed()
+                selected, natural_width, natural_height, displayed = image.evaluate("""async image => {
+                    await image.decode();
+                    return [image.currentSrc, image.naturalWidth, image.naturalHeight, image.getBoundingClientRect().width];
+                }""")
+                assert selected.endswith("-compact.webp") == compact, (width, path, selected)
+                assert requested and all(url.endswith("-compact.webp") == compact for url in requested), requested
+                if compact:
+                    assert (natural_width, natural_height) == (192, 192) and 50 <= displayed <= 64, (path, displayed)
+                else:
+                    assert max(natural_width, natural_height) <= 320 and displayed > 64, (path, displayed)
+                page.remove_listener("request", record)
+    print("PASS compact mobile and landscape thumbnails only; desktop keeps the original previews")
 
 
 def verify_vessel_baseline_predictions(browser, origin):
@@ -4046,6 +4091,7 @@ def main():
         verify_demo_startup_fallback(browser, origin)
         verify_embed_delivery_recovery(browser, origin)
         verify_demos(page, origin)
+        verify_responsive_demo_thumbnails(browser, origin)
         verify_mask_model_choice(browser, origin)
         if args.comparison:
             verify_sample_thumbnail_failure(browser, origin)

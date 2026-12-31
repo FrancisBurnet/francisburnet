@@ -6,6 +6,15 @@
     inline-size: 100%;
 }
 
+.sample-choice picture {
+    display: block;
+    min-inline-size: 0;
+}
+
+.sample-choice picture img {
+    display: block;
+}
+
 .sample-feedback {
     margin-block: 0.25rem 0;
     padding-inline: 0.65rem;
