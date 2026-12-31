@@ -34,6 +34,17 @@ $portfolioPages = [
     '/copyright.php' => ['Copyright and Attribution', 'Copyright and attribution information for the portfolio and its third-party materials.'],
 ];
 
+// Change these UTC dates only when the corresponding live page changes materially.
+$portfolioLastModified = [
+    '/' => '2026-12-31', // Restored original branding, clarified project links, and updated the portfolio descriptions.
+    '/projects.php' => '2026-12-31', // Replaced placeholders with the published project index.
+    '/autonomous-driving-demo.php' => '2026-12-31',
+    '/vessel-demo.php' => '2026-12-31',
+    '/face-mask-demo.php' => '2026-12-31',
+    '/capstone-session-9.php' => '2026-12-31', // Added the saved churn confusion matrix as HTML.
+    '/capstone-session-10.php' => '2026-12-31', // Published the original course model comparison as HTML.
+];
+
 $portfolioShareCards = [
     'portfolio' => ['Road-scene detection, vessel classification, and face-mask results from the portfolio.', 1200, 627],
     'road-scene' => ['Road-camera frames with YOLOv8n vehicle detections marked by bounding boxes.', 1200, 627],

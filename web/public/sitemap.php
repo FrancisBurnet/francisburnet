@@ -20,6 +20,9 @@ echo "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
 <?php foreach ($paths as $path): ?>
     <url>
         <loc><?php echo htmlspecialchars($siteBaseUrl . $path, ENT_XML1, 'UTF-8'); ?></loc>
+        <?php if (isset($portfolioLastModified[$path])): ?>
+        <lastmod><?php echo htmlspecialchars($portfolioLastModified[$path], ENT_XML1, 'UTF-8'); ?></lastmod>
+        <?php endif; ?>
     </url>
 <?php endforeach; ?>
 </urlset>
