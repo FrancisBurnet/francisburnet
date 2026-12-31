@@ -109,7 +109,7 @@ if (!headers_sent()) {
     <?php echo $headExtras; ?>
 </head>
 <body>
-<a class="skip-link" href="#main-content">Skip to main content</a>
+<a class="skip-link" href="#main-content" tabindex="0">Skip to main content</a>
 <header class="hero-shell<?php echo $compactHeader ? ' hero-shell--compact' : ''; ?>">
     <div class="container py-3 py-lg-4">
         <div class="header-layout d-flex flex-column flex-lg-row justify-content-between gap-3 align-items-start align-items-lg-center">

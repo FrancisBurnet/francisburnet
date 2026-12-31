@@ -153,6 +153,23 @@ def verify_canonical_aliases(page, origin):
     print("PASS permanent PHP alias redirects, query preservation, and unchanged canonical routes")
 
 
+def verify_skip_link_keyboard(browser, origin):
+    for width, height, javascript in ((1440, 900, True), (320, 568, False)):
+        with browser.new_page(viewport={"width": width, "height": height}, java_script_enabled=javascript) as page:
+            for path in ("/", "/projects.php", "/face-mask-demo.php", "/contact.php"):
+                assert page.goto(origin + path, wait_until="load").ok
+                page.keyboard.press("Tab")
+                skip_link = page.get_by_role("link", name="Skip to main content")
+                expect(skip_link).to_be_focused()
+                expect(skip_link).to_be_in_viewport(ratio=1)
+                page.keyboard.press("Enter")
+                expect(page).to_have_url(origin + path + "#main-content")
+                main = page.get_by_role("main")
+                expect(main).to_be_focused()
+                expect(main.get_by_role("heading", level=1)).to_be_in_viewport()
+    print("PASS first Tab reaches the visible skip link and Enter focuses main, including without JavaScript")
+
+
 def verify_error_recovery(page, origin):
     browser_width = 320
     page.set_viewport_size({"width": browser_width, "height": 844})
@@ -166,7 +183,7 @@ def verify_error_recovery(page, origin):
     heading = page.get_by_role("heading", name="Artifact unavailable", exact=True)
     expect(heading).to_be_visible()
     skip_link = page.get_by_role("link", name="Skip to main content")
-    skip_link.focus()
+    page.keyboard.press("Tab")
     expect(skip_link).to_be_focused()
     page.keyboard.press("Enter")
     expect(page.get_by_role("main")).to_be_focused()
@@ -4174,6 +4191,7 @@ def main():
             return
         if args.firefox_demos:
             with playwright.firefox.launch() as browser:
+                verify_skip_link_keyboard(browser, origin)
                 verify_demo_entry(browser, origin)
                 verify_demo_touch_targets(browser, origin)
                 verify_demo_landscape(browser, origin)
@@ -4191,6 +4209,7 @@ def main():
         robots = verify_pages(page, origin)
         verify_canonical_aliases(page, origin)
         verify_index_boundaries(page, origin, robots)
+        verify_skip_link_keyboard(browser, origin)
         verify_error_recovery(page, origin)
         verify_pdf_preview(browser, origin)
         verify_pdf_preview_stall(browser, origin)
