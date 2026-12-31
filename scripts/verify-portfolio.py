@@ -2143,6 +2143,39 @@ def verify_certificates(page, origin):
     print("PASS eight HTML certificate records, keyboard navigation, mobile reflow, and original files")
 
 
+def verify_certificate_carousel_focus(browser, origin):
+    for motion in ("reduce", "no-preference"):
+        page = browser.new_page(viewport={"width": 390, "height": 844}, reduced_motion=motion)
+        try:
+            url = origin + "/certificates.php"
+            assert page.goto(url, wait_until="load").ok
+            carousel = page.get_by_role("region", name="Featured certificates")
+            expect(carousel).to_have_attribute("aria-roledescription", "carousel")
+            duration = float(carousel.locator(".carousel-item.active").evaluate("slide => getComputedStyle(slide).transitionDuration").removesuffix("s"))
+            assert (duration < 0.001) == (motion == "reduce"), (motion, duration)
+            expect(carousel).to_have_attribute("data-bs-ride", "false")
+            flagship = carousel.get_by_role("heading", name="Microsoft AI Engineer Program")
+            azure = carousel.get_by_role("heading", name="Microsoft Azure AI Fundamentals (AI-900)")
+            carousel.get_by_role("link", name="Read Certificate Record: Microsoft AI Engineer Program").press("ArrowRight")
+            expect(azure).to_be_focused()
+            expect(azure).to_be_in_viewport()
+            page.keyboard.press("ArrowLeft")
+            expect(flagship).to_be_focused()
+            expect(flagship).to_be_in_viewport()
+            next_button = carousel.get_by_role("button", name="Next certificate")
+            next_button.press("Enter")
+            expect(carousel.locator(".carousel-item.active").get_by_role("heading")).to_have_text("Microsoft Azure AI Fundamentals (AI-900)")
+            expect(next_button).to_be_focused()
+            indicator = carousel.get_by_role("button", name="Microsoft AI Engineer Program")
+            indicator.press("Enter")
+            expect(carousel.locator(".carousel-item.active").get_by_role("heading")).to_have_text("Microsoft AI Engineer Program")
+            expect(indicator).to_be_focused()
+            expect(indicator).to_have_attribute("aria-current", "true")
+        finally:
+            page.close()
+    print("PASS certificate carousel focus during arrow navigation, button activation, and reduced motion")
+
+
 def verify_certificate_previews(browser, origin):
     url = origin + "/certificates.php"
     for width, scale, expected_width in ((390, 1, 480), (390, 2, 960), (1440, 1, 960)):
@@ -2836,6 +2869,7 @@ def main():
         verify_csv_preview_reflow(browser, origin)
         verify_datasets_and_profile(page, origin)
         verify_certificates(page, origin)
+        verify_certificate_carousel_focus(browser, origin)
         verify_certificate_fallback(browser, origin)
         verify_certificate_previews(browser, origin)
         verify_portfolio_descriptions(page, origin)

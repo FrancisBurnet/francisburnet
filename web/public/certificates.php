@@ -149,7 +149,7 @@ $certificatePreview = static fn(array $item, int $width): string => 'assets/imag
                             <div class="credential-copy">
                                 <span class="credential-kicker"><?php echo htmlspecialchars($item['credentialType'], ENT_QUOTES, 'UTF-8'); ?></span>
                                 <div>
-                                    <h3 class="h2 mb-2"><?php echo htmlspecialchars($item['label'], ENT_QUOTES, 'UTF-8'); ?></h3>
+                                    <h3 class="h2 mb-2" tabindex="-1"><?php echo htmlspecialchars($item['label'], ENT_QUOTES, 'UTF-8'); ?></h3>
                                     <p class="mb-0"><?php echo htmlspecialchars($item['summary'], ENT_QUOTES, 'UTF-8'); ?></p>
                                 </div>
                                 <?php if (!empty($item['details'])): ?>
