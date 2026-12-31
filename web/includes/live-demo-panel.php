@@ -26,14 +26,15 @@ $demoFrameUrl = $demoAssetUrl . (str_contains($demoAssetUrl, '?') ? '&' : '?') .
         </div>
     </section>
 
-    <iframe
-        id="live-demo"
-        src="<?php echo $escapeDemoText($demoFrameUrl); ?>"
-        class="live-demo-frame"
-        data-auto-height-frame
-        title="<?php echo $escapeDemoText($demoFrameTitle); ?>"
-        loading="lazy"
-        allow="camera 'self'"
-    ></iframe>
+    <section id="live-demo" class="demo-entry-target" aria-label="Embedded demo" tabindex="-1">
+        <iframe
+            src="<?php echo $escapeDemoText($demoFrameUrl); ?>"
+            class="live-demo-frame"
+            data-auto-height-frame
+            title="<?php echo $escapeDemoText($demoFrameTitle); ?>"
+            loading="lazy"
+            allow="camera 'self'"
+        ></iframe>
+    </section>
 </main>
 <script src="assets/js/demo-frame.js?v=3" defer></script>

@@ -420,7 +420,7 @@ main[id], main section[id], .credential-thumb-card[id] {
 }
 
 @media (min-width: 992px) and (min-height: 421px) {
-    .portfolio-demo-page .live-demo-frame {
+    .portfolio-demo-page .demo-entry-target {
         scroll-margin-block-start: 5rem;
     }
 }

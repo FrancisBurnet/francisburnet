@@ -1492,7 +1492,7 @@ def verify_mask_model_choice(browser, origin):
         choices = page.get_by_role("navigation", name="Face mask model")
         light = choices.get_by_role("link", name="Teachable Machine (2 MB)")
         capstone = choices.get_by_role("link", name="ResNet50 (47 MB)")
-        frame = page.locator("iframe#live-demo")
+        frame = page.locator("#live-demo iframe")
         title = frame.content_frame.get_by_role("heading", level=1)
         expect(light).to_have_attribute("aria-current", "true")
         expect(title).to_have_text("Teachable Machine Mask Classifier")
@@ -1535,13 +1535,17 @@ def verify_demo_landscape(browser, origin):
             page.set_viewport_size({"width": 844, "height": 390})
             url = origin + path
             assert page.goto(url, wait_until="load").ok
-            frame = page.locator("iframe#live-demo")
+            target = page.get_by_role("region", name="Embedded demo")
+            frame = target.locator("iframe")
             demo = frame.content_frame
             link = page.get_by_role("link", name="Jump to demo")
             expect(link).to_be_visible()
             link.press("Enter")
             expect(page).to_have_url(url + "#live-demo")
+            expect(target).to_be_focused()
             expect(demo.locator("#uploadBtn")).to_be_in_viewport()
+            page.keyboard.press("Tab")
+            expect(demo.locator("#uploadBtn")).to_be_focused()
             assert frame.evaluate("""(el) => {
                 const doc = el.contentDocument;
                 const grid = doc.querySelector('.sample-grid');
@@ -1681,11 +1685,20 @@ def verify_embed_delivery_recovery(browser, origin):
             expect(standalone).to_be_visible()
             assert urlsplit(standalone.get_attribute("href")).path.endswith("/" + filename)
             retry = scope.get_by_role("button", name="Retry embedded demo")
+            if not comparison:
+                page.set_viewport_size({"width": 844, "height": 390})
+                page.get_by_role("link", name="Jump to demo").press("Enter")
+                expect(page).to_have_url(origin + path + "#live-demo")
+                expect(page.get_by_role("region", name="Embedded demo")).to_be_focused()
+                page.keyboard.press("Tab")
+                expect(retry).to_be_focused()
             retry.press("Enter")
             expect(status).to_have_text("Embedded demo ready.", timeout=15_000)
             expect(status).to_be_focused()
             expect(retry).to_be_hidden()
             expect(iframe.content_frame.get_by_role("button", name="Try a built-in sample")).to_be_visible()
+            page.keyboard.press("Tab")
+            expect(iframe.content_frame.locator("#uploadBtn")).to_be_focused()
             assert len(attempts) == 2
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             if comparison:
