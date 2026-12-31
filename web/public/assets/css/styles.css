@@ -255,6 +255,10 @@ summary:focus-visible,
     color: #0b3c5d;
 }
 
+.project-index .portfolio-project {
+    overflow-wrap: anywhere;
+}
+
 main[id], main section[id], .credential-thumb-card[id] {
     scroll-margin-top: 5rem;
 }
@@ -644,7 +648,7 @@ main[id], main section[id], .credential-thumb-card[id] {
 
 .bio-stat-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
     gap: 1rem;
 }
 

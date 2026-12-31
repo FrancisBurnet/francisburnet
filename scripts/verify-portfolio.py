@@ -1029,6 +1029,10 @@ def verify_enlarged_mobile_content(browser, origin):
         "/landsc8pe.php": ".landsc8pe-hero h1, .quote-top span, .price-pill, .insta-handle",
         "/capstone-1.php": ".console-panel a.btn, .console-panel summary, .console-panel .artifact-label",
         "/capstone-session-10.php": ".console-panel a.btn, .console-panel summary, .console-panel .artifact-label, .capstone-score-table th, .capstone-score-table td",
+        "/who-is-francis-burnet.php": ".bio-stat-card h3, .bio-stat-card p",
+        "/projects.php": ".portfolio-project h3, .portfolio-project p",
+        "/assets/demos/autonomous-driving-classifier.html": "#demoTitle, .result-title, .result-copy, .result-badge, .lane-status",
+        "/assets/demos/automating-port-operations-detector.html": "#demoTitle, .result-title, .result-copy, .result-badge, .lane-status",
         "/assets/demos/session-10-maskdetector.html?engine=tm": ".sample-card-title, .sample-card-note",
     }
     page = browser.new_page(viewport={"width": 320, "height": 844})
@@ -1065,7 +1069,7 @@ def verify_enlarged_mobile_content(browser, origin):
                 expect(page.locator(".notebook-view")).to_be_visible()
     finally:
         page.close()
-    print("PASS narrow certificates, prototype, capstone readers, and mask captions at 200% root text")
+    print("PASS narrow portfolio, certificates, prototype, capstone readers, and demos at 200% root text")
 
 
 def verify_runtime_delivery(page, origin):
