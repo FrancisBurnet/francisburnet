@@ -5,8 +5,10 @@ declare(strict_types=1);
 $asset = $_GET['asset'] ?? '';
 $contentType = match ($asset) {
     'ort-1-31-1-bundle', 'tfjs-4-22-0', 'teachable-machine-0-8-5' => 'application/javascript',
+    'tfjs-wasm-4-22-0' => 'application/javascript',
     'pdfjs-4-4-168', 'pdfjs-4-4-168-worker' => 'application/javascript',
     'ort-1-31-1-wasm' => 'application/wasm',
+    'tfjs-wasm-4-22-0-basic', 'tfjs-wasm-4-22-0-simd', 'tfjs-wasm-4-22-0-threaded-simd' => 'application/wasm',
     default => null,
 };
 if ($contentType === null) {

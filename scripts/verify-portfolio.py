@@ -1079,6 +1079,10 @@ def verify_runtime_delivery(page, origin):
     assert identity.ok and "content-encoding" not in identity.headers
     assert "InferenceSession" in identity.text()
     assert page.request.head(script, headers={"Accept-Encoding": "gzip;q=0, identity;q=0"}).status == 406
+    for asset in ("tfjs-wasm-4-22-0", "tfjs-wasm-4-22-0-basic", "tfjs-wasm-4-22-0-simd", "tfjs-wasm-4-22-0-threaded-simd"):
+        response = page.request.head(origin + "/demo-runtime.php?asset=" + asset, headers={"Accept-Encoding": "gzip"})
+        assert response.ok and response.headers["content-encoding"] == "gzip", asset
+        assert response.headers["content-type"] == ("application/javascript" if asset.endswith("22-0") else "application/wasm"), asset
     assert page.request.get(origin + "/demo-runtime.php?asset=unknown").status == 404
     print("PASS first-party runtime MIME, gzip and identity responses, caching, and route errors")
 
@@ -1746,6 +1750,57 @@ def verify_camera_stop_cancels_model(browser, origin):
     print("PASS camera stop, backgrounding, and disconnect release the stream, abort model loading, and allow sample retry")
 
 
+DISABLE_DEMO_WEBGL = """(() => {
+    for (const prototype of [HTMLCanvasElement.prototype, globalThis.OffscreenCanvas?.prototype]) {
+        if (!prototype) continue;
+        const getContext = prototype.getContext;
+        prototype.getContext = function (kind, ...args) {
+            if (['webgl', 'webgl2', 'experimental-webgl'].includes(kind)) return null;
+            return getContext.call(this, kind, ...args);
+        };
+    }
+})()"""
+
+
+def verify_vessel_backend_fallback(browser, origin):
+    url = origin + "/assets/demos/automating-port-operations-detector.html"
+    rankings = {}
+    for mode in ("webgl", "cpu", "wasm"):
+        page = browser.new_page(viewport={"width": 390, "height": 844}, has_touch=True)
+        try:
+            if mode != "webgl":
+                page.add_init_script(DISABLE_DEMO_WEBGL)
+            if mode == "cpu":
+                page.add_init_script("Object.defineProperty(window, 'WebAssembly', {value: undefined, configurable: true})")
+            requested = []
+            page.on("request", lambda request: requested.append(request.url))
+            assert page.goto(url).ok
+            assert not any("/demo-runtime.php?" in request or "/assets/models/" in request for request in requested)
+            if mode == "wasm":
+                fallback_script = "**/demo-runtime.php?asset=tfjs-wasm-4-22-0"
+                page.route(fallback_script, lambda route: route.fulfill(status=503, body="Runtime unavailable"))
+                page.locator(".sample-card").first.press("Enter")
+                expect(page.get_by_role("status")).to_contain_text("did not load")
+                page.unroute(fallback_script)
+            for sample in page.locator(".sample-card").all():
+                sample.press("Enter")
+                expect(page.get_by_role("status")).to_have_text(RESULT, timeout=60_000)
+                rows = page.locator("#predictionList .prediction").evaluate_all("""rows => rows.map(
+                    row => [row.querySelector('.prediction-label, strong').textContent.trim(),
+                        parseFloat((row.querySelector('.prediction-score') ?? row.querySelector('span')).textContent)])""")
+                assert len(rows) == 5 and all(0 <= score <= 100 for _, score in rows), rows
+                rankings.setdefault(mode, []).append(dict(rows))
+            assert page.evaluate("tf.getBackend()") == mode
+            requests = [request for request in requested if "asset=tfjs-wasm-4-22-0-" in request]
+            assert len(requests) == (1 if mode == "wasm" else 0), requests
+        finally:
+            page.close()
+    for webgl, cpu, wasm in zip(rankings["webgl"], rankings["cpu"], rankings["wasm"], strict=True):
+        assert next(iter(webgl)) == next(iter(cpu)) == next(iter(wasm)), (webgl, cpu, wasm)
+        assert cpu == wasm, (cpu, wasm)
+    print("PASS all vessel samples retain the top label on WebGL and exact displayed CPU scores on WASM; fallback is lazy and can retry")
+
+
 def verify_video_inference_pacing(browser, origin):
     camera = """({ interval, fallback }) => {
         const test = window.framePacingCheck = { draws: [], produced: 0 };
@@ -1774,17 +1829,21 @@ def verify_video_inference_pacing(browser, origin):
     driving = "autonomous-driving-classifier.html"
     vessel = "automating-port-operations-detector.html"
     mask = "session-10-maskdetector.html?engine=tm"
-    for route, interval, fallback in (
-        (driving, 250, False), (vessel, 250, False), (mask, 250, False),
-        (mask, 16, False), (mask, 16, True),
+    for route, interval, fallback, disable_webgl in (
+        (driving, 250, False, False), (vessel, 250, False, False), (vessel, 250, False, True),
+        (mask, 250, False, False), (mask, 16, False, False), (mask, 16, True, False),
     ):
         page = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
         try:
             page.add_init_script(f"({camera})({{interval: {interval}, fallback: {str(fallback).lower()}}})")
+            if disable_webgl:
+                page.add_init_script(DISABLE_DEMO_WEBGL)
             assert page.goto(origin + "/assets/demos/" + route).ok
             assert page.evaluate("typeof HTMLVideoElement.prototype.requestVideoFrameCallback === 'function'") != fallback
             page.locator("#startBtn").press("Enter")
             expect(page.get_by_role("status")).to_contain_text("inference running", timeout=60_000)
+            if disable_webgl:
+                assert page.evaluate("tf.getBackend()") == "wasm"
             page.wait_for_function("framePacingCheck.draws.length >= 2")
             stats = page.evaluate("""async () => {
                 const test = framePacingCheck, start = performance.now(), produced = test.produced;
@@ -1804,7 +1863,7 @@ def verify_video_inference_pacing(browser, origin):
                 await new Promise(resolve => setTimeout(resolve, 300));
                 return framePacingCheck.draws.length === n;
             }"""), route
-            print(f"PASS {route}: {len(draws)} inference draws for {stats['produced']} supplied frames in {stats['elapsed']:.0f} ms (fallback={fallback})")
+            print(f"PASS {route}: {len(draws)} inference draws for {stats['produced']} supplied frames in {stats['elapsed']:.0f} ms (fallback={fallback}, WebGL disabled={disable_webgl})")
         finally:
             page.close()
 
@@ -3902,6 +3961,7 @@ def main():
             verify_model_download_progress(browser, origin)
             verify_camera_stop_cancels_model(browser, origin)
             verify_demo_recovery(browser, origin)
+            verify_vessel_backend_fallback(browser, origin)
             verify_video_inference_pacing(browser, origin)
             verify_video_uploads(browser, origin)
         browser.close()
