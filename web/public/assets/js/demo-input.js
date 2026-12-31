@@ -162,7 +162,9 @@ function prepareDemoImageForInference(image) {
 function prepareDemoVideo(video, src, signal) {
     return new Promise((resolve, reject) => {
         const listeners = new AbortController();
+        let deadline;
         const settle = (callback, value) => {
+            clearTimeout(deadline);
             listeners.abort();
             signal.removeEventListener('abort', cancel);
             callback(value);
@@ -178,6 +180,9 @@ function prepareDemoVideo(video, src, signal) {
             'The video could not be decoded. Try an MP4 or WebM file supported by your browser.'
         )), options);
         signal.addEventListener('abort', cancel, { once: true });
+        deadline = setTimeout(() => settle(reject, new Error(
+            'The first video frame took too long to decode. Try a shorter MP4 or WebM file.'
+        )), 15_000);
         video.preload = 'auto';
         video.src = src;
         video.load();
