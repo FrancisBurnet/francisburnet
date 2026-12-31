@@ -137,14 +137,20 @@ function waitForDemoLoad(work, signal) {
     });
 }
 
-function loadDemoImage(image, src, file) {
+function loadDemoImage(image, src, file, signal) {
     return new Promise((resolve, reject) => {
         function finish(error) {
             clearTimeout(deadline);
             image.onload = null;
             image.onerror = null;
+            signal?.removeEventListener('abort', cancel);
             if (error) reject(error);
             else resolve();
+        }
+
+        function cancel() {
+            finish(signal.reason);
+            image.removeAttribute('src');
         }
 
         const deadline = setTimeout(() => {
@@ -159,6 +165,8 @@ function loadDemoImage(image, src, file) {
                 : file ? ' Try a JPEG or PNG.' : ' Try the sample again or upload an image.';
             finish(new Error('The image could not be decoded.' + guidance));
         };
+        if (signal?.aborted) return cancel();
+        signal?.addEventListener('abort', cancel, { once: true });
         image.src = src;
     });
 }
