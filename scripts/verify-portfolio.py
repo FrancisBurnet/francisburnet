@@ -1868,12 +1868,12 @@ def verify_case_studies(page, origin):
     expect(results).to_be_focused()
 
     assert page.goto(origin + "/").ok
-    home_card = page.get_by_role("article").filter(has_text="Vessel classification for port operations")
+    home_card = page.locator(".highlight-tile").filter(has=page.get_by_role("heading", name="Vessel Type Classifier for Port Operations"))
     expect(home_card).to_contain_text(f"On separate test splits, the saved runs recorded {baseline} accuracy for the custom CNN and {transfer} for MobileNetV2.")
-    mask_card = page.get_by_role("article").filter(has_text="Three-class face mask detection")
-    mask_course = urljoin(origin + "/", mask_card.get_by_role("link", name="Mask case study").get_attribute("href"))
-    driving_card = page.get_by_role("article").filter(has_text="Road-scene vehicle detection")
-    driving_url = urljoin(origin + "/", driving_card.get_by_role("link", name="Driving case study").get_attribute("href"))
+    mask_card = page.locator(".highlight-tile").filter(has=page.get_by_role("heading", name="3-Class Face Mask Detector"))
+    mask_course = urljoin(origin + "/", mask_card.get_by_role("link", name="View Capstone").get_attribute("href"))
+    driving_card = page.locator(".highlight-tile").filter(has=page.get_by_role("heading", name="Autonomous Driving Vehicle Detection"))
+    driving_url = urljoin(origin + "/", driving_card.get_by_role("link", name="View Project").get_attribute("href"))
 
     assert page.goto(mask_course).ok
     summary_link = page.get_by_role("link", name="Open Summary JSON", exact=True).first
@@ -1901,9 +1901,8 @@ def verify_case_studies(page, origin):
     assert page.goto(origin + "/").ok
     expect(mask_card).to_contain_text(f"{accuracy} accuracy on the original course test split")
     expect(driving_card).to_contain_text(f"{yolo['test_map50']:.4f} mAP@50 on the blind test")
-    mask_tile = page.locator(".highlight-tile").filter(has_text="3-Class Face Mask Detector")
-    expect(mask_tile).to_contain_text(f"{train:,} training images and {test:,} held-out test images")
-    expect(mask_tile).to_contain_text("a separate Teachable Machine classifier")
+    expect(mask_card).to_contain_text(f"{train:,} training images and {test:,} held-out test images")
+    expect(mask_card).to_contain_text("a separate Teachable Machine classifier")
     assert page.goto(driving_url).ok
     charts = page.locator("#crash-record-charts")
     for position, value in enumerate(("2022", "California", "22 deaths")):
@@ -2232,6 +2231,67 @@ def verify_navigation_without_cdn(browser, origin):
     finally:
         page.close()
     print("PASS compressed first-party Bootstrap, keyboard navigation and carousel with jsDelivr blocked")
+
+
+def verify_home_brand_and_grouped_navigation(browser, origin, link_key="Tab"):
+    for width, height in ((1440, 900), (1024, 600), (1024, 410), (390, 844), (320, 560)):
+        page = browser.new_page(viewport={"width": width, "height": height})
+        try:
+            assert page.goto(origin + "/", wait_until="load").ok
+            main = page.get_by_role("main")
+            hero = main.get_by_role("heading", level=1, name="Francis Burnet - AI Engineering Portfolio")
+            logo = hero.get_by_role("img")
+            expect(logo).to_have_attribute("src", "assets/images/fb-logo-long-dark.png")
+            assert logo.evaluate("""image => image.complete && image.naturalWidth > 0
+                && Math.abs(image.width / image.height - 1437 / 356) < .1""")
+            assert 174 <= logo.bounding_box()["width"] <= 680
+            if height >= 560:
+                expect(logo).to_be_in_viewport(ratio=1)
+            expect(page.locator(".hero-shell")).not_to_have_class(re.compile("hero-shell--compact"))
+            assert [heading.split(" ", 3)[0] for heading in main.get_by_role("heading", level=2).all_inner_texts()] == [
+                "Built", "Training", "Datasets", "Interactive", "What", "Quick",
+            ]
+
+            nav = page.get_by_role("navigation", name="Primary")
+            if width < 992:
+                nav.get_by_role("button", name="Toggle navigation").press("Enter")
+                nav.locator("#mainNav.collapse.show").wait_for(state="visible")
+            for label, group_count, overview, last_link in (
+                ("Incremental Capstone", 3, "All Capstones", "Capstone 12"),
+                ("Projects", 4, "All Projects", "Landsc8pe"),
+            ):
+                trigger = nav.get_by_role("button", name=label, exact=True)
+                panel = page.locator("#" + trigger.get_attribute("aria-controls"))
+                trigger.press("Enter")
+                expect(trigger).to_have_attribute("aria-expanded", "true")
+                expect(panel.get_by_role("link", name=overview, exact=True)).to_be_visible()
+                dimensions = panel.evaluate("""(panel) => {
+                    const rect = panel.getBoundingClientRect();
+                    const groups = [...panel.querySelectorAll('.dropdown-group')].map(item => item.getBoundingClientRect());
+                    const fits = node => node.scrollHeight <= node.clientHeight + 1 && node.scrollWidth <= node.clientWidth + 1;
+                    const stack = document.getElementById('mainNav');
+                    return { noScroll: fits(panel) && (innerWidth >= 992 || fits(stack)),
+                        onPage: rect.left >= 0 && rect.right <= innerWidth && document.documentElement.scrollWidth === innerWidth,
+                        firstRow: groups.filter(group => group.top === groups[0].top).length,
+                        insideViewport: rect.top >= 0 && rect.bottom <= innerHeight };
+                }""")
+                assert dimensions["noScroll"] and dimensions["onPage"], (width, height, label, dimensions)
+                assert dimensions["firstRow"] == (group_count if width >= 992 else 1), dimensions
+                if width >= 992 and height >= 600:
+                    assert dimensions["insideViewport"], (width, height, label, dimensions)
+                links = panel.get_by_role("link").all()
+                trigger.press("ArrowDown")
+                expect(links[0]).to_be_focused()
+                for link in links[1:]:
+                    page.keyboard.press(link_key)
+                    expect(link).to_be_focused()
+                expect(panel.get_by_role("link", name=last_link, exact=True)).to_be_focused()
+                page.keyboard.press("Escape")
+                expect(trigger).to_be_focused()
+                expect(panel).to_be_hidden()
+        finally:
+            page.close()
+    print("PASS prominent original homepage logo and grouped navigation without nested scrollbars, including keyboard focus")
 
 
 def verify_navigation_fallback(browser, origin):
@@ -2591,6 +2651,7 @@ def main():
         verify_navigation_and_prototypes(page, origin)
         verify_first_party_fonts(browser, origin)
         verify_navigation_without_cdn(browser, origin)
+        verify_home_brand_and_grouped_navigation(browser, origin)
         verify_navigation_fallback(browser, origin)
         verify_runtime_delivery(page, origin)
         verify_demo_entry(browser, origin)

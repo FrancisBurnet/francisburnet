@@ -32,68 +32,21 @@ $headExtras = '<script type="application/ld+json">' . json_encode([
 require_once __DIR__ . '/../includes/header.php';
 require_once __DIR__ . '/../includes/nav.php';
 ?>
-<main id="main-content" class="container portfolio-home py-4 py-lg-5" tabindex="-1">
+<main id="main-content" class="container portfolio-home py-5" tabindex="-1">
 
-    <section class="portfolio-intro pb-4 mb-4" aria-labelledby="portfolio-title">
-        <p class="portfolio-kicker mb-2">AI Engineering Portfolio</p>
-        <h1 class="site-hero-title" id="portfolio-title">Francis Burnet</h1>
-        <p class="lead">I build applied machine learning projects and browser-based AI demos, with notebooks and results that show how the work was done.</p>
-        <div class="d-flex flex-wrap gap-2">
-            <a class="btn btn-primary" href="#selected-work">Selected work</a>
-            <a class="btn btn-outline-dark" href="#live-demos">Live demos</a>
-            <a class="btn btn-outline-dark" href="contact.php">Contact</a>
-        </div>
+    <section class="content-card p-4 p-lg-5 mb-4 text-center" aria-labelledby="portfolio-title">
+        <h1 id="portfolio-title" class="mb-4">
+            <img src="assets/images/fb-logo-long-dark.png" width="1437" height="356"
+                 srcset="assets/images/fb-wordmark.webp 720w, assets/images/fb-logo-long-dark.png 1437w"
+                 sizes="(max-width: 750px) 75vw, 680px"
+                 alt="Francis Burnet - AI Engineering Portfolio" class="home-hero-logo" fetchpriority="high">
+        </h1>
+        <p class="home-hero-intro lead mb-0">A production-facing portfolio that transforms class capstones into live, reviewable AI workflows across data science, machine learning, and deep learning.</p>
     </section>
 
-    <section id="selected-work" class="pb-4 mb-4" aria-labelledby="selected-work-title">
-        <h2 class="section-title mb-3" id="selected-work-title">Selected work</h2>
-        <div class="row row-cols-1 row-cols-lg-3 g-3">
-            <div class="col">
-                <article class="portfolio-project h-100">
-                    <img src="assets/images/portfolio-driving.webp" width="720" height="360" alt="Road-camera frames with detected vehicles marked by YOLOv8n bounding boxes." fetchpriority="high">
-                    <div class="p-3">
-                        <h3 class="h5">Road-scene vehicle detection</h3>
-                        <p>I compared bounding-box approaches and selected YOLOv8n.<?php if (isset($yoloResults['test_map50'])): ?> It scored <?php echo number_format($yoloResults['test_map50'], 4); ?> mAP@50 on the blind test.<?php endif; ?> The browser demo classifies vehicles; it does not draw boxes.</p>
-                        <div class="d-flex flex-wrap gap-2">
-                            <a class="btn btn-sm btn-primary" href="autonomous-driving-capstone.php">Driving case study</a>
-                            <a class="btn btn-sm btn-outline-dark" href="autonomous-driving-demo.php">Try vehicle classifier</a>
-                        </div>
-                    </div>
-                </article>
-            </div>
-            <div class="col">
-                <article class="portfolio-project h-100">
-                    <img src="assets/images/portfolio-vessel.webp" width="720" height="360" alt="Vessel demo screenshot showing a reference photo and its ranked result, Buoy." loading="lazy" decoding="async">
-                    <div class="p-3">
-                        <h3 class="h5">Vessel classification for port operations</h3>
-                        <p>I compared a custom CNN with MobileNetV2 transfer learning.<?php if ($vesselComparison !== null): ?> On separate test splits, the saved runs recorded <?php echo $vesselComparison['baseline']; ?> accuracy for the custom CNN and <?php echo $vesselComparison['transfer']; ?> for MobileNetV2.<?php endif; ?></p>
-                        <div class="d-flex flex-wrap gap-2">
-                            <a class="btn btn-sm btn-primary" href="automating-port-operations.php">Vessel case study</a>
-                            <a class="btn btn-sm btn-outline-dark" href="vessel-demo.php">Try vessel classifier</a>
-                        </div>
-                    </div>
-                </article>
-            </div>
-            <div class="col">
-                <article class="portfolio-project h-100">
-                    <img src="assets/images/portfolio-mask.webp" width="720" height="360" alt="Test examples where the model identified masks worn incorrectly." loading="lazy" decoding="async">
-                    <div class="p-3">
-                        <h3 class="h5">Three-class face mask detection</h3>
-                        <p>I evaluated ResNet50 and EfficientNetB0 and exported ResNet50 for in-browser inference.<?php if ($maskAccuracy !== null): ?> ResNet50 recorded <?php echo $maskAccuracy; ?> accuracy on the original course test split.<?php endif; ?></p>
-                        <div class="d-flex flex-wrap gap-2">
-                            <a class="btn btn-sm btn-primary" href="capstone-session-10.php">Mask case study</a>
-                            <a class="btn btn-sm btn-outline-dark" href="face-mask-demo.php">Try mask classifier</a>
-                        </div>
-                    </div>
-                </article>
-            </div>
-        </div>
-        <p class="mt-3 mb-0"><a href="projects.php">Browse all projects</a> <span class="mx-2" aria-hidden="true">|</span> <a href="incremental-capstone.php">Explore the capstone series</a></p>
-    </section>
-
-    <details class="content-card p-3 p-lg-4 mb-4">
-        <summary class="section-title h4 mb-0">How I built the portfolio</summary>
-        <p class="mt-3">I built the PHP site, front end, model hosting, and deployment workflow without a CMS or page builder.</p>
+    <section class="content-card p-4 p-lg-5 mb-4" aria-labelledby="portfolio-build-title">
+        <h2 class="section-title" id="portfolio-build-title">Built From Scratch &mdash; Full-Stack AI Portfolio</h2>
+        <p class="mb-4">I built the PHP site, front end, model hosting, and deployment workflow without a CMS or page builder.</p>
 
         <div class="row g-3">
 
@@ -203,11 +156,11 @@ require_once __DIR__ . '/../includes/nav.php';
 
         </div>
         <p class="mt-3 mb-0"><a href="about.php">Read how the portfolio is built</a></p>
-    </details>
+    </section>
 
     <!-- ── Training Highlights ─────────────────────────────────────────────── -->
-    <section class="content-card p-4 p-lg-5 mb-4">
-        <h2 class="section-title">Project and Capstone Highlights</h2>
+    <section id="selected-work" class="content-card p-4 p-lg-5 mb-4" aria-labelledby="training-highlights-title">
+        <h2 class="section-title" id="training-highlights-title">Training Highlights</h2>
         <p class="mb-4">Explore the notebooks, data preparation, evaluation, and saved results behind these projects.</p>
 
         <div class="row g-3">
@@ -216,7 +169,7 @@ require_once __DIR__ . '/../includes/nav.php';
                 <div class="highlight-tile h-100 p-3 rounded-3">
                     <span class="highlight-badge">Deep Learning · Published Project</span>
                     <h3 class="h6 fw-bold mt-2 mb-1">Autonomous Driving Vehicle Detection</h3>
-                    <p class="small mb-2">Published dual-track project combining YOLOv8n vehicle detection, baseline model comparison, and a Tesla autopilot fatality analysis lane. The notebook preserves the full trial-and-error path instead of hiding weaker earlier attempts.</p>
+                    <p class="small mb-2">I compared bounding-box approaches and selected YOLOv8n.<?php if (isset($yoloResults['test_map50'])): ?> It scored <?php echo number_format($yoloResults['test_map50'], 4); ?> mAP@50 on the blind test.<?php endif; ?> The browser demo classifies vehicles; it does not draw boxes.</p>
                     <div class="d-flex flex-wrap gap-1 mt-auto">
                         <a class="btn btn-sm btn-primary" href="autonomous-driving-capstone.php">View Project</a>
                         <a class="btn btn-sm btn-outline-primary" href="autonomous-driving-demo.php">Live Demo</a>
@@ -228,7 +181,7 @@ require_once __DIR__ . '/../includes/nav.php';
                 <div class="highlight-tile h-100 p-3 rounded-3">
                     <span class="highlight-badge">Deep Learning · Published Project</span>
                     <h3 class="h6 fw-bold mt-2 mb-1">Vessel Type Classifier for Port Operations</h3>
-                    <p class="small mb-2">Published port-operations project comparing a custom CNN against transfer learning, preserving the metrics, training curves, and final recommendation alongside a browser-based demo.</p>
+                    <p class="small mb-2">I compared a custom CNN with MobileNetV2 transfer learning.<?php if ($vesselComparison !== null): ?> On separate test splits, the saved runs recorded <?php echo $vesselComparison['baseline']; ?> accuracy for the custom CNN and <?php echo $vesselComparison['transfer']; ?> for MobileNetV2.<?php endif; ?></p>
                     <div class="d-flex flex-wrap gap-1 mt-auto">
                         <a class="btn btn-sm btn-primary" href="automating-port-operations.php">View Project</a>
                         <a class="btn btn-sm btn-outline-primary" href="vessel-demo.php">Live Demo</a>
@@ -251,7 +204,7 @@ require_once __DIR__ . '/../includes/nav.php';
                 <div class="highlight-tile h-100 p-3 rounded-3">
                     <span class="highlight-badge">Deep Learning · Session 10</span>
                     <h3 class="h6 fw-bold mt-2 mb-1">3-Class Face Mask Detector</h3>
-                    <p class="small mb-2">I compared EfficientNetB0 and ResNet50 on three mask classes<?php if ($maskSplit !== null): ?>, using <?php echo number_format($maskSplit['train']); ?> training images and <?php echo number_format($maskSplit['test']); ?> held-out test images<?php endif; ?>. The browser offers the ResNet50 export and a separate Teachable Machine classifier.</p>
+                    <p class="small mb-2">I compared EfficientNetB0 and ResNet50 on three mask classes<?php if ($maskSplit !== null): ?>, using <?php echo number_format($maskSplit['train']); ?> training images and <?php echo number_format($maskSplit['test']); ?> held-out test images<?php endif; ?>.<?php if ($maskAccuracy !== null): ?> ResNet50 recorded <?php echo $maskAccuracy; ?> accuracy on the original course test split.<?php endif; ?> The browser offers the ResNet50 export and a separate Teachable Machine classifier.</p>
                     <div class="d-flex flex-wrap gap-1 mt-auto">
                         <a class="btn btn-sm btn-primary" href="capstone-session-10.php">View Capstone</a>
                         <a class="btn btn-sm btn-outline-primary" href="face-mask-demo.php">Live Demo</a>
@@ -345,7 +298,7 @@ require_once __DIR__ . '/../includes/nav.php';
 
     <!-- ── Interactive Playgrounds ────────────────────────────────────────── -->
     <section id="live-demos" class="content-card p-4 p-lg-5 mb-4">
-        <h2 class="section-title">Live Demos</h2>
+        <h2 class="section-title">Interactive Playgrounds</h2>
         <p class="mb-4">Explore the models and tools that power this portfolio — directly in your browser, no install required.</p>
 
         <div class="row g-4 mb-4">

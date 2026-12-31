@@ -67,32 +67,34 @@ $isCurrentLink = static function (string $href) use ($matchesCurrentPath, &$mark
                     $dropdownId = 'nav-section-' . $itemIndex;
                     ?>
                     <?php if ($hasChildren): ?>
-                        <li class="nav-item dropdown">
+                        <li class="nav-item dropdown<?php echo $childrenAreGrouped ? ' nav-item--grouped' : ''; ?>">
                             <button type="button" class="nav-link dropdown-toggle <?php echo $active; ?>" data-bs-toggle="dropdown" aria-expanded="false" aria-controls="<?php echo $dropdownId; ?>">
                                 <?php echo htmlspecialchars($item['label'], ENT_QUOTES, 'UTF-8'); ?>
                             </button>
-                            <ul class="dropdown-menu dropdown-menu-end" id="<?php echo $dropdownId; ?>">
-                                <li>
+                            <ul class="dropdown-menu dropdown-menu-end<?php echo $childrenAreGrouped ? ' dropdown-menu--grouped' : ''; ?>" id="<?php echo $dropdownId; ?>" role="list"<?php if ($childrenAreGrouped): ?> style="--nav-track-count: <?php echo count($item['children']); ?>"<?php endif; ?>>
+                                <li class="dropdown-overview">
                                     <a class="dropdown-item" href="<?php echo htmlspecialchars($item['href'], ENT_QUOTES, 'UTF-8'); ?>" <?php echo $isCurrentLink($item['href']) ? 'aria-current="page"' : ''; ?>><?php echo htmlspecialchars($item['overviewLabel'] ?? 'All Items', ENT_QUOTES, 'UTF-8'); ?></a>
                                 </li>
-                                <li><hr class="dropdown-divider"></li>
+                                <?php if (!$childrenAreGrouped): ?>
+                                    <li><hr class="dropdown-divider"></li>
+                                <?php endif; ?>
                                 <?php foreach ($item['children'] as $child): ?>
                                     <?php if ($childrenAreGrouped): ?>
-                                        <li><span class="dropdown-header"><?php echo htmlspecialchars($child['label'], ENT_QUOTES, 'UTF-8'); ?></span></li>
-                                        <li>
-                                            <a class="dropdown-item" href="<?php echo htmlspecialchars($item['href'] . '#' . $child['anchor'], ENT_QUOTES, 'UTF-8'); ?>">
-                                                View <?php echo htmlspecialchars($child['label'], ENT_QUOTES, 'UTF-8'); ?>
+                                        <li class="dropdown-group">
+                                            <a class="dropdown-item dropdown-track" href="<?php echo htmlspecialchars($item['href'] . '#' . $child['anchor'], ENT_QUOTES, 'UTF-8'); ?>">
+                                                <span class="visually-hidden">View </span><?php echo htmlspecialchars($child['label'], ENT_QUOTES, 'UTF-8'); ?>
                                             </a>
+                                            <ul class="list-unstyled mb-0" role="list" aria-label="<?php echo htmlspecialchars($child['label'], ENT_QUOTES, 'UTF-8'); ?>">
+                                                <?php foreach ($child['children'] as $grandchild): ?>
+                                                    <?php $childItemActive = strcasecmp($currentSubPage, $grandchild['label']) === 0 ? 'active' : ''; ?>
+                                                    <li>
+                                                        <a class="dropdown-item <?php echo $childItemActive; ?>" href="<?php echo htmlspecialchars($grandchild['href'], ENT_QUOTES, 'UTF-8'); ?>" <?php echo $isCurrentLink($grandchild['href']) ? 'aria-current="page"' : ''; ?>>
+                                                            <?php echo htmlspecialchars($grandchild['label'], ENT_QUOTES, 'UTF-8'); ?>
+                                                        </a>
+                                                    </li>
+                                                <?php endforeach; ?>
+                                            </ul>
                                         </li>
-                                        <?php foreach ($child['children'] as $grandchild): ?>
-                                            <?php $childItemActive = strcasecmp($currentSubPage, $grandchild['label']) === 0 ? 'active' : ''; ?>
-                                            <li>
-                                                <a class="dropdown-item <?php echo $childItemActive; ?>" href="<?php echo htmlspecialchars($grandchild['href'], ENT_QUOTES, 'UTF-8'); ?>" <?php echo $isCurrentLink($grandchild['href']) ? 'aria-current="page"' : ''; ?>>
-                                                    <?php echo htmlspecialchars($grandchild['label'], ENT_QUOTES, 'UTF-8'); ?>
-                                                </a>
-                                            </li>
-                                        <?php endforeach; ?>
-                                        <li><hr class="dropdown-divider"></li>
                                     <?php else: ?>
                                         <?php $childItemActive = strcasecmp($currentSubPage, $child['label']) === 0 ? 'active' : ''; ?>
                                         <li>

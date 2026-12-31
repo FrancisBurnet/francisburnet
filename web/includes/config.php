@@ -496,7 +496,7 @@ $navItems = [
             ['label' => 'Certificates', 'href' => 'certificates.php'],
         ],
     ],
-    ['label' => 'Incremental Capstone', 'href' => 'incremental-capstone.php', 'children' => $capstoneProgramGroups],
+    ['label' => 'Incremental Capstone', 'href' => 'incremental-capstone.php', 'children' => $capstoneProgramGroups, 'overviewLabel' => 'All Capstones'],
     ['label' => 'Projects', 'href' => 'projects.php', 'children' => $publishedProjectProgramGroups, 'overviewLabel' => 'All Projects'],
     [
         'label' => 'Live Demos',
