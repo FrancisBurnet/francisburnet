@@ -73,6 +73,9 @@ function retryableDemoLoader(load, deadlineMs = demoModelDeadlineMs) {
     const cancel = () => active?.abort(new Error('Model loading was canceled.'));
     cancelButtons.forEach((button) => button.addEventListener('click', cancel));
     window.addEventListener('pagehide', cancel);
+    window.addEventListener('offline', () => {
+        active?.abort(new Error('The browser went offline during model loading. Reconnect to the network.'));
+    });
 
     function start() {
         if (ready) return ready;
