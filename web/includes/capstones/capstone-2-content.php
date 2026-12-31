@@ -457,7 +457,7 @@ TXT,
                     <p class="mb-3"><?php echo htmlspecialchars($asset['summary'], ENT_QUOTES, 'UTF-8'); ?></p>
                     <div class="artifact-actions">
                         <a class="btn btn-outline-dark" href="<?php echo htmlspecialchars($asset['viewHref'], ENT_QUOTES, 'UTF-8'); ?>">View<span class="visually-hidden">: <?php echo htmlspecialchars($asset['label'], ENT_QUOTES, 'UTF-8'); ?></span></a>
-                        <a class="btn btn-primary" href="<?php echo htmlspecialchars($asset['downloadHref'], ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noreferrer">Download</a>
+                        <a class="btn btn-primary" href="<?php echo htmlspecialchars($asset['downloadHref'], ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noreferrer">Download<span class="visually-hidden">: <?php echo htmlspecialchars($asset['label'], ENT_QUOTES, 'UTF-8'); ?></span></a>
                     </div>
                 </div>
             </div>
@@ -543,8 +543,8 @@ TXT,
 </section>
 
 <?php if ($screenshotsAvailable): ?>
-<section class="content-card p-4 p-lg-5 mb-4">
-    <h2 class="section-title">Screenshot Evidence</h2>
+<section id="screenshot-evidence" class="content-card p-4 p-lg-5 mb-4" tabindex="-1" aria-labelledby="screenshot-evidence-heading">
+    <h2 id="screenshot-evidence-heading" class="section-title">Screenshot Evidence</h2>
     <div class="row g-3 mt-1">
         <?php foreach ($screenshotArtifacts as $index => $screenshotArtifact): ?>
             <?php
@@ -558,8 +558,8 @@ TXT,
                     <p class="mb-3">Notebook execution evidence captured from the Capstone 2 workflow.</p>
                     <img class="img-fluid rounded border mb-3" src="<?php echo htmlspecialchars(project_artifact_url($screenshotArtifact), ENT_QUOTES, 'UTF-8'); ?>" alt="<?php echo htmlspecialchars($screenshotTitle, ENT_QUOTES, 'UTF-8'); ?>" <?php echo project_lazy_artifact_image_attributes($screenshotArtifact); ?>>
                     <div class="artifact-actions">
-                        <a class="btn btn-outline-dark" href="<?php echo htmlspecialchars(project_artifact_url($screenshotArtifact, true, false, $artifactSectionReturnPath), ENT_QUOTES, 'UTF-8'); ?>">View</a>
-                        <a class="btn btn-primary" href="<?php echo htmlspecialchars(project_artifact_url($screenshotArtifact, false, true), ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noreferrer">Download</a>
+                        <a class="btn btn-outline-dark" href="<?php echo htmlspecialchars(project_artifact_url($screenshotArtifact, true, false, anchored_return_path('screenshot-evidence')), ENT_QUOTES, 'UTF-8'); ?>">View<span class="visually-hidden">: <?php echo htmlspecialchars($screenshotTitle, ENT_QUOTES, 'UTF-8'); ?></span></a>
+                        <a class="btn btn-primary" href="<?php echo htmlspecialchars(project_artifact_url($screenshotArtifact, false, true), ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noreferrer">Download<span class="visually-hidden">: <?php echo htmlspecialchars($screenshotTitle, ENT_QUOTES, 'UTF-8'); ?></span></a>
                     </div>
                 </div>
             </div>
