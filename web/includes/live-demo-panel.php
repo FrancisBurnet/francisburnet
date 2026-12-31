@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 $escapeDemoText = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTES, 'UTF-8');
+$demoFrameUrl = $demoAssetUrl . (str_contains($demoAssetUrl, '?') ? '&' : '?') . 'view=embed';
 ?>
 <main id="main-content" class="container portfolio-demo-page py-3 py-lg-4" tabindex="-1">
     <section class="demo-intro mb-3" aria-labelledby="demo-page-heading">
@@ -10,19 +11,24 @@ $escapeDemoText = static fn(string $value): string => htmlspecialchars($value, E
         <p class="mb-2"><?php echo $escapeDemoText($demoIntro); ?></p>
         <p class="mb-3">Your files and camera frames stay in your browser. <a href="privacy.php#demo-privacy">Demo privacy details</a></p>
 
+        <?php if (isset($demoModelChoices)): ?>
+            <nav aria-label="Face mask model" class="demo-page-actions d-flex flex-wrap gap-2 mb-2">
+                <?php foreach ($demoModelChoices as $choice): ?>
+                    <a class="btn <?php echo $choice['current'] ? 'btn-primary' : 'btn-outline-dark'; ?>"
+                       href="<?php echo $escapeDemoText($choice['href']); ?>"<?php if ($choice['current']): ?> aria-current="true"<?php endif; ?>><?php echo $escapeDemoText($choice['label']); ?></a>
+                <?php endforeach; ?>
+            </nav>
+        <?php endif; ?>
         <div class="demo-page-actions d-flex flex-wrap gap-2">
             <a class="btn btn-outline-dark demo-entry-jump" href="#live-demo">Jump to demo</a>
-            <a class="btn btn-primary" href="<?php echo $escapeDemoText($demoAssetUrl); ?>">Open standalone demo</a>
+            <a class="btn <?php echo isset($demoModelChoices) ? 'btn-outline-dark' : 'btn-primary'; ?>" href="<?php echo $escapeDemoText($demoAssetUrl); ?>">Open standalone demo</a>
             <a class="btn btn-outline-dark" href="<?php echo $escapeDemoText($projectPageUrl); ?>">View project evidence</a>
-            <?php if (isset($lightweightDemoUrl)): ?>
-                <a class="btn btn-outline-dark" href="<?php echo $escapeDemoText($lightweightDemoUrl); ?>">Try lightweight benchmark</a>
-            <?php endif; ?>
         </div>
     </section>
 
     <iframe
         id="live-demo"
-        src="<?php echo $escapeDemoText($demoAssetUrl . '?view=embed'); ?>"
+        src="<?php echo $escapeDemoText($demoFrameUrl); ?>"
         class="live-demo-frame"
         data-auto-height-frame
         title="<?php echo $escapeDemoText($demoFrameTitle); ?>"

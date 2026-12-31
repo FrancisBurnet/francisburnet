@@ -363,17 +363,17 @@ require_once __DIR__ . '/../includes/nav.php';
                 <div class="playground-card h-100 p-3 rounded-3">
                     <div class="playground-icon">🎭</div>
                     <h3 class="h6 fw-bold mt-2 mb-1">Face Mask Detector — Live</h3>
-                    <p class="small mb-3">Use a sample, upload an image, or enable your camera. ResNet50 runs on your device and predicts one of three classes: mask on, no mask, or mask worn incorrectly.</p>
+                    <p class="small mb-3">Classify three mask states from a sample, upload, or camera. Choose the lightweight benchmark or the ResNet50 capstone export.</p>
                     <a class="btn btn-primary btn-sm" href="face-mask-demo.php">Open Mask Demo</a>
                 </div>
             </div>
-            <!-- Teachable Machine -->
+            <!-- Mask model comparison -->
             <div class="col-lg-4">
                 <div class="playground-card h-100 p-3 rounded-3">
                     <div class="playground-icon">🧠</div>
-                    <h3 class="h6 fw-bold mt-2 mb-1">Teachable Machine — Mask Detector</h3>
-                    <p class="small mb-3">Compare a second three-class mask model using the same sample images, an upload, or your camera. Inference runs on your device.</p>
-                    <a class="btn btn-outline-primary btn-sm" href="assets/demos/session-10-maskdetector.html?engine=tm" target="_blank">Open TM Mask Demo ↗</a>
+                    <h3 class="h6 fw-bold mt-2 mb-1">Face Mask Model Comparison</h3>
+                    <p class="small mb-3">Compare the lightweight benchmark, ResNet50, and MobileNetV2 on the same three mask classes and sample images.</p>
+                    <a class="btn btn-outline-primary btn-sm" href="session-10-mask-test.php">Compare mask models</a>
                 </div>
             </div>
             <!-- Vessel Demo -->
