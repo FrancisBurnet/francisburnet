@@ -313,7 +313,7 @@
     </div>
 </main>
 
-<script src="../js/demo-camera.js?v=2"></script>
+<script src="../js/demo-camera.js?v=3"></script>
 <script src="../js/demo-input.js?v=3"></script>
 <script src="../js/demo-runtime.js?v=2"></script>
 <script src="../js/demo-sample-feedback.js?v=2"></script>
@@ -585,6 +585,17 @@ function initializeDemo() {
         }
     }
 
+    function interruptCamera(message, request = cameraRequest) {
+        if (!request || cameraRequest !== request) return;
+        const stopFocused = document.activeElement === stopBtn;
+        stopWebcam();
+        ensureModelLoaded.cancel();
+        clearViewer();
+        labelContainer.textContent = 'No live prediction.';
+        statusEl.textContent = message;
+        if (stopFocused) startBtn.focus({ preventScroll: true });
+    }
+
     async function startWebcam() {
         stopWebcam();
         clearViewer();
@@ -609,11 +620,7 @@ function initializeDemo() {
             if (!stream) return;
             cameraOpened = true;
             stream.getVideoTracks().forEach((track) => track.addEventListener('ended', () => {
-                if (cameraRequest !== request) return;
-                stopWebcam();
-                clearViewer();
-                labelContainer.textContent = 'No live prediction.';
-                statusEl.textContent = 'Camera disconnected. Try a built-in sample or upload.';
+                interruptCamera('Camera disconnected. Try a built-in sample or upload.', request);
             }, { once: true }));
             if (!modelReady) statusEl.textContent = loadingModelMessage();
             await ensureModelLoaded();
@@ -672,7 +679,7 @@ function initializeDemo() {
         predictFromUploadedImage(selectedFile);
     });
     startBtn.addEventListener('click', startWebcam);
-    window.addEventListener('pagehide', stopWebcam);
+    watchDemoCameraVisibility(interruptCamera);
     stopBtn.addEventListener('click', () => {
         stopWebcam();
         ensureModelLoaded.cancel();

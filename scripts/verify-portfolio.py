@@ -659,6 +659,10 @@ def verify_runtime_delivery(page, origin):
 def verify_demo_recovery(browser, origin):
     camera = """() => {
         const test = window.cameraCheck = { calls: [], tracks: [], mode: 'deny' };
+        test.visibility = hidden => {
+            Object.defineProperty(document, 'hidden', { value: hidden, configurable: true });
+            document.dispatchEvent(new Event('visibilitychange'));
+        };
         navigator.mediaDevices.getUserMedia = async constraints => {
             test.calls.push(constraints);
             if (test.mode === 'deny') throw new DOMException('Denied by test', 'NotAllowedError');
@@ -770,8 +774,44 @@ def verify_demo_recovery(browser, origin):
             stop.press("Enter")
             expect(start).to_be_focused()
             expect(page.locator("#label-container, #predictionList")).not_to_contain_text("% confidence")
+
+            page.evaluate("cameraCheck.mode = 'hold'; delete cameraCheck.release")
+            start.press("Enter")
+            page.wait_for_function("Boolean(cameraCheck.release)")
+            stop.focus()
+            page.evaluate("cameraCheck.visibility(true)")
+            expect(status).to_contain_text("Camera stopped when you left the demo")
+            expect(start).to_be_focused()
+            page.evaluate("cameraCheck.release(); cameraCheck.visibility(false)")
+            page.wait_for_function("cameraCheck.tracks.at(-1).readyState === 'ended'")
+            expect(page.locator("#viewer video")).to_have_count(0)
+
+            for event, message in (
+                ("cameraCheck.visibility(true)", "Camera stopped when you left the demo"),
+                ("window.dispatchEvent(new PageTransitionEvent('pagehide', {persisted: true}))", "Camera stopped when you left the demo"),
+                ("cameraCheck.tracks.at(-1).dispatchEvent(new Event('ended'))", "Camera disconnected"),
+            ):
+                page.evaluate("cameraCheck.mode = 'allow'")
+                start.press("Enter")
+                expect(status).to_contain_text("inference running")
+                expect(page.locator("#label-container, #predictionList")).to_contain_text("%", timeout=20_000)
+                stop.focus()
+                page.evaluate(event)
+                expect(status).to_contain_text(message)
+                expect(start).to_be_focused()
+                expect(stop).to_be_disabled()
+                expect(page.locator("#viewer video")).to_have_count(0)
+                expect(page.locator("#label-container, #predictionList")).not_to_contain_text("%")
+                calls = page.evaluate("cameraCheck.calls.length")
+                page.evaluate("cameraCheck.visibility(false)")
+                assert page.evaluate("cameraCheck.calls.length") == calls
+
+            sample.press("Enter")
+            expect(status).to_have_text(RESULT)
+            page.evaluate("cameraCheck.visibility(true); cameraCheck.visibility(false)")
+            expect(status).to_have_text(RESULT)
             assert page.evaluate("cameraCheck.calls.every(call => call.audio === false) && cameraCheck.tracks.every(track => track.readyState === 'ended')")
-            print(f"PASS {path}: CDN blocked, runtime and model retry, image uploads, camera deny/allow, and late cancellation")
+            print(f"PASS {path}: retry, image upload, camera permission, cancellation, backgrounding, and disconnect")
         finally:
             ctx.close()
 
@@ -867,7 +907,7 @@ def verify_camera_stop_cancels_model(browser, origin):
             };
             const fetch = window.fetch;
             window.fetch = (resource, options) => {
-                if (!check.pending && String(resource).endsWith('/session-10-tm/metadata.json')) {
+                if (check.block && !check.pending && String(resource).endsWith('/session-10-tm/metadata.json')) {
                     check.pending = true;
                     return new Promise((resolve, reject) => {
                         options?.signal?.addEventListener('abort', () => {
@@ -880,19 +920,33 @@ def verify_camera_stop_cancels_model(browser, origin):
             };
         })()""")
         url = origin + "/assets/demos/session-10-maskdetector.html?engine=tm"
-        assert page.goto(url).ok
-        page.locator("#startBtn").press("Enter")
-        page.wait_for_function("cameraStopCheck.pending")
-        page.locator("#stopBtn").press("Enter")
-        expect(page.get_by_role("status")).to_contain_text("Webcam stopped.")
-        expect(page.locator("#startBtn")).to_be_focused()
-        expect(page.locator("[data-cancel-model]:not([hidden])")).to_have_count(0)
-        assert page.evaluate("cameraStopCheck.aborted && cameraStopCheck.track.readyState === 'ended'")
-        page.locator(".sample-card").first.press("Enter")
-        expect(page.get_by_role("status")).to_have_text(RESULT, timeout=60_000)
+        for action in ("Stop", "hide", "disconnect"):
+            assert page.goto(url).ok
+            page.evaluate("cameraStopCheck.block = true")
+            page.locator("#startBtn").press("Enter")
+            page.wait_for_function("cameraStopCheck.pending")
+            stop = page.locator("#stopBtn")
+            if action == "Stop":
+                stop.press("Enter")
+                status = "Webcam stopped."
+            elif action == "hide":
+                stop.focus()
+                page.evaluate("Object.defineProperty(document, 'hidden', {value: true}); document.dispatchEvent(new Event('visibilitychange'))")
+                status = "Camera stopped when you left the demo"
+            else:
+                stop.focus()
+                page.evaluate("cameraStopCheck.track.dispatchEvent(new Event('ended'))")
+                status = "Camera disconnected"
+            expect(page.get_by_role("status")).to_contain_text(status)
+            expect(page.locator("#startBtn")).to_be_focused()
+            expect(page.locator("[data-cancel-model]:not([hidden])")).to_have_count(0)
+            assert page.evaluate("cameraStopCheck.aborted && cameraStopCheck.track.readyState === 'ended'")
+            page.evaluate("cameraStopCheck.block = false")
+            page.locator(".sample-card").first.press("Enter")
+            expect(page.get_by_role("status")).to_have_text(RESULT, timeout=60_000)
     finally:
         page.close()
-    print("PASS camera Stop releases its stream, aborts a pending model load, and leaves samples usable")
+    print("PASS camera stop, backgrounding, and disconnect release the stream, abort model loading, and allow sample retry")
 
 
 def verify_video_uploads(browser, origin):

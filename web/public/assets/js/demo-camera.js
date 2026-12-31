@@ -57,3 +57,11 @@ function demoCameraErrorMessage(error) {
             return 'Could not start the camera.' + fallback;
     }
 }
+
+function watchDemoCameraVisibility(onLeave) {
+    const stop = () => onLeave('Camera stopped when you left the demo. Start it again, choose a sample, or upload.');
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) stop();
+    });
+    window.addEventListener('pagehide', stop);
+}
