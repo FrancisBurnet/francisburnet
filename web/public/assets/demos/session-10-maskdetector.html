@@ -315,11 +315,11 @@
 </main>
 
 <script src="../js/demo-camera.js?v=3"></script>
-<script src="../js/demo-input.js?v=3"></script>
+<script src="../js/demo-input.js?v=4"></script>
 <script src="../js/demo-runtime.js?v=2"></script>
 <script src="../js/demo-sample-feedback.js?v=3"></script>
 <script src="../js/demo-model-cache.js?v=2"></script>
-<script src="../js/demo-startup.js?v=1"></script>
+<script src="../js/demo-startup.js?v=2"></script>
 <script>
 function initializeDemo() {
     const sampleImages = [
@@ -387,6 +387,7 @@ function initializeDemo() {
     let cameraRequest = null;
     let isRunning = false;
     let loopBusy = false;
+    const videoScheduler = createDemoVideoScheduler();
     const params = new URLSearchParams(window.location.search);
     if (window.parent !== window && params.get('view') === 'embed') {
         document.querySelector('.shell').classList.add('shell--embedded');
@@ -518,6 +519,7 @@ function initializeDemo() {
         cameraRequest?.abort();
         cameraRequest = null;
         isRunning = false;
+        videoScheduler.reset();
         loopBusy = false;
         startBtn.disabled = false;
         stopBtn.disabled = true;
@@ -629,7 +631,7 @@ function initializeDemo() {
             if (request.signal.aborted) return;
             isRunning = true;
             statusEl.textContent = 'Live webcam inference running.';
-            window.requestAnimationFrame(loop);
+            videoScheduler.schedule(video, loop);
         } catch (error) {
             if (request.signal.aborted) return;
             stopWebcam();
@@ -642,14 +644,13 @@ function initializeDemo() {
         }
     }
 
-    async function loop() {
-        const video = webcam;
-        if (!isRunning || !video) {
+    async function loop(video) {
+        if (!isRunning || webcam !== video) {
             return;
         }
 
         if (loopBusy || video.paused || video.ended || video.readyState < 2) {
-            window.requestAnimationFrame(loop);
+            if (!video.paused && !video.ended) videoScheduler.schedule(video, loop);
             return;
         }
 
@@ -670,7 +671,7 @@ function initializeDemo() {
             if (webcam === video) loopBusy = false;
         }
 
-        window.requestAnimationFrame(loop);
+        if (isRunning && webcam === video && !video.paused) videoScheduler.schedule(video, loop);
     }
 
 

@@ -1,5 +1,57 @@
 const demoModelDeadlineMs = 120_000;
 
+function createDemoVideoScheduler() {
+    const minimumIntervalMs = 100;
+    let cancelPending;
+    let previousVideo;
+    let previousFrame;
+    let lastRun = -Infinity;
+
+    function cancel() {
+        cancelPending?.();
+        cancelPending = undefined;
+    }
+
+    function schedule(video, predict) {
+        cancel();
+        if (video !== previousVideo) {
+            previousVideo = video;
+            previousFrame = undefined;
+            lastRun = -Infinity;
+        }
+
+        function onFrame(now, metadata) {
+            cancelPending = undefined;
+            if (video.paused || video.ended) return;
+            const frame = metadata?.presentedFrames ?? video.currentTime;
+            if (video.readyState < 2 || frame === previousFrame || now - lastRun < minimumIntervalMs) {
+                schedule(video, predict);
+                return;
+            }
+            previousFrame = frame;
+            lastRun = now;
+            predict(video);
+        }
+
+        if (typeof video.requestVideoFrameCallback === 'function' && typeof video.cancelVideoFrameCallback === 'function') {
+            const id = video.requestVideoFrameCallback(onFrame);
+            cancelPending = () => video.cancelVideoFrameCallback(id);
+        } else {
+            const id = requestAnimationFrame(onFrame);
+            cancelPending = () => cancelAnimationFrame(id);
+        }
+    }
+
+    function reset() {
+        cancel();
+        previousVideo = undefined;
+        previousFrame = undefined;
+        lastRun = -Infinity;
+    }
+
+    return { schedule, cancel, reset };
+}
+
 // Share one in-flight load. A timeout or explicit cancellation clears it for retry.
 function retryableDemoLoader(load) {
     let active;
