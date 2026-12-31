@@ -22,23 +22,33 @@ async function openDemoCamera(video, facingMode, signal) {
     }
 
     signal.addEventListener('abort', stopTracks, { once: true });
-    video.srcObject = stream;
-    const playback = video.play();
+    const tracks = stream.getVideoTracks();
+    const disconnected = () => new DOMException('Camera disconnected.', 'CameraDisconnectedError');
     let onAbort;
+    let onEnded;
+    let deadline;
     try {
-        await Promise.race([
-            playback,
-            new Promise((resolve) => {
-                onAbort = resolve;
-                if (signal.aborted) resolve();
-                else signal.addEventListener('abort', onAbort, { once: true });
-            })
-        ]);
+        if (!tracks.some((track) => track.readyState === 'live')) throw disconnected();
+        const interruption = new Promise((resolve, reject) => {
+            onAbort = resolve;
+            signal.addEventListener('abort', onAbort, { once: true });
+            onEnded = () => reject(disconnected());
+            tracks.forEach((track) => track.addEventListener('ended', onEnded, { once: true }));
+            deadline = setTimeout(() => {
+                reject(new DOMException('Camera preview did not start.', 'CameraPlaybackTimeoutError'));
+            }, 12_000);
+        });
+        video.srcObject = stream;
+        const playback = new Promise((resolve) => resolve(video.play()));
+        await Promise.race([interruption, playback]);
+        if (!signal.aborted && !tracks.some((track) => track.readyState === 'live')) throw disconnected();
     } catch (error) {
         stopTracks();
         throw error;
     } finally {
+        clearTimeout(deadline);
         signal.removeEventListener('abort', onAbort);
+        tracks.forEach((track) => track.removeEventListener('ended', onEnded));
     }
     return signal.aborted ? null : stream;
 }
@@ -53,6 +63,10 @@ function demoCameraErrorMessage(error) {
             return 'No camera was found.' + fallback;
         case 'NotReadableError':
             return 'The camera is busy or could not be read.' + fallback;
+        case 'CameraDisconnectedError':
+            return 'Camera disconnected before the preview started.' + fallback;
+        case 'CameraPlaybackTimeoutError':
+            return 'The camera preview took too long to start.' + fallback;
         default:
             return 'Could not start the camera.' + fallback;
     }
