@@ -1839,13 +1839,18 @@ def verify_still_image_recovery(browser, origin):
                 else:
                     held.append(route)
             page.route(source, hold_once)
-            with page.expect_event("requestfailed", lambda request: request.url == source, timeout=10_000):
+            with page.expect_request(source):
                 sample.press("Enter")
                 expect(status).to_contain_text("Preparing")
-            expect(status).to_contain_text("The sample image took too long to load.")
+            expect(status).to_contain_text("The sample image took too long to load.", timeout=10_000)
             expect(demo.locator("#sampleFeedback .sample-feedback-message")).to_contain_text("Try the sample again")
             expect(sample).to_be_focused()
+            expect(demo.locator("#viewer img")).to_have_count(0)
             assert not any("/demo-runtime.php" in url or "/assets/models/" in url for _, url in requests), requests
+            try:
+                held[0].abort()
+            except PlaywrightError:
+                pass  # The browser may have already discarded this interception.
 
             with page.expect_response(source) as recovered:
                 sample.press("Enter")
@@ -1868,7 +1873,7 @@ def verify_still_image_recovery(browser, origin):
                 try:
                     route.abort()
                 except PlaywrightError:
-                    pass  # The browser may have already discarded this interception.
+                    pass
             page.close()
 
 
