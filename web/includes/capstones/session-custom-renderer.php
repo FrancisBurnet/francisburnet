@@ -387,6 +387,7 @@ foreach ($extraAssetLinks as $asset) {
 
 <section id="outputs-and-results" class="content-card p-4 p-lg-5" tabindex="-1" aria-labelledby="outputs-and-results-heading">
     <h2 id="outputs-and-results-heading" class="section-title">Outputs And Results</h2>
+    <?php require __DIR__ . '/model-score-table.php'; ?>
     <div class="row g-3 mt-1">
         <div class="col-lg-6">
             <div class="evidence-card p-3">

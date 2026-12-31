@@ -187,6 +187,8 @@ For cold Chromium mobile lab runs at 390px (2x), with 120 ms latency, 1.6 Mbps d
 
 The capstone pages present their methods and findings as HTML rather than text baked into overview graphics. The old graphics sometimes conflicted with saved evidence: Session 8 named the wrong winning model, Session 9 showed credit-card clustering instead of bank churn, and Session 10 showed a different training run. The original files and direct URLs were retained, but the pages no longer feature or link them. Maintain the overview against the executed notebook and its saved outputs in `web/includes/capstones/project-overview.php`; the walkthrough still retains the supporting plots and artifact links.
 
+The Bike Rental, Adult Census, and Movie Recommendations Results sections render their saved model comparisons as semantic HTML tables. The pages distinguish held-out regression and classification scores from five-fold rating errors, and link to the full CSVs with keyboard return to Results. The browser regression checks the displayed values against the CSVs at 320px with JavaScript disabled. Adult Census is linked from the project index and its search and share descriptions name the recorded metrics, accuracy and F1.
+
 ## Known server-level gap
 
 `X-Powered-By: PleskLin` is still added by the hosting layer. That value is not controlled by this repository and must be changed in the Plesk/nginx configuration if it is to be removed.
