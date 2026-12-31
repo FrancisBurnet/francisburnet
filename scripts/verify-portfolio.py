@@ -251,6 +251,65 @@ def verify_pdf_preview(browser, origin):
     print("PASS first-party PDF rendering, keyboard pagination and text, original file and outage fallback")
 
 
+def verify_pdf_preview_resize(browser, origin):
+    for inline in (False, True):
+        page = browser.new_page(viewport={"width": 320, "height": 844}, device_scale_factor=2)
+        try:
+            pdf_requests = []
+            page.on("request", lambda request: pdf_requests.append(request.url) if (
+                urlsplit(request.url).path == "/artifact.php" and "mode=view" not in request.url
+            ) else None)
+            assert page.goto(origin + "/capstone-1.php").ok
+            if inline:
+                disclosure = page.locator("[data-pdf-disclosure]")
+                disclosure.locator("summary").press("Enter")
+                frame = disclosure.locator("iframe")
+                document = frame.content_frame
+            else:
+                page.get_by_role("link", name="Open PDF Viewer").press("Enter")
+                document = page
+
+            status = document.locator("#pdf-status")
+            expect(status).to_have_text(re.compile(r"^Page 1 of \d+$"), timeout=30_000)
+            next_page = document.get_by_role("button", name="Next page")
+            next_page.press("Enter")
+            expect(status).to_have_text(re.compile(r"^Page 2 of \d+$"))
+            canvas = document.get_by_role("img", name="Visual preview of PDF page 2")
+            portrait_width = int(canvas.get_attribute("width"))
+            expect(canvas).to_have_count(1)
+            summary = document.get_by_text("Page 2 text", exact=True)
+            summary.press("Enter")
+            extracted = document.locator("#pdf-page-text")
+            expect(extracted).to_be_visible()
+            before = extracted.inner_text()
+            status.evaluate("""status => {
+                window.resizeAnnouncements = [];
+                new MutationObserver(() => resizeAnnouncements.push(status.textContent))
+                    .observe(status, { subtree: true, childList: true, characterData: true });
+            }""")
+            requests = len(pdf_requests)
+            page.set_viewport_size({"width": 844, "height": 390})
+            if inline:
+                frame.scroll_into_view_if_needed()
+            expect(canvas).not_to_have_attribute("width", str(portrait_width))
+            assert canvas.evaluate("canvas => canvas.width >= canvas.clientWidth * 1.8"), inline
+            assert int(canvas.get_attribute("width")) > portrait_width * 2, inline
+            page.set_viewport_size({"width": 320, "height": 844})
+            if inline:
+                frame.scroll_into_view_if_needed()
+            expect(canvas).to_have_attribute("width", str(portrait_width))
+            expect(summary).to_be_focused()
+            expect(extracted).to_be_visible()
+            expect(extracted).to_have_text(before, use_inner_text=True)
+            expect(status).to_have_text(re.compile(r"^Page 2 of \d+$"))
+            assert status.evaluate("() => resizeAnnouncements.length") == 0
+            assert len(pdf_requests) == requests, pdf_requests[requests:]
+            assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
+        finally:
+            page.close()
+    print("PASS inline and standalone PDF rotation retains sharp canvas, current page, text, focus, and original request")
+
+
 def verify_notebook_reader(browser, origin):
     page = browser.new_page(viewport={"width": 320, "height": 800}, java_script_enabled=False)
     try:
@@ -2934,6 +2993,7 @@ def main():
         verify_index_boundaries(page, origin, robots)
         verify_error_recovery(page, origin)
         verify_pdf_preview(browser, origin)
+        verify_pdf_preview_resize(browser, origin)
         verify_notebook_reader(browser, origin)
         verify_share_metadata(page, origin, robots)
         verify_capstone_evidence(page, origin)

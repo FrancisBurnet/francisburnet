@@ -367,7 +367,7 @@ if ($mode === 'view') {
         </section>
         <?php
         $renderedBody = (string) ob_get_clean();
-        $viewerScript = '<script type="module" src="/assets/js/artifact-pdf.js"></script>';
+        $viewerScript = '<script type="module" src="/assets/js/artifact-pdf.js?v=2"></script>';
     } elseif (in_array($extension, ['png', 'jpg', 'jpeg', 'webp'], true)) {
         $renderedBody = '<div class="image-frame">'
             . '<img class="artifact-image" src="' . htmlspecialchars($inlineUrl, ENT_QUOTES, 'UTF-8') . '" alt="' . htmlspecialchars($displayTitle, ENT_QUOTES, 'UTF-8') . '">'
