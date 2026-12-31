@@ -1108,8 +1108,39 @@ def verify_case_studies(page, origin):
     metrics = raw_metrics.json()
     baseline = f"{metrics['custom_cnn']['accuracy']:.2%}"
     transfer = f"{metrics['transfer_learning']['accuracy']:.2%}"
-    expect(results.get_by_role("row", name=re.compile("Custom CNN baseline"))).to_contain_text(baseline)
-    expect(results.get_by_role("row", name=re.compile("MobileNetV2 transfer learning"))).to_contain_text(transfer)
+    expect(results).to_contain_text("evaluated on different held-out splits")
+    splits = results.get_by_role("region", name="Test splits by class")
+    manifests = []
+    for label, model, score in (
+        ("Custom CNN", "Custom CNN baseline", baseline),
+        ("MobileNetV2", "MobileNetV2 transfer learning", transfer),
+    ):
+        link = splits.get_by_role("link", name=f"{label} split manifest")
+        view = urljoin(vessel_url, link.get_attribute("href"))
+        query = parse_qs(urlsplit(view).query)
+        assert query["return"] == ["automating-port-operations.php#vessel-test-splits"]
+        raw = page.request.get(origin + "/artifact.php?" + urlencode({"path": query["path"][0]}))
+        assert raw.ok
+        split = raw.json()
+        assert sum(value["test"] for value in split["class_counts"].values()) == split["test_total"]
+        manifests.append(split)
+        row = results.get_by_role("row", name=re.compile(model))
+        expect(row.get_by_role("cell").nth(0)).to_have_text(str(split["test_total"]))
+        expect(row.get_by_role("cell").nth(1)).to_have_text(score)
+    splits.locator("summary").press("Enter")
+    table = splits.get_by_role("table", name="Held-out images by source label")
+    expect(table.locator("tbody tr")).to_have_count(9)
+    for category in manifests[0]["class_counts"]:
+        name = category.replace("_", " ").capitalize()
+        row = table.get_by_role("row").filter(has=page.get_by_role("rowheader", name=name, exact=True))
+        expect(row.get_by_role("cell")).to_have_text([
+            str(split["class_counts"][category]["test"]) for split in manifests
+        ])
+    assert page.evaluate("document.documentElement.scrollWidth === 320")
+    splits.get_by_role("link", name="Custom CNN split manifest").press("Enter")
+    page.get_by_role("link", name=re.compile(r"^Back to .*Port Operations")).press("Enter")
+    expect(page).to_have_url(vessel_url + "#vessel-test-splits")
+    expect(splits).to_be_focused()
     metadata_link = results.get_by_role("link", name=re.compile("browser export"))
     metadata = page.request.get(origin + "/" + metadata_link.get_attribute("href"))
     assert metadata.ok
@@ -1119,10 +1150,11 @@ def verify_case_studies(page, origin):
     expect(page.get_by_role("heading", level=1)).to_contain_text("model_comparison_summary.json")
     page.get_by_role("link", name=re.compile(r"^Back to .*Port Operations")).click()
     expect(page).to_have_url(vessel_url + "#model-results")
+    expect(results).to_be_focused()
 
     assert page.goto(origin + "/").ok
     home_card = page.get_by_role("article").filter(has_text="Vessel classification for port operations")
-    expect(home_card).to_contain_text(f"{transfer} test accuracy for MobileNetV2 versus {baseline} for the baseline")
+    expect(home_card).to_contain_text(f"On separate test splits, the saved runs recorded {baseline} accuracy for the custom CNN and {transfer} for MobileNetV2.")
     mask_card = page.get_by_role("article").filter(has_text="Three-class face mask detection")
     mask_course = urljoin(origin + "/", mask_card.get_by_role("link", name="Mask case study").get_attribute("href"))
     driving_card = page.get_by_role("article").filter(has_text="Road-scene vehicle detection")

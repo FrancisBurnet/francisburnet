@@ -13,11 +13,17 @@ $notebookSourceUrl = project_artifact_absolute_url($projectRoot . '/notebooks/au
 $requirementsUrl = project_artifact_absolute_url($projectRoot . '/requirements/automating_port_operations_requirements.md', false, true);
 $manifestUrl = project_artifact_absolute_url($projectRoot . '/outputs/manifests/automating_port_operations_evidence_manifest.md', false, true);
 $comparisonSummaryUrl = project_artifact_url(PORT_OPERATIONS_COMPARISON, true, false, anchored_return_path('model-results'));
+$baselineSplitUrl = project_artifact_url(PORT_OPERATIONS_BASELINE_SPLIT, true, false, anchored_return_path('vessel-test-splits'));
+$transferSplitUrl = project_artifact_url(PORT_OPERATIONS_TRANSFER_SPLIT, true, false, anchored_return_path('vessel-test-splits'));
 $comparisonNotesUrl = project_artifact_absolute_url($projectRoot . '/outputs/manifests/model_comparison_observations.txt', false, true);
 $customTrainingUrl = project_artifact_absolute_url($projectRoot . '/outputs/plots/custom_cnn_training_curves.png', false, true);
 $customConfusionUrl = project_artifact_absolute_url($projectRoot . '/outputs/plots/custom_cnn_confusion_matrix.png', false, true);
 $transferTrainingUrl = project_artifact_absolute_url($projectRoot . '/outputs/plots/transfer_learning_training_curves.png', false, true);
 $vesselComparison = port_operations_comparison();
+$baselineSplit = port_operations_read_split(PORT_OPERATIONS_BASELINE_SPLIT);
+$transferSplit = port_operations_read_split(PORT_OPERATIONS_TRANSFER_SPLIT);
+$matchingSplitClasses = $baselineSplit !== null && $transferSplit !== null
+    && count(array_diff_key($baselineSplit['counts'], $transferSplit['counts'])) === 0;
 $demoMetadata = port_operations_read_json(__DIR__ . '/' . PORT_OPERATIONS_DEMO_METADATA);
 $demoAccuracy = port_operations_accuracy($demoMetadata['testAccuracy'] ?? null);
 
@@ -41,15 +47,16 @@ $heroSummaryHtml = '<p class="mb-0">I compared a custom convolutional network wi
         </div>
     </section>
 
-    <section id="model-results" class="content-card p-4 p-lg-5 mb-4">
-        <h2 class="section-title">Model Results</h2>
+    <section id="model-results" class="content-card p-4 p-lg-5 mb-4" tabindex="-1" aria-labelledby="vessel-results-heading">
+        <h2 class="section-title" id="vessel-results-heading">Model Results</h2>
+        <p>The models were evaluated on different held-out splits. The saved scores describe each run; they do not isolate the effect of the architecture on a shared test set.</p>
         <?php if ($vesselComparison !== null): ?>
             <table class="table table-sm align-middle mb-3">
-                <caption class="caption-top">Test accuracy in the saved model comparison</caption>
-                <thead><tr><th scope="col">Model</th><th scope="col">Accuracy</th></tr></thead>
+                <caption class="caption-top">Saved course evaluation by model</caption>
+                <thead><tr><th scope="col">Model</th><th scope="col">Test images</th><th scope="col">Accuracy</th></tr></thead>
                 <tbody>
-                    <tr><th scope="row">Custom CNN baseline</th><td><?php echo $vesselComparison['baseline']; ?></td></tr>
-                    <tr><th scope="row">MobileNetV2 transfer learning</th><td><?php echo $vesselComparison['transfer']; ?></td></tr>
+                    <tr><th scope="row">Custom CNN baseline</th><td><?php echo $baselineSplit['total'] ?? 'Unavailable'; ?></td><td><?php echo $vesselComparison['baseline']; ?></td></tr>
+                    <tr><th scope="row">MobileNetV2 transfer learning</th><td><?php echo $transferSplit['total'] ?? 'Unavailable'; ?></td><td><?php echo $vesselComparison['transfer']; ?></td></tr>
                 </tbody>
             </table>
             <p><a href="<?php echo htmlspecialchars($comparisonSummaryUrl, ENT_QUOTES, 'UTF-8'); ?>">View model comparison JSON</a></p>
@@ -59,7 +66,33 @@ $heroSummaryHtml = '<p class="mb-0">I compared a custom convolutional network wi
         <?php if ($demoAccuracy !== null): ?>
             <p>The <a href="<?php echo PORT_OPERATIONS_DEMO_METADATA; ?>">deployed browser export's metadata</a> records <?php echo $demoAccuracy; ?> test accuracy for its source model. It is a separate reported result, not the transfer-learning score in the comparison above.</p>
         <?php endif; ?>
-        <p class="mb-0">These are test-set results from the project, not a measure of accuracy on arbitrary images or live port footage.</p>
+        <p>These are test-set results from the project, not a measure of accuracy on arbitrary images or live port footage.</p>
+        <?php if ($matchingSplitClasses): ?>
+            <section id="vessel-test-splits" tabindex="-1" aria-labelledby="vessel-test-splits-heading">
+                <h3 class="h5" id="vessel-test-splits-heading">Test splits by class</h3>
+                <p>Classes are not equally represented. A class with only a few test images provides limited evidence about performance on that class.</p>
+                <details class="mb-3 vessel-split-details">
+                    <summary>Show test-image counts</summary>
+                    <table class="table table-sm align-middle mb-0 vessel-split-table">
+                        <caption class="caption-top">Held-out images by source label</caption>
+                        <thead><tr><th scope="col">Class</th><th scope="col">Custom CNN</th><th scope="col">MobileNetV2</th></tr></thead>
+                        <tbody>
+                            <?php foreach ($baselineSplit['counts'] as $label => $count): ?>
+                                <tr>
+                                    <th scope="row"><?php echo htmlspecialchars(ucfirst(str_replace('_', ' ', $label)), ENT_QUOTES, 'UTF-8'); ?></th>
+                                    <td><?php echo $count; ?></td>
+                                    <td><?php echo $transferSplit['counts'][$label]; ?></td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </details>
+                <ul class="mb-0">
+                    <li><a href="<?php echo htmlspecialchars($baselineSplitUrl, ENT_QUOTES, 'UTF-8'); ?>">Custom CNN split manifest</a></li>
+                    <li><a href="<?php echo htmlspecialchars($transferSplitUrl, ENT_QUOTES, 'UTF-8'); ?>">MobileNetV2 split manifest</a></li>
+                </ul>
+            </section>
+        <?php endif; ?>
     </section>
 
     <section class="content-card p-4 p-lg-5 mb-4">
@@ -97,7 +130,7 @@ $heroSummaryHtml = '<p class="mb-0">I compared a custom convolutional network wi
                 <a class="artifact-card d-block p-3 h-100 text-decoration-none" href="<?php echo htmlspecialchars((string) $transferTrainingUrl, ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noreferrer">
                     <span class="artifact-label d-inline-block mb-2">Transfer learning plot</span>
                     <h3 class="h5 mb-1">Training curves</h3>
-                    <p class="text-secondary mb-0">MobileNetV2 training history for the winning lane.</p>
+                    <p class="text-secondary mb-0">Training history for the saved MobileNetV2 run.</p>
                 </a>
             </div>
             <div class="col">

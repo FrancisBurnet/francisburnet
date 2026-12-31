@@ -66,7 +66,7 @@ require_once __DIR__ . '/../includes/nav.php';
                     <img src="assets/images/portfolio-vessel.webp" width="720" height="360" alt="Vessel demo screenshot showing a reference photo and its ranked result, Buoy." loading="lazy" decoding="async">
                     <div class="p-3">
                         <h3 class="h5">Vessel classification for port operations</h3>
-                        <p>I compared a custom CNN with MobileNetV2 transfer learning.<?php if ($vesselComparison !== null): ?> The saved evaluation recorded <?php echo $vesselComparison['transfer']; ?> test accuracy for MobileNetV2 versus <?php echo $vesselComparison['baseline']; ?> for the baseline.<?php endif; ?></p>
+                        <p>I compared a custom CNN with MobileNetV2 transfer learning.<?php if ($vesselComparison !== null): ?> On separate test splits, the saved runs recorded <?php echo $vesselComparison['baseline']; ?> accuracy for the custom CNN and <?php echo $vesselComparison['transfer']; ?> for MobileNetV2.<?php endif; ?></p>
                         <div class="d-flex flex-wrap gap-2">
                             <a class="btn btn-sm btn-primary" href="automating-port-operations.php">Vessel case study</a>
                             <a class="btn btn-sm btn-outline-dark" href="vessel-demo.php">Try vessel classifier</a>
@@ -381,7 +381,7 @@ require_once __DIR__ . '/../includes/nav.php';
                 <div class="playground-card h-100 p-3 rounded-3">
                     <div class="playground-icon">🚢</div>
                     <h3 class="h6 fw-bold mt-2 mb-1">Vessel Classifier Demo Viewer</h3>
-                    <p class="small mb-3">Open the port-operations browser demo to review sample vessel classifications, probability output, and the final transfer-learning recommendation that outperformed the baseline CNN.</p>
+                    <p class="small mb-3">Try the MobileNetV2 browser export on reference vessel images and inspect its class scores.</p>
                     <a class="btn btn-primary btn-sm" href="vessel-demo.php">Open Vessel Demo</a>
                 </div>
             </div>
