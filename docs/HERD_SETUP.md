@@ -97,7 +97,7 @@ py -3.12 scripts/verify-portfolio.py --url http://127.0.0.1:8080 --comparison --
 
 The ResNet50 browser descriptor and label metadata must match the published weight bundle, including its output class order. The vessel comparison summary and notes must agree with the live case study. Verify these against the reviewed revision before publishing.
 
-The December 30, 2026 clean-worktree check at `05feea0` restored all 51 public fixtures, hydrated the one tracked image, and passed the full comparison and media suite. The tracked vessel heatmap depicts the earlier notebook run, so this clean preview correctly showed the fallback rather than the text transcription of the newer published heatmap. This check did not require editing the relocated checkout or activating the named Herd site.
+The December 31, 2026 clean-worktree check at `d098f43` restored and reverified all 51 public fixtures, hydrated the one tracked image, and passed the loopback smoke check, notebook parser tests, and full Chromium comparison and media suite on Herd PHP 8.4.27. The tracked vessel heatmap depicts the earlier notebook run, so the clean preview correctly showed the fallback rather than the text transcription of the newer published heatmap. The relocated checkout was not edited by the verification, and the named HTTPS site still requires an elevated Herd link.
 
 ## Deployability Rule
 
