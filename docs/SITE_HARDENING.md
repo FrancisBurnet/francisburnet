@@ -74,6 +74,8 @@ The tab icon and portable 404 use a 96-pixel PNG under 4 KB. The original 1000-p
 
 On December 30, 2026, verified TLS for the apex and `www`: both names serve the same trusted Let's Encrypt certificate through March 25, 2027 at 16:08 UTC. The active certificate matched Plesk's domain certificate record, and the SSL It! renewal task was scheduled hourly. The older, expired standalone Certbot copy was not the certificate being served. No forced issuance, renewal, DNS change, or shared-server configuration change was made. Both HTTP variants redirected to the canonical HTTPS site and preserved the query string.
 
+The public smoke suite verifies normal TLS trust and hostname validation on both hosts, checks permanent HTTP-to-HTTPS redirects without losing the query string, and requires HSTS on the canonical response. Run just these checks with `py -3.12 scripts/verify-portfolio.py --transport-only`. This reports the live certificate expiration without pinning an issuer or certificate and does not trigger renewal.
+
 ## Demo Release Check
 
 Run the read-only Chromium smoke check with an installed Chrome and Python Playwright:
@@ -264,6 +266,8 @@ Capstones 1-4 defer below-fold charts and screenshots and reserve their space us
 Capstones 1-4 keep their short visible View and Download labels but include the selected file or chart in each accessible name. Image links for the full-size charts announce the new tab. Preview return links focus Screenshot Evidence or Requirement Walkthrough when opened there, rather than sending readers to the general file list. The browser test exercises those return paths and verifies attachment responses at 320px without JavaScript.
 
 ## Remaining acceptance checks
+
+The December 31 read-only release reconciliation compared all 60 public and include files added or modified after `30f3276` with the live site account. They matched the reviewed `b8b78bd` checkout byte for byte. This does not compare unrelated hosting configuration or local course and model files.
 
 - Run the physical-phone checklist above with VoiceOver or TalkBack. Browser emulation and desktop NVDA do not validate native camera permission, phone app switching, or mobile screen-reader announcements.
 - In the authorized Search Console property, check `https://francisburnet.com/sitemap.php` in Sitemaps, then inspect the homepage and the three demo entry URLs. Record sitemap status and Google's indexing/canonical decisions; the public crawl only proves the site output.

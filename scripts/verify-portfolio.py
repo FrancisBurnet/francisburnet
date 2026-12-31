@@ -8,6 +8,8 @@ import json
 from math import isclose
 from pathlib import Path
 import re
+import socket
+import ssl
 from urllib.parse import parse_qs, urlencode, urljoin, urlsplit
 from urllib.robotparser import RobotFileParser
 from xml.etree import ElementTree
@@ -22,6 +24,36 @@ DEMO_PATHS = (
 )
 RESULT = re.compile("Top result|Low-confidence result")
 SITEMAP_NS = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
+LIVE_ORIGIN = "https://francisburnet.com"
+
+
+def verify_live_transport(request):
+    context = ssl.create_default_context()
+    canonical = LIVE_ORIGIN + "/projects.php?source=transport%2Bcheck"
+    for hostname in ("francisburnet.com", "www.francisburnet.com"):
+        with socket.create_connection((hostname, 443), timeout=10) as connection:
+            with context.wrap_socket(connection, server_hostname=hostname) as tls:
+                certificate = tls.getpeercert()
+                expires = datetime.fromtimestamp(ssl.cert_time_to_seconds(certificate["notAfter"]), timezone.utc)
+                assert tls.version() in ("TLSv1.2", "TLSv1.3"), (hostname, tls.version())
+                print(f"PASS trusted TLS on {hostname} ({tls.version()}, certificate expires {expires.isoformat()})")
+        url = f"http://{hostname}/projects.php?source=transport%2Bcheck"
+        for _ in range(3):
+            if url == canonical:
+                break
+            response = request.head(url, max_redirects=0, timeout=10_000)
+            assert response.status in (301, 308) and "location" in response.headers, (url, response.status)
+            url = urljoin(url, response.headers["location"])
+            current = urlsplit(url)
+            assert current.scheme == "https" and current.netloc in ("francisburnet.com", "www.francisburnet.com"), url
+            assert current.path == "/projects.php" and current.query == "source=transport%2Bcheck" and not current.fragment, url
+        assert url == canonical, (hostname, url)
+    response = request.head(canonical, max_redirects=0, timeout=10_000)
+    assert response.status == 200, response.status
+    transport = response.headers.get("strict-transport-security", "")
+    max_age = re.search(r"(?:^|;)\s*max-age\s*=\s*(\d+)\s*(?:;|$)", transport, flags=re.IGNORECASE)
+    assert max_age and int(max_age[1]) > 0, transport
+    print("PASS both HTTP hosts redirect permanently to the canonical HTTPS host with the query intact, and HSTS is active")
 
 
 def verify_pages(page, origin):
@@ -40,7 +72,7 @@ def verify_pages(page, origin):
         assert len(dates) == 1 and re.fullmatch(r"\d{4}-\d{2}-\d{2}", dates[0].text or ""), path
         assert date.fromisoformat(dates[0].text) <= today, path
     assert origin + "/who-is-francis-burnet.php" in urls
-    public_origin = "https://francisburnet.com"
+    public_origin = LIVE_ORIGIN
     is_preview = origin != public_origin
     assert ("noindex" in sitemap.headers.get("x-robots-tag", "")) == is_preview
     alias = page.request.get(origin + "/index.php?preview=1", max_redirects=0)
@@ -4172,19 +4204,30 @@ def verify_accessibility_states(browser, origin, axe_script):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--url", default="https://francisburnet.com")
+    parser.add_argument("--url", default=LIVE_ORIGIN)
     parser.add_argument("--comparison", action="store_true", help="also test the driving input race and all three mask comparison models")
     parser.add_argument("--media", action="store_true", help="also test model outages, file uploads, and simulated camera recovery")
     parser.add_argument("--firefox-demos", action="store_true", help="run the focused Firefox demo suite instead of the Chromium suite")
     parser.add_argument("--axe-states", type=Path, metavar="AXE_MIN_JS",
                         help="run only the interactive accessibility checks with a local axe-core script")
+    parser.add_argument("--transport-only", action="store_true", help="check public TLS, HTTP redirects, and HSTS only")
     args = parser.parse_args()
     if args.axe_states and not args.axe_states.is_file():
         parser.error("--axe-states requires a readable local axe.min.js file")
-    if args.axe_states and (args.firefox_demos or args.media or args.comparison):
+    if args.axe_states and (args.firefox_demos or args.media or args.comparison or args.transport_only):
         parser.error("--axe-states is a separate smoke mode and cannot be combined with other modes")
     origin = args.url.rstrip("/")
+    if args.transport_only and (origin != LIVE_ORIGIN or args.firefox_demos or args.media or args.comparison):
+        parser.error("--transport-only is a separate smoke mode for the public portfolio origin")
     with sync_playwright() as playwright:
+        if args.transport_only or (origin == LIVE_ORIGIN and not args.firefox_demos and not args.axe_states):
+            request = playwright.request.new_context()
+            try:
+                verify_live_transport(request)
+            finally:
+                request.dispose()
+        if args.transport_only:
+            return
         if args.axe_states:
             with playwright.chromium.launch(channel="chrome") as browser:
                 verify_accessibility_states(browser, origin, args.axe_states.resolve())
