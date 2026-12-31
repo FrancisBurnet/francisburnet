@@ -32,6 +32,7 @@
             max-width: 980px;
             margin: 0 auto;
             padding: 1rem;
+            overflow-wrap: anywhere;
         }
 
         .card {
@@ -209,7 +210,6 @@
             font-weight: 700;
             letter-spacing: 0.03em;
             text-transform: uppercase;
-            white-space: nowrap;
         }
 
         .lane-status {
@@ -331,7 +331,7 @@
             }
 
             .stage {
-                grid-template-columns: 1fr;
+                grid-template-columns: minmax(0, 1fr);
             }
 
             #viewer {
