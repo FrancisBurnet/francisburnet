@@ -859,11 +859,12 @@ def verify_share_metadata(page, origin, robots):
         "/who-is-francis-burnet.php": "francis-burnet", "/certificates.php": "certificates",
         "/incremental-capstone.php": "capstones", "/autonomous-driving-capstone.php": "road-scene",
         "/autonomous-driving-demo.php": "vehicle-classifier", "/automating-port-operations.php": "vessel",
-        "/vessel-demo.php": "vessel", "/capstone-session-10.php": "face-mask",
-        "/face-mask-demo.php": "face-mask", "/landsc8pe.php": "landsc8pe", "/privacy.php": None,
+        "/vessel-demo.php": "vessel-demo-samples", "/capstone-session-10.php": "face-mask",
+        "/face-mask-demo.php": "face-mask-demo-samples", "/landsc8pe.php": "landsc8pe", "/privacy.php": None,
     }
     images = set()
     schemas = {}
+    previews = {}
     favicon_path = "/assets/images/fb-favicon-96.png"
     favicon = page.request.get(origin + favicon_path)
     assert favicon.ok and favicon.headers["content-type"] == "image/png"
@@ -878,13 +879,14 @@ def verify_share_metadata(page, origin, robots):
         url = origin + path
         response = page.request.get(url, max_redirects=0)
         assert response.ok, url
-        og, twitter, schema, icon = page.evaluate("""html => {
+        og, twitter, schema, icon, page_fields = page.evaluate("""html => {
             const doc = new DOMParser().parseFromString(html, 'text/html');
             const tags = (attribute, prefix) => Object.fromEntries([...doc.querySelectorAll(`meta[${attribute}^="${prefix}:"]`)]
                 .map(tag => [tag.getAttribute(attribute).slice(prefix.length + 1), tag.content]));
             return [tags('property', 'og'), tags('name', 'twitter'),
                 [...doc.querySelectorAll('script[type="application/ld+json"]')].map(el => JSON.parse(el.textContent)),
-                [...doc.querySelectorAll('link[rel="icon"]')].map(el => [el.getAttribute('href'), el.getAttribute('sizes')])];
+                [...doc.querySelectorAll('link[rel="icon"]')].map(el => [el.getAttribute('href'), el.getAttribute('sizes')]),
+                [doc.title, doc.querySelector('meta[name="description"]').content, doc.querySelector('link[rel="canonical"]').href]];
         }""", response.text())
         assert icon == [[favicon_path, "96x96"]], (url, icon)
         image = origin + (f"/assets/images/share/{expected}.jpg" if expected else "/assets/images/fb-monogram.png")
@@ -894,6 +896,8 @@ def verify_share_metadata(page, origin, robots):
         assert og["image"] == twitter["image"] == image and og["image:alt"] == twitter["image:alt"], url
         assert og["image:alt"] and (int(og["image:width"]), int(og["image:height"])) == size and twitter["card"] == card, url
         assert all(og[key] == twitter[key] for key in ("title", "description")), url
+        assert [og[key] for key in ("title", "description", "url")] == page_fields, url
+        previews[path] = og
         assert robots.can_fetch("Googlebot", image) and robots.can_fetch("Twitterbot", image), image
         schemas[path] = schema
         if image not in images:
@@ -913,6 +917,19 @@ def verify_share_metadata(page, origin, robots):
     assert website["url"] == origin + "/" and website["name"] == "Francis Burnet"
     assert profile["@type"] == "ProfilePage" and profile["isPartOf"]["@id"] == website["@id"]
     assert website["publisher"]["@id"] == profile["mainEntity"]["@id"]
+    for case_study, demo, sample_names in (
+        ("/automating-port-operations.php", "/vessel-demo.php", ("cruise ship", "freight boat", "sailboat")),
+        ("/capstone-session-10.php", "/face-mask-demo.php", ("worn correctly", "no mask", "worn incorrectly")),
+    ):
+        assert previews[case_study]["image"] != previews[demo]["image"], demo
+        assert all(name in previews[demo]["image:alt"] for name in sample_names), demo
+    variant = page.request.get(origin + "/face-mask-demo.php?engine=capstone", max_redirects=0)
+    assert variant.ok
+    variant_preview = page.evaluate("""html => {
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        return ['url', 'image'].map(key => doc.querySelector(`meta[property="og:${key}"]`).content);
+    }""", variant.text())
+    assert variant_preview == [previews["/face-mask-demo.php"][key] for key in ("url", "image")]
     print(f"PASS {len(routes)} share previews, {len(images)} public images, and linked site/profile metadata")
 
 
