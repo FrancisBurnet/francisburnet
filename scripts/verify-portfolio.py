@@ -805,7 +805,7 @@ def verify_demo_recovery(browser, origin):
                 assert failed_runtime.value.status == 503
                 expect(status).to_contain_text("The browser inference library did not load.")
                 expect(status).to_contain_text("Choose the input again to retry")
-                expect(page.locator("#sampleFeedback p")).to_have_text(status.inner_text())
+                expect(page.locator("#sampleFeedback .sample-feedback-message")).to_have_text(status.inner_text())
                 page.unroute(runtime_url)
 
             page.route(manifest, fail_model)
@@ -974,7 +974,7 @@ def verify_model_load_cancellation(browser, origin):
             expect(cancel).to_be_focused()
             page.keyboard.press("Enter")
             expect(page.get_by_role("status")).to_contain_text("Model loading was canceled.")
-            expect(page.locator("#sampleFeedback p")).to_contain_text("Choose the input again to retry")
+            expect(page.locator("#sampleFeedback .sample-feedback-message")).to_contain_text("Choose the input again to retry")
             expect(sample).to_be_focused()
             expect(cancel).to_be_hidden()
             assert page.evaluate("modelLoadCheck.aborted"), path
@@ -1017,11 +1017,67 @@ def verify_model_load_cancellation(browser, origin):
             expect(page.get_by_role("status")).to_contain_text("Model loading timed out. Check your connection.")
             assert page.evaluate("window.observedModelDeadline") == deadline, path
             expect(page.locator("[data-cancel-model]:not([hidden])")).to_have_count(0)
-            expect(page.locator("#sampleFeedback p")).to_contain_text("Choose the input again to retry")
+            expect(page.locator("#sampleFeedback .sample-feedback-message")).to_contain_text("Choose the input again to retry")
             assert page.locator('script[src*="asset=tfjs-4-22-0"]').count() == 0
         finally:
             page.close()
     print("PASS stuck runtimes hit the configured model deadlines and clear their loading state")
+
+
+def verify_model_download_progress(browser, origin):
+    for path, asset in (
+        ("autonomous-driving-classifier.html", r"/model\.onnx\?"),
+        ("automating-port-operations-detector.html", r"/automating-port-operations-transfer/[^/]+\.bin\?"),
+        ("session-10-maskdetector.html?engine=tm", r"/session-10-tm/[^/]+\.bin"),
+        ("session-10-maskdetector.html?engine=capstone", r"/session-10-capstone-resnet50-fp16/[^/]+\.bin\?"),
+    ):
+        page = browser.new_page(viewport={"width": 320, "height": 700})
+        try:
+            page.add_init_script(f"""(() => {{
+                const originalFetch = window.fetch;
+                const target = new RegExp({json.dumps(asset)});
+                const probe = window.modelDownloadCheck = {{ held: false, aborted: false }};
+                window.fetch = (url, options) => {{
+                    if (!probe.held && target.test(String(url))) {{
+                        probe.held = true;
+                        return Promise.resolve(new Response(new ReadableStream({{
+                            start(controller) {{
+                                controller.enqueue(new Uint8Array(600_000));
+                                options.signal.addEventListener('abort', () => {{
+                                    probe.aborted = true;
+                                    controller.error(options.signal.reason);
+                                }}, {{ once: true }});
+                            }}
+                        }})));
+                    }}
+                    return originalFetch(url, options);
+                }};
+            }})()""")
+            assert page.goto(origin + "/assets/demos/" + path).ok
+            status = page.get_by_role("status")
+            progress = page.locator('[data-model-download][aria-live="polite"]')
+            inline = page.locator('#sampleFeedback [data-model-download][aria-hidden="true"]')
+            sample = page.locator(".sample-card").first
+            expect(progress).to_be_empty()
+            sample.press("Enter")
+            expect(progress).to_have_text(re.compile(r"^Model download: \d+\.\d MB received\.$"), timeout=20_000)
+            expect(inline).to_be_visible()
+            expect(inline).to_have_text(progress.inner_text())
+            expect(status).not_to_contain_text("MB received")
+            cancel = page.locator("#sampleFeedback").get_by_role("button", name="Cancel model load")
+            cancel.press("Enter")
+            expect(status).to_contain_text("Model loading was canceled.")
+            expect(progress).to_be_empty()
+            expect(inline).to_be_empty()
+            expect(sample).to_be_focused()
+            assert page.evaluate("modelDownloadCheck.aborted"), path
+            sample.press("Enter")
+            expect(status).to_have_text(RESULT, timeout=60_000)
+            expect(progress).to_be_empty()
+            expect(inline).to_be_empty()
+        finally:
+            page.close()
+    print("PASS download progress from streamed model bytes, quiet inline copy, cancellation, and successful retry")
 
 
 def verify_camera_stop_cancels_model(browser, origin):
@@ -1329,7 +1385,7 @@ def verify_demos(page, origin):
             expect(demo.get_by_role("heading", level=1)).to_have_text("Teachable Machine Mask Classifier")
         first.press("Enter")
         expect(status).to_have_text(RESULT, timeout=60_000)
-        expect(first.locator("+ #sampleFeedback p")).to_have_text(status.inner_text())
+        expect(first.locator("+ #sampleFeedback .sample-feedback-message")).to_have_text(status.inner_text())
         assert any("/demo-runtime.php?" in url for url in runtime_requests)
         if path == "/face-mask-demo.php":
             model_requests = [url for url in runtime_requests if "/assets/models/" in url]
@@ -1365,7 +1421,7 @@ def verify_demos(page, origin):
         expect(status).not_to_have_text(previous_result)
         expect(status).to_have_text(RESULT)
         expect(second).to_be_focused()
-        summary = second.locator("+ #sampleFeedback p")
+        summary = second.locator("+ #sampleFeedback .sample-feedback-message")
         expect(summary).to_have_text(status.inner_text())
         expect(summary).to_be_in_viewport()
         page.keyboard.press("Tab")
@@ -1383,8 +1439,8 @@ def verify_demos(page, origin):
         page.set_viewport_size({"width": 320, "height": 720})
         demo.get_by_role("button", name="Try a built-in sample").tap()
         first.tap()
-        expect(first.locator("+ #sampleFeedback p")).to_have_text(RESULT)
-        expect(first.locator("+ #sampleFeedback p")).to_be_in_viewport()
+        expect(first.locator("+ #sampleFeedback .sample-feedback-message")).to_have_text(RESULT)
+        expect(first.locator("+ #sampleFeedback .sample-feedback-message")).to_be_in_viewport()
         details.tap()
         expect(result_section).to_be_in_viewport()
         demo.get_by_role("button", name="Back to selected sample").tap()
@@ -2251,6 +2307,7 @@ def main():
             verify_mask_comparison(page, origin)
         if args.media:
             verify_model_load_cancellation(browser, origin)
+            verify_model_download_progress(browser, origin)
             verify_camera_stop_cancels_model(browser, origin)
             verify_demo_recovery(browser, origin)
             verify_video_inference_pacing(browser, origin)

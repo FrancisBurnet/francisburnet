@@ -12,11 +12,16 @@
     border-inline-start: 0.2rem solid var(--brand);
 }
 
-.sample-feedback-message {
+.sample-feedback-message,
+.demo-model-download {
     margin: 0;
     color: var(--ink);
     font-size: 0.875rem;
     overflow-wrap: anywhere;
+}
+
+.demo-model-download:not(:empty) {
+    margin-block-start: 0.25rem;
 }
 
 .demo-jump:not([hidden]) {

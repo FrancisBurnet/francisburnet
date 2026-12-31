@@ -357,7 +357,7 @@
             white-space: nowrap;
         }
     </style>
-    <link rel="stylesheet" href="../css/demo-sample-feedback.css?v=2">
+    <link rel="stylesheet" href="../css/demo-sample-feedback.css?v=3">
 </head>
 <body>
 <main class="shell">
@@ -380,6 +380,7 @@
 
         <button class="demo-jump" id="sampleJump" type="button">Try a built-in sample</button>
         <button class="demo-jump" type="button" data-cancel-model hidden>Cancel model load</button>
+        <p class="demo-model-download" data-model-download aria-live="polite" aria-atomic="true"></p>
         <div id="status" class="status" role="status" aria-atomic="true" tabindex="-1">Choose a sample, upload a file, or use the camera.</div>
         <button class="demo-jump" id="cameraReadout" type="button" aria-controls="status" hidden>Read current camera prediction</button>
         <div class="disclosure"><strong>Important note:</strong> this browser demo is a probability-based vehicle classifier derived from the published image-backed capstone model. It does not draw YOLO bounding boxes in real time. The true detection evidence still lives on the project page and notebook.</div>
@@ -415,6 +416,7 @@
                 <p class="sample-feedback-message" aria-hidden="true"></p>
                 <button class="demo-jump" type="button">View full predictions</button>
                 <button class="demo-jump" type="button" data-cancel-model hidden>Cancel model load</button>
+                <p class="demo-model-download" data-model-download aria-hidden="true"></p>
             </div>
         </section>
         </div>
@@ -422,7 +424,7 @@
 </main>
 
 <script src="../js/demo-camera.js?v=4"></script>
-<script src="../js/demo-input.js?v=4"></script>
+<script src="../js/demo-input.js?v=6"></script>
 <script src="../js/demo-runtime.js?v=2"></script>
 <script src="../js/demo-sample-feedback.js?v=3"></script>
 <script src="../js/demo-startup.js?v=2"></script>
@@ -574,7 +576,7 @@ function initializeDemo() {
         return new ort.Tensor('float32', floatData, [1, canvas.height, canvas.width, 3]);
     }
 
-    async function fetchDrivingModel(url, signal) {
+    async function fetchDrivingModel(url, signal, reportBytes) {
         // Keep one versioned model in the browser even when static responses have no cache lifetime.
         const cache = await window.caches?.open(modelCacheName).catch(() => null);
         const cached = await cache?.match(url).catch(() => null);
@@ -582,20 +584,20 @@ function initializeDemo() {
 
         const response = await fetch(url, { signal });
         if (!response.ok) throw new Error('The autonomous-driving model could not be downloaded.');
-        if (!cache) return response.arrayBuffer();
+        if (!cache) return trackDemoModelDownload(response, reportBytes).arrayBuffer();
 
         const storing = cache.put(url, response.clone()).then(async () => {
             const current = new URL(url, location.href).href;
             await Promise.all((await cache.keys()).filter((key) => key.url !== current).map((key) => cache.delete(key)));
         }).catch(() => {});
-        const [bytes] = await Promise.all([response.arrayBuffer(), storing]);
+        const [bytes] = await Promise.all([trackDemoModelDownload(response, reportBytes).arrayBuffer(), storing]);
         return bytes;
     }
 
     let ort;
     let ortImportAttempts = 0;
     let sessionInitialization = Promise.resolve();
-    const ensureModelLoaded = retryableDemoLoader(async (signal) => {
+    const ensureModelLoaded = retryableDemoLoader(async (signal, reportBytes) => {
         renderWaiting('Loading the published autonomous-driving model...');
         const metadataUrl = modelBaseUrl + 'metadata.json';
         const modelUrl = modelBaseUrl + 'model.onnx?v=' + modelRevision;
@@ -624,7 +626,7 @@ function initializeDemo() {
                 throw new Error('The browser inference library did not load.', { cause: error });
             }
         }
-        const bytes = await fetchDrivingModel(modelUrl, signal);
+        const bytes = await fetchDrivingModel(modelUrl, signal, reportBytes);
         // ONNX initialization is not abortable; serialize it and release a canceled result.
         const initialize = sessionInitialization.then(async () => {
             if (signal.aborted) throw signal.reason;
