@@ -109,9 +109,6 @@ if ($summaryPath !== null && project_artifact_exists($summaryPath)) {
 }
 
 $colabLaunchReady = !empty($colabConfig['launchUrl']);
-$previewNotebookHtml = $notebookPath !== null && project_artifact_exists($notebookPath)
-    ? project_render_notebook_html($notebookPath)
-    : null;
 
 $heroImagePath = $heroImagePath ?? 'assets/images/hero-capstone-default.png';
 if (!isset($heroImagePath) || $heroImagePath === 'assets/images/hero-capstone-default.png') {
@@ -361,12 +358,7 @@ foreach ($extraAssetLinks as $asset) {
                 </div>
                 <div class="console-body">
                     <div class="console-panel">
-                        <span class="artifact-label mb-2">Embedded Notebook Preview</span>
-                        <?php if ($previewNotebookHtml !== null): ?>
-                            <div class="console-notebook-preview" role="region" aria-label="Notebook preview" tabindex="0"><?php echo $previewNotebookHtml; ?></div>
-                        <?php else: ?>
-                            <div class="console-placeholder">The notebook preview is not available for this capstone.</div>
-                        <?php endif; ?>
+                        <?php echo project_render_notebook_disclosure($notebookPath); ?>
                     </div>
                     <div class="console-panel">
                         <span class="artifact-label mb-2">Project Notes</span>

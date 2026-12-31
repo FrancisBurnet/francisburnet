@@ -16,9 +16,7 @@ $referenceDatasetPath = $capstoneRoot . '/NSMES1988.csv';
 $inputDatasetPath = 'Incremental Capstones/Applied Data Science with Python/Capstone 2/outputs/NSMES1988updated.csv';
 
 $colabLaunchReady = !empty($colabConfig['launchUrl']);
-$notebookAvailable = project_artifact_exists($notebookPath);
 $inputDatasetAvailable = project_artifact_exists($inputDatasetPath);
-$previewNotebookHtml = $notebookAvailable ? project_render_notebook_html($notebookPath) : null;
 
 $verificationFlow = [
     'Input dataset from Capstone 2.',
@@ -348,14 +346,7 @@ $screenshotArtifacts = [
                 </div>
                 <div class="console-body">
                     <div class="console-panel">
-                        <span class="artifact-label mb-2">Embedded Notebook Preview</span>
-                        <?php if ($previewNotebookHtml !== null): ?>
-                            <div class="console-notebook-preview" role="region" aria-label="Notebook preview" tabindex="0">
-                                <?php echo $previewNotebookHtml; ?>
-                            </div>
-                        <?php else: ?>
-                            <div class="console-placeholder">The Capstone 3 notebook artifact is not available yet.</div>
-                        <?php endif; ?>
+                        <?php echo project_render_notebook_disclosure($notebookPath); ?>
                     </div>
                     <div class="console-panel">
                         <span class="artifact-label mb-2">Project Notes</span>

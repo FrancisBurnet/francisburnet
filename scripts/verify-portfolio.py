@@ -266,6 +266,65 @@ def verify_notebook_reader(browser, origin):
     print("PASS notebook outline and return without JavaScript, saved tables, embedded view, and keyboard table scrolling")
 
 
+def verify_capstone_notebook_loading(browser, origin):
+    page = browser.new_page(viewport={"width": 320, "height": 844})
+    try:
+        notebook_requests = []
+        page.on("request", lambda request: notebook_requests.append(request.url) if ".ipynb" in request.url else None)
+        for session in range(1, 13):
+            prefix = "capstone" if session < 5 else "capstone-session"
+            url = f"{origin}/{prefix}-{session}.php"
+            previous = len(notebook_requests)
+            response = page.goto(url, wait_until="load")
+            assert response.ok and "notebook-cell" not in response.text(), url
+            notebook = page.locator("#notebook-evidence")
+            reader = notebook.get_by_role("link", name="Open notebook reader")
+            disclosure = notebook.locator("[data-notebook-disclosure]")
+            summary = disclosure.locator("summary")
+            iframe = disclosure.locator("iframe")
+            assert not iframe.get_attribute("src") and len(notebook_requests) == previous, url
+            reader_href = reader.get_attribute("href")
+            query = parse_qs(urlsplit(reader_href).query)
+            filename = "capstone_1_colab_verification.ipynb" if session == 1 else (
+                f"capstone_{session}.ipynb" if session < 5 else f"capstone_session_{session}.ipynb"
+            )
+            assert query["path"][0].endswith("/" + filename), query
+            assert query["return"] == [urlsplit(url).path.lstrip("/") + "#notebook-evidence"]
+            summary.press("Enter")
+            panel = iframe.content_frame
+            expect(panel.locator(".notebook-cell").first).to_be_visible()
+            assert notebook_requests[previous:] == [urljoin(url, reader_href) + "&embed=1"], url
+            assert iframe.evaluate("el => el.contentDocument.documentElement.scrollWidth <= el.clientWidth + 1"), url
+            summary.press("Enter")
+            expect(disclosure.locator("iframe[src]")).to_have_count(0)
+            if session in (1, 11):
+                reader.press("Enter")
+                expect(page.get_by_role("link", name="Download Original File")).to_be_visible()
+                page.get_by_role("link", name=re.compile(r"^Back to Capstone")).press("Enter")
+                expect(page).to_have_url(url + "#notebook-evidence")
+                expect(notebook).to_be_focused()
+    finally:
+        page.close()
+
+    for disabled in (True, False):
+        page = browser.new_page(viewport={"width": 320, "height": 844}, java_script_enabled=not disabled)
+        try:
+            if not disabled:
+                page.route(re.compile(r"/assets/js/main\.js(?:\?|$)"), lambda route: route.abort())
+            url = origin + "/capstone-3.php"
+            assert page.goto(url).ok
+            notebook = page.locator("#notebook-evidence")
+            expect(notebook.locator("[data-notebook-disclosure]")).not_to_be_visible()
+            notebook.get_by_role("link", name="Open notebook reader").press("Enter")
+            expect(page.locator(".notebook-output table").first).to_be_visible()
+            page.get_by_role("link", name="Back to Capstone 3").press("Enter")
+            expect(page).to_have_url(url + "#notebook-evidence")
+            expect(notebook).to_be_focused()
+        finally:
+            page.close()
+    print("PASS 12 on-demand notebook previews, keyboard reader round trips, and reader without the site script")
+
+
 def verify_capstone_outline(browser, origin):
     page = browser.new_page(viewport={"width": 320, "height": 844})
     try:
@@ -559,7 +618,9 @@ def verify_text_spacing(page, origin):
     page.add_style_tag(content=spacing)
     page.evaluate("() => document.fonts.ready")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth && document.body.scrollWidth <= innerWidth")
-    notebook = page.get_by_role("region", name="Notebook preview")
+    page.get_by_role("link", name="Open notebook reader").press("Enter")
+    page.add_style_tag(content=spacing)
+    notebook = page.locator(".notebook-view")
     expect(notebook).to_be_visible()
     assert notebook.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
     assert notebook.locator(".notebook-cell").evaluate_all(
@@ -1736,6 +1797,7 @@ def main():
         verify_notebook_reader(browser, origin)
         verify_share_metadata(page, origin, robots)
         verify_capstone_evidence(page, origin)
+        verify_capstone_notebook_loading(browser, origin)
         verify_capstone_outline(browser, origin)
         verify_assignment_directions(browser, origin)
         verify_capstone_titles(browser, origin)

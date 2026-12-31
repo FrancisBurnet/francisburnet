@@ -18,19 +18,7 @@ $updatedDatasetPath = $capstoneRoot . '/outputs/NSMES1988updated.csv';
 $optionalOptimizedDatasetPath = $capstoneRoot . '/outputs/NSMES1988optimized_optional.csv';
 
 $colabLaunchReady = !empty($colabConfig['launchUrl']);
-$notebookAvailable = project_artifact_exists($notebookPath);
 $optionalOptimizedDatasetAvailable = project_artifact_exists($optionalOptimizedDatasetPath);
-
-$previewNotebookViewUrl = $notebookAvailable ? project_artifact_url($notebookPath, true) : null;
-$previewNotebookPreviewUrl = $previewNotebookViewUrl;
-if ($notebookAvailable && $previewNotebookPreviewUrl !== null) {
-    $previewNotebookVersion = filemtime(project_artifact_fs_path($notebookPath));
-    if ($previewNotebookVersion !== false) {
-        $previewNotebookPreviewUrl .= '&v=' . rawurlencode((string) $previewNotebookVersion);
-    }
-}
-$previewNotebookEmbedUrl = $previewNotebookPreviewUrl !== null ? $previewNotebookPreviewUrl . '&embed=1' : null;
-$previewNotebookHtml = $notebookAvailable ? project_render_notebook_html($notebookPath) : null;
 
 $verificationFlow = [
     'Notebook preview and launch link.',
@@ -498,16 +486,7 @@ TXT,
                 </div>
                 <div class="console-body">
                     <div class="console-panel">
-                        <span class="artifact-label mb-2">Embedded Notebook Preview</span>
-                        <?php if ($previewNotebookHtml !== null): ?>
-                            <div class="console-notebook-preview" role="region" aria-label="Notebook preview" tabindex="0">
-                                <?php echo $previewNotebookHtml; ?>
-                            </div>
-                        <?php else: ?>
-                            <div class="console-placeholder">
-                                The Capstone 2 notebook artifact is not available yet.
-                            </div>
-                        <?php endif; ?>
+                        <?php echo project_render_notebook_disclosure($notebookPath); ?>
                     </div>
                     <div class="console-panel">
                         <span class="artifact-label mb-2">Project Notes</span>

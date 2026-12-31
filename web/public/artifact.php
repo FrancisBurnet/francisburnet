@@ -461,6 +461,12 @@ HTML;
             margin: 0;
         }
 
+        .embed-shell > h1 {
+            margin: 0 0 0.75rem;
+            font-size: 1.375rem;
+            overflow-wrap: anywhere;
+        }
+
         .artifact-viewer-shell {
             background: #ffffff;
             border: 1px solid #dbe4ee;

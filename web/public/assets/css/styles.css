@@ -1081,7 +1081,8 @@ a.artifact-card {
     text-underline-offset: 0.15em;
 }
 
-[data-pdf-disclosure] summary {
+[data-pdf-disclosure] summary,
+[data-notebook-disclosure] summary {
     width: fit-content;
     min-height: 44px;
     padding-block: 0.55rem;
@@ -1356,6 +1357,7 @@ a.artifact-card {
 }
 
 .console-frame {
+    display: block;
     width: 100%;
     min-height: 34rem;
     border: 1px solid #cbd5e1;
