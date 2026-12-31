@@ -245,6 +245,12 @@ summary:focus-visible,
     margin-inline: auto;
 }
 
+@media (max-width: 359px) {
+    .portfolio-home.py-5 {
+        padding-top: 2.375rem !important;
+    }
+}
+
 .project-index a:not(.btn) {
     color: #0b3c5d;
 }
