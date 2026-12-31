@@ -1696,6 +1696,35 @@ def verify_first_party_fonts(browser, origin):
     print("PASS same-origin WOFF2 fonts and narrow fallback with font downloads blocked")
 
 
+def verify_certificate_fallback(browser, origin):
+    for mode in ("no JavaScript", "Bootstrap blocked", "site script blocked"):
+        page = browser.new_page(viewport={"width": 320, "height": 844}, java_script_enabled=mode != "no JavaScript")
+        try:
+            if mode == "Bootstrap blocked":
+                page.route("**/bootstrap-5-3-3.php?asset=js", lambda route: route.abort())
+            if mode == "site script blocked":
+                page.route(re.compile(r"/assets/js/main\.js(?:\?|$)"), lambda route: route.abort())
+            url = origin + "/certificates.php"
+            assert page.goto(url, wait_until="load").ok
+            featured = page.get_by_role("region", name="Featured certificates")
+            expect(featured.get_by_role("heading", level=3)).to_have_count(1)
+            expect(featured.get_by_role("button")).to_have_count(0)
+            assert featured.get_attribute("aria-roledescription") is None
+            link = featured.get_by_role("link", name=re.compile("^Read Certificate Record"))
+            href = link.get_attribute("href")
+            link.press("Enter")
+            expect(page).to_have_url(url + href)
+            expect(page.locator(href)).to_be_focused()
+            gallery = page.get_by_role("region", name="All Certificate Records")
+            expect(gallery.get_by_role("article")).to_have_count(8)
+            page.get_by_role("link", name="Browse all certificate records").press("Enter")
+            expect(gallery).to_be_focused()
+            assert page.evaluate("document.documentElement.scrollWidth === 320"), mode
+        finally:
+            page.close()
+    print("PASS certificate records and keyboard links with carousel scripts unavailable")
+
+
 def verify_navigation_without_cdn(browser, origin):
     page = browser.new_page(viewport={"width": 320, "height": 740}, is_mobile=True, has_touch=True)
     try:
@@ -1735,6 +1764,7 @@ def verify_navigation_without_cdn(browser, origin):
         url = origin + "/certificates.php"
         assert page.goto(url, wait_until="load").ok
         carousel = page.get_by_role("region", name="Featured certificates")
+        expect(carousel).to_have_attribute("aria-roledescription", "carousel")
         carousel.get_by_role("button", name="Next certificate").press("Enter")
         carousel.get_by_role("link", name="Read Certificate Record: Microsoft Azure AI Fundamentals (AI-900)").press("Enter")
         expect(page).to_have_url(url + "#certificate-ai-900")
@@ -2040,6 +2070,7 @@ def main():
         verify_project_banners(page, origin)
         verify_datasets_and_profile(page, origin)
         verify_certificates(page, origin)
+        verify_certificate_fallback(browser, origin)
         verify_portfolio_descriptions(page, origin)
         verify_project_index(browser, origin)
         verify_navigation_and_prototypes(page, origin)

@@ -128,10 +128,10 @@ $featuredCertificates = array_slice($certificateItems, 0, 5);
         <h2 class="section-title">Featured Credentials</h2>
         <p class="mb-4">Highlights from my AI engineering program and coursework. <a href="#certificate-gallery">Browse all certificate records</a>.</p>
 
-        <div id="certificateCarousel" class="carousel slide credential-carousel" role="region" aria-label="Featured certificates" aria-roledescription="carousel" data-bs-ride="false">
-            <div class="carousel-inner" aria-live="polite">
+        <div id="certificateCarousel" class="carousel slide credential-carousel" role="region" aria-label="Featured certificates" data-bs-ride="false" data-credential-carousel>
+            <div class="carousel-inner">
                 <?php foreach ($featuredCertificates as $index => $item): ?>
-                    <div class="carousel-item<?php echo $index === 0 ? ' active' : ''; ?>" role="group" aria-roledescription="slide" aria-label="<?php echo ($index + 1) . ' of ' . count($featuredCertificates); ?>">
+                    <div class="carousel-item<?php echo $index === 0 ? ' active' : ''; ?>" role="group" aria-label="<?php echo htmlspecialchars($item['label'], ENT_QUOTES, 'UTF-8'); ?>">
                         <div class="credential-stage">
                             <div class="credential-visual">
                                 <img
@@ -165,7 +165,7 @@ $featuredCertificates = array_slice($certificateItems, 0, 5);
                 <?php endforeach; ?>
             </div>
 
-            <div class="carousel-indicators">
+            <div class="carousel-indicators" data-credential-controls hidden>
                 <?php foreach ($featuredCertificates as $index => $item): ?>
                     <button
                         type="button"
@@ -178,7 +178,7 @@ $featuredCertificates = array_slice($certificateItems, 0, 5);
                 <?php endforeach; ?>
             </div>
 
-            <div class="credential-carousel-controls">
+            <div class="credential-carousel-controls" data-credential-controls hidden>
                 <button class="btn btn-outline-dark btn-sm" type="button" data-bs-target="#certificateCarousel" data-bs-slide="prev" aria-label="Previous certificate">Previous</button>
                 <button class="btn btn-outline-dark btn-sm" type="button" data-bs-target="#certificateCarousel" data-bs-slide="next" aria-label="Next certificate">Next</button>
             </div>
