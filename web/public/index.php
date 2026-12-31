@@ -36,10 +36,13 @@ require_once __DIR__ . '/../includes/nav.php';
 
     <section class="content-card p-4 p-lg-5 mb-4 text-center" aria-labelledby="portfolio-title">
         <h1 id="portfolio-title" class="mb-4">
-            <img src="assets/images/fb-logo-long-dark.png" width="1437" height="356"
-                 srcset="assets/images/fb-wordmark.webp 720w, assets/images/fb-logo-long-dark.png 1437w"
-                 sizes="(max-width: 750px) 75vw, 680px"
-                 alt="Francis Burnet - AI Engineering Portfolio" class="home-hero-logo" fetchpriority="high">
+            <picture>
+                <source type="image/webp"
+                        srcset="assets/images/fb-wordmark.webp 720w, assets/images/fb-logo-long-dark-960.webp 960w, assets/images/fb-logo-long-dark-1437.webp 1437w"
+                        sizes="(min-width: 992px) 680px, min(680px, calc(90vw - clamp(1.62rem, 3.6vw, 3.15rem) - 2.7rem - 2px))">
+                <img src="assets/images/fb-logo-long-dark.png" width="1437" height="356"
+                     alt="Francis Burnet - AI Engineering Portfolio" class="home-hero-logo" fetchpriority="high">
+            </picture>
         </h1>
         <p class="home-hero-intro lead mb-0">A production-facing portfolio that transforms class capstones into live, reviewable AI workflows across data science, machine learning, and deep learning.</p>
     </section>
