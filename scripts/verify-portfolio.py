@@ -2360,6 +2360,48 @@ def verify_home_brand_and_grouped_navigation(browser, origin, link_key="Tab"):
     print("PASS prominent original homepage logo and grouped navigation without nested scrollbars, including keyboard focus")
 
 
+def verify_home_wordmark_delivery(browser, origin):
+    for width, height, scale, filename, limit in (
+        (320, 720, 2, "fb-wordmark.webp", 12_000),
+        (390, 844, 3, "fb-logo-long-dark-960.webp", 180_000),
+        (1440, 900, 2, "fb-logo-long-dark-1437.webp", 295_000),
+    ):
+        page = browser.new_page(viewport={"width": width, "height": height}, device_scale_factor=scale)
+        try:
+            assert page.goto(origin + "/", wait_until="load").ok
+            logo = page.get_by_role("heading", level=1, name="Francis Burnet - AI Engineering Portfolio").get_by_role("img")
+            url = origin + "/assets/images/" + filename
+            assert logo.evaluate("async img => { await img.decode(); return img.currentSrc; }") == url
+            asset = page.request.head(url)
+            assert asset.ok and asset.headers["content-type"] == "image/webp"
+            assert 0 < int(asset.headers["content-length"]) <= limit, (filename, asset.headers)
+            assert not page.evaluate("""() => performance.getEntriesByType('resource')
+                .some(entry => entry.name.endsWith('/fb-logo-long-dark.png'))""")
+            if width == 1440:
+                assert logo.evaluate("""async (img) => {
+                    const png = new Image();
+                    png.src = img.src;
+                    await png.decode();
+                    const readPixels = image => {
+                        const canvas = document.createElement('canvas');
+                        canvas.width = png.naturalWidth;
+                        canvas.height = png.naturalHeight;
+                        const context = canvas.getContext('2d');
+                        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+                        return context.getImageData(0, 0, canvas.width, canvas.height).data;
+                    };
+                    const original = readPixels(png);
+                    const variant = readPixels(img);
+                    return original.every((value, i) => value === variant[i]);
+                }"""), "Full-resolution wordmark WebP must match the original pixels"
+                page.locator("#portfolio-title source").evaluate("source => { source.type = 'image/x-unsupported'; }")
+                page.wait_for_function("document.querySelector('.home-hero-logo').currentSrc.endsWith('/fb-logo-long-dark.png')")
+                expect(logo).to_be_visible()
+        finally:
+            page.close()
+    print("PASS responsive homepage wordmark sizes, pixel-identical full-resolution WebP, and PNG fallback")
+
+
 def verify_home_link_names(browser, origin):
     page = browser.new_page(viewport={"width": 320, "height": 720}, java_script_enabled=False)
     try:
@@ -2803,6 +2845,7 @@ def main():
         verify_first_party_fonts(browser, origin)
         verify_navigation_without_cdn(browser, origin)
         verify_home_brand_and_grouped_navigation(browser, origin)
+        verify_home_wordmark_delivery(browser, origin)
         verify_home_link_names(browser, origin)
         verify_forced_colors(browser, origin)
         verify_navigation_fallback(browser, origin)
