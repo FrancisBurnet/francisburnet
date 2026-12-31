@@ -294,6 +294,27 @@ function project_render_notebook_html(string $relativePath): ?string
     return notebook_render_preview($raw, 'project_render_markdown_lines', 2);
 }
 
+function project_render_notebook_disclosure(?string $notebookPath): string
+{
+    if ($notebookPath === null || !project_artifact_exists($notebookPath)) {
+        return '<p class="mb-0">The saved notebook is not available.</p>';
+    }
+
+    $viewUrl = project_artifact_url($notebookPath, true, false, anchored_return_path('notebook-evidence'));
+    $embedUrl = htmlspecialchars($viewUrl . '&embed=1', ENT_QUOTES, 'UTF-8');
+    $viewUrl = htmlspecialchars($viewUrl, ENT_QUOTES, 'UTF-8');
+
+    ob_start();
+    ?>
+    <p class="mb-0"><a class="btn btn-outline-dark" href="<?php echo $viewUrl; ?>">Open notebook reader</a></p>
+    <details class="mt-2" data-notebook-disclosure hidden>
+        <summary>Preview notebook here</summary>
+        <iframe class="console-frame mt-2" data-src="<?php echo $embedUrl; ?>" title="Saved notebook preview"></iframe>
+    </details>
+    <?php
+    return (string) ob_get_clean();
+}
+
 function project_render_embedded_pdf_section(string $pdfPath): string
 {
     if (!project_artifact_exists($pdfPath)) {

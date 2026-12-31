@@ -14,7 +14,7 @@ document.addEventListener('DOMContentLoaded', () => {
         mainContent.setAttribute('tabindex', '-1');
     }
 
-    document.querySelectorAll('details[data-pdf-disclosure]').forEach((details) => {
+    document.querySelectorAll('details[data-pdf-disclosure], details[data-notebook-disclosure]').forEach((details) => {
         const frame = details.querySelector('iframe[data-src]');
         if (!frame) return;
 
@@ -27,6 +27,7 @@ document.addEventListener('DOMContentLoaded', () => {
         };
         details.addEventListener('toggle', syncPreview);
         syncPreview();
+        details.hidden = false;
     });
 
     const navigation = document.querySelector('.nav-shell.sticky-top');

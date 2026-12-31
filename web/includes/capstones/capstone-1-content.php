@@ -9,23 +9,12 @@ $artifactSectionReturnPath = anchored_return_path('data-artifact-links');
 $colabVerificationConfig = $colabVerificationConfig ?? [];
 $colabConfig = $colabVerificationConfig['capstone-1'] ?? [];
 $verificationNotebookPath = $capstoneRoot . '/capstone_1_colab_verification.ipynb';
-$verificationNotebookViewUrl = project_artifact_url($verificationNotebookPath, true);
 $originalNotebookPath = $capstoneRoot . '/capstone_1.ipynb';
 $originalDatasetPath = $capstoneRoot . '/NSMES1988.csv';
 $cleanedDatasetPath = $capstoneRoot . '/outputs/NSMES1988new.csv';
 $jsonExportPath = $capstoneRoot . '/outputs/NSMES1988.json';
 $publicDatasetRepoNote = 'I can also publish a lightweight public dataset mirror under the FrancisBurnet account when that makes the Colab workflow cleaner, while the live site continues to host the project artifacts.';
 $colabLaunchReady = !empty($colabConfig['launchUrl']);
-$verificationNotebookAvailable = project_artifact_exists($verificationNotebookPath);
-$verificationNotebookPreviewUrl = $verificationNotebookViewUrl;
-if ($verificationNotebookAvailable) {
-    $verificationNotebookVersion = filemtime(project_artifact_fs_path($verificationNotebookPath));
-    if ($verificationNotebookVersion !== false) {
-        $verificationNotebookPreviewUrl .= '&v=' . rawurlencode((string) $verificationNotebookVersion);
-    }
-}
-$verificationNotebookEmbedUrl = $verificationNotebookPreviewUrl . '&embed=1';
-$verificationNotebookHtml = project_render_notebook_html($verificationNotebookPath);
 $verificationFlow = [
     'Notebook preview and launch link.',
     'Dataset, JSON export, and cleaned CSV output.',
@@ -515,16 +504,7 @@ PY,
                 </div>
                 <div class="console-body">
                     <div class="console-panel">
-                        <span class="artifact-label mb-2">Embedded Notebook Preview</span>
-                        <?php if ($verificationNotebookHtml !== null): ?>
-                            <div class="console-notebook-preview" role="region" aria-label="Notebook preview" tabindex="0">
-                                <?php echo $verificationNotebookHtml; ?>
-                            </div>
-                        <?php else: ?>
-                            <div class="console-placeholder">
-                                The Colab notebook artifact is not available yet.
-                            </div>
-                        <?php endif; ?>
+                        <?php echo project_render_notebook_disclosure($verificationNotebookPath); ?>
                     </div>
                     <div class="console-panel">
                         <span class="artifact-label mb-2">Project Notes</span>
