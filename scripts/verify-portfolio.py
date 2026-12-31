@@ -3362,7 +3362,7 @@ def verify_navigation_without_cdn(browser, origin):
     print("PASS compressed first-party Bootstrap, keyboard navigation and carousel with jsDelivr blocked")
 
 
-def verify_home_brand_and_grouped_navigation(browser, origin, link_key="Tab"):
+def verify_home_brand_and_grouped_navigation(browser, origin):
     for width, height in ((1440, 900), (1024, 600), (1024, 410), (390, 844), (320, 560)):
         page = browser.new_page(viewport={"width": width, "height": height})
         try:
@@ -3382,16 +3382,26 @@ def verify_home_brand_and_grouped_navigation(browser, origin, link_key="Tab"):
             ]
 
             nav = page.get_by_role("navigation", name="Primary")
+            nav.get_by_role("link", name="Francis Burnet home").focus()
+            page.keyboard.press("Tab")
             if width < 992:
-                nav.get_by_role("button", name="Toggle navigation").press("Enter")
+                toggle = nav.get_by_role("button", name="Toggle navigation")
+                expect(toggle).to_be_focused()
+                page.keyboard.press("Enter")
                 nav.locator("#mainNav.collapse.show").wait_for(state="visible")
-            for label, group_count, overview, last_link in (
-                ("Incremental Capstone", 3, "All Capstones", "Capstone 12"),
-                ("Projects", 4, "All Projects", "Landsc8pe"),
+                page.keyboard.press("Tab")
+            expect(nav.get_by_role("link", name="Home", exact=True)).to_be_focused()
+            page.keyboard.press("Tab")
+            for label, group_count, overview, last_link, next_item in (
+                ("About", 0, "About The Platform", "Certificates", "Incremental Capstone"),
+                ("Incremental Capstone", 3, "All Capstones", "Capstone 12", "Projects"),
+                ("Projects", 4, "All Projects", "Landsc8pe", "Live Demos"),
+                ("Live Demos", 0, "All Live Demos", "Vessel Classifier", "Contact"),
             ):
                 trigger = nav.get_by_role("button", name=label, exact=True)
+                expect(trigger).to_be_focused()
                 panel = page.locator("#" + trigger.get_attribute("aria-controls"))
-                trigger.press("Enter")
+                page.keyboard.press("Enter")
                 expect(trigger).to_have_attribute("aria-expanded", "true")
                 expect(panel.get_by_role("link", name=overview, exact=True)).to_be_visible()
                 dimensions = panel.evaluate("""(panel) => {
@@ -3405,18 +3415,27 @@ def verify_home_brand_and_grouped_navigation(browser, origin, link_key="Tab"):
                         insideViewport: rect.top >= 0 && rect.bottom <= innerHeight };
                 }""")
                 assert dimensions["noScroll"] and dimensions["onPage"], (width, height, label, dimensions)
-                assert dimensions["firstRow"] == (group_count if width >= 992 else 1), dimensions
+                assert dimensions["firstRow"] == (group_count if width >= 992 else min(group_count, 1)), dimensions
                 if width >= 992 and height >= 600:
                     assert dimensions["insideViewport"], (width, height, label, dimensions)
                 links = panel.get_by_role("link").all()
-                trigger.press("ArrowDown")
-                expect(links[0]).to_be_focused()
-                for link in links[1:]:
-                    page.keyboard.press(link_key)
+                for link in links:
+                    page.keyboard.press("Tab")
                     expect(link).to_be_focused()
                 expect(panel.get_by_role("link", name=last_link, exact=True)).to_be_focused()
+                page.keyboard.press("Shift+Tab")
+                expect(links[-2]).to_be_focused()
                 page.keyboard.press("Escape")
                 expect(trigger).to_be_focused()
+                expect(panel).to_be_hidden()
+                page.keyboard.press("ArrowDown")
+                expect(links[0]).to_be_focused()
+                for link in links[1:]:
+                    page.keyboard.press("ArrowDown")
+                    expect(link).to_be_focused()
+                page.keyboard.press("Tab")
+                next_role = "link" if next_item == "Contact" else "button"
+                expect(nav.get_by_role(next_role, name=next_item, exact=True)).to_be_focused()
                 expect(panel).to_be_hidden()
         finally:
             page.close()
