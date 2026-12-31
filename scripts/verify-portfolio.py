@@ -1904,9 +1904,22 @@ def verify_video_uploads(browser, origin):
             stop.press("Enter")
             expect(video_btn).to_be_focused()
             expect(video).to_have_count(0)
+
+            page.emulate_media(reduced_motion="reduce")
+            assert video_input.evaluate("matchMedia('(prefers-reduced-motion: reduce)').matches")
+            video_input.set_input_files(fixtures[1])
+            expect(status).to_have_text(re.compile(r"Press Play in the video preview\. .*result:"))
+            assert video.evaluate("v => v.paused && v.currentTime === 0 && v.controls")
+            expect(results).to_contain_text("% confidence")
+            video.press("Space")
+            expect(status).to_contain_text("Uploaded video inference running")
+            expect(status).to_contain_text("Uploaded video finished")
+            stop.press("Enter")
+            expect(video_btn).to_be_focused()
+            expect(video).to_have_count(0)
             assert not sent, sent
             assert page.evaluate("document.documentElement.scrollWidth === 320")
-            print(f"PASS {path}: decode timeout, interrupted initialization, MP4 and WebM, playback, paused seeks, and no media uploads")
+            print(f"PASS {path}: decode timeout, interruption, MP4 and WebM, playback, reduced motion, paused seeks, and no media uploads")
         finally:
             page.close()
 

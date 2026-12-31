@@ -827,6 +827,9 @@ function initializeDemo() {
         viewer.appendChild(video);
         renderWaiting('Waiting for the first video frame.');
         statusEl.textContent = 'Preparing uploaded video...';
+        const promptForPlayback = () => {
+            statusEl.textContent = 'Press Play in the video preview. ' + laneStatusEl.textContent;
+        };
         const fail = (error) => {
             if (activeElement !== video) return;
             const restoreFocus = [document.body, video, stopBtn].includes(document.activeElement);
@@ -869,11 +872,15 @@ function initializeDemo() {
                 videoScheduler.cancel();
                 statusEl.textContent = 'Uploaded video finished. ' + laneStatusEl.textContent;
             });
+            if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                promptForPlayback();
+                return;
+            }
             await video.play();
         } catch (error) {
             if (activeElement !== video) return;
             if (error.name === 'NotAllowedError' && video.controls) {
-                statusEl.textContent = 'Press Play in the video preview. ' + laneStatusEl.textContent;
+                promptForPlayback();
                 return;
             }
             fail(error);
