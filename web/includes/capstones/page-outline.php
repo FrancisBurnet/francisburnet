@@ -43,6 +43,9 @@ $breadcrumb = [
 <script type="application/ld+json"><?php echo json_encode($breadcrumb, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG); ?></script>
 <nav class="capstone-outline border-bottom pb-3 mb-4" aria-label="On this page">
     <ul class="list-unstyled d-flex flex-wrap align-items-center gap-2 gap-md-3 mb-0" role="list">
+        <?php if (isset($assignmentDirections)): ?>
+            <li><a href="#assignment-directions">Directions</a></li>
+        <?php endif; ?>
         <?php $outlinePdfPath = $outlinePdfPath ?? $projectPdfPath ?? null; ?>
         <?php if ($outlinePdfPath !== null && project_artifact_exists($outlinePdfPath)): ?>
             <li><a href="#project-directions">Project PDF</a></li>

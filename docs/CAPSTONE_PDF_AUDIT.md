@@ -2,6 +2,8 @@
 
 Audit date: 2026-05-11
 
+Historical baseline. The routes and artifact status in this audit predate the rebuilt capstones; see [Site Hardening](SITE_HARDENING.md#demo-release-check) for current verification and the HTML assignment directions.
+
 Purpose: verify whether each FrancisBurnetCom capstone page is mapped from the copied assignment PDF or still using the generic placeholder implementation.
 
 ## Method

@@ -33,6 +33,13 @@ def verify_pages(page, origin):
     assert ("noindex" in sitemap.headers.get("x-robots-tag", "")) == is_preview
     alias = page.request.get(origin + "/index.php?preview=1", max_redirects=0)
     assert alias.status == 301 and alias.headers["location"] == origin + "/?preview=1"
+    retired = origin + "/capstone-template.php?source=legacy"
+    hub = origin + "/incremental-capstone.php?source=legacy"
+    for method in ("GET", "HEAD", "POST"):
+        alias = page.request.fetch(retired, method=method, max_redirects=0)
+        assert alias.status == 301 and alias.headers["location"] == hub, (method, alias.status, alias.headers)
+    hub_reply = page.request.get(retired)
+    assert hub_reply.status == 200 and hub_reply.url == hub and "Run Capstone" not in hub_reply.text()
     robots_response = page.request.get(origin + "/robots.txt")
     assert robots_response.ok
     robots = RobotFileParser()
@@ -274,8 +281,11 @@ def verify_capstone_outline(browser, origin):
             start_count = len(downloads)
             assert page.goto(url, wait_until="load").ok
             nav = page.get_by_role("navigation", name="On this page")
-            expect(nav.get_by_role("link")).to_have_count(5)
-            for label, fragment in sections.items():
+            links = {"Directions": "assignment-directions", **sections} if route in (
+                "/capstone-session-5.php", "/capstone-session-7.php", "/capstone-session-8.php",
+            ) else sections
+            expect(nav.get_by_role("link")).to_have_count(len(links))
+            for label, fragment in links.items():
                 expect(nav.get_by_role("link", name=label, exact=True)).to_have_attribute("href", f"#{fragment}")
                 target = page.locator(f"section[id='{fragment}'][tabindex='-1']")
                 expect(target).to_have_count(1)
@@ -316,6 +326,41 @@ def verify_capstone_outline(browser, origin):
     finally:
         page.close()
     print("PASS all 12 capstone outlines, on-demand PDFs, and keyboard artifact round trips")
+
+
+def verify_assignment_directions(browser, origin):
+    page = browser.new_page(viewport={"width": 320, "height": 844}, java_script_enabled=False)
+    try:
+        requests = []
+        page.on("request", lambda request: requests.append(request.url))
+        for number, field_count, step_count, terms in (
+            (5, 10, 7, ("FloridaBikeRentals.csv", "80:20", "random_state set to 1", "Lasso")),
+            (7, 9, 5, ("CC GENERAL.csv", "get_covariance()", "85%", "2 through 11")),
+            (8, 2, 6, ("movieId 32", "sum of the correlations", "Jurassic Park (1993)", "five-fold")),
+        ):
+            url = origin + f"/capstone-session-{number}.php"
+            requests.clear()
+            assert page.goto(url).ok
+            nav = page.get_by_role("navigation", name="On this page")
+            nav.get_by_role("link", name="Directions", exact=True).press("Enter")
+            expect(page).to_have_url(url + "#assignment-directions")
+            directions = page.get_by_role("region", name="Assignment Directions")
+            expect(directions).to_be_focused()
+            expect(directions.locator("dl dt")).to_have_count(field_count)
+            expect(directions.locator("dl dd")).to_have_count(field_count)
+            expect(directions.get_by_role("listitem")).to_have_count(step_count)
+            for term in terms:
+                expect(directions).to_contain_text(term)
+            assert page.evaluate("document.documentElement.scrollWidth === 320")
+            directions.get_by_role("link", name="Original assignment PDF").press("Enter")
+            expect(page).to_have_url(url + "#project-directions")
+            pdf = page.get_by_role("region", name="Original Project PDF")
+            expect(pdf).to_be_focused()
+            expect(pdf.get_by_role("link", name="Download PDF")).to_have_attribute("href", re.compile(r"download=1"))
+            assert not [url for url in requests if ".pdf" in url.lower() or "pdfjs-" in url]
+    finally:
+        page.close()
+    print("PASS assignment directions, dataset definitions, keyboard navigation, and original PDF access without JavaScript")
 
 
 def verify_capstone_titles(browser, origin):
@@ -1629,6 +1674,7 @@ def main():
         verify_share_metadata(page, origin, robots)
         verify_capstone_evidence(page, origin)
         verify_capstone_outline(browser, origin)
+        verify_assignment_directions(browser, origin)
         verify_capstone_titles(browser, origin)
         verify_playground_handoff(page, origin)
         verify_capstone_overviews(browser, origin)
