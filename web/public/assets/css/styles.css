@@ -817,8 +817,15 @@ main[id], main section[id], .credential-thumb-card[id] {
 }
 
 @media (min-width: 992px) {
+    #mainNav {
+        min-width: 0;
+    }
+
     #mainNav > .navbar-nav {
         position: relative;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        min-width: 0;
     }
 
     .nav-item--grouped {
@@ -905,12 +912,22 @@ main[id], main section[id], .credential-thumb-card[id] {
 }
 
 .hero-visual {
+    display: grid;
     position: relative;
     overflow: hidden;
     border-radius: 0.9rem;
     border: 1px solid #cbd5e1;
     background: #07111f;
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.hero-visual::before {
+    content: '';
+    grid-area: 1 / 1;
     aspect-ratio: 16 / 7;
+    /* Use the banner's border-box ratio without capping the text row. */
+    width: calc(100% + 2px);
+    margin: -1px;
 }
 
 .hero-visual::after {
@@ -924,10 +941,12 @@ main[id], main section[id], .credential-thumb-card[id] {
 }
 
 .hero-overlay {
-    position: absolute;
-    left: clamp(1rem, 2.2vw, 2rem);
-    right: clamp(1rem, 2.2vw, 2rem);
-    bottom: clamp(1rem, 2.2vw, 2rem);
+    position: relative;
+    grid-area: 1 / 1;
+    align-self: end;
+    margin: clamp(1rem, 2.2vw, 2rem);
+    min-width: 0;
+    overflow-wrap: anywhere;
     z-index: 1;
     text-align: left;
 }
@@ -1003,7 +1022,8 @@ main[id], main section[id], .credential-thumb-card[id] {
 
 .hero-picture {
     display: block;
-    height: 100%;
+    position: absolute;
+    inset: 0;
 }
 
 .hero-image {
@@ -1566,15 +1586,16 @@ a.artifact-card {
     }
 
     .hero-visual {
-        aspect-ratio: auto;
+        display: block;
     }
 
+    .hero-visual::before,
     .hero-visual::after {
         content: none;
     }
 
     .hero-picture {
-        height: auto;
+        position: static;
     }
 
     .hero-image {
@@ -1583,7 +1604,7 @@ a.artifact-card {
     }
 
     .hero-overlay {
-        position: static;
+        margin: 0;
         padding: 0.85rem 1rem 1rem;
     }
 
