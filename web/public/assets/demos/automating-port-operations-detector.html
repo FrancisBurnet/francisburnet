@@ -435,7 +435,7 @@
 
 <script src="../js/demo-camera.js?v=6"></script>
 <script src="../js/demo-input.js?v=12"></script>
-<script src="../js/demo-runtime.js?v=2"></script>
+<script src="../js/demo-runtime.js?v=3"></script>
 <script src="../js/demo-sample-feedback.js?v=3"></script>
 <script src="../js/demo-model-cache.js?v=4"></script>
 <script src="../js/demo-startup.js?v=2"></script>
@@ -569,40 +569,13 @@ function initializeDemo() {
         notifyParentHeight();
     }
 
-    let wasmConfigured = false;
-    let wasmReady;
-
-    async function prepareVesselBackend(signal) {
-        if (typeof WebAssembly !== 'object') return;
-        if (!wasmConfigured) {
-            await waitForDemoLoad(tf.ready(), signal);
-            if (tf.getBackend() !== 'cpu') return;
-            await loadDemoRuntime('tfjs-wasm-4-22-0', () => typeof tf.wasm?.setWasmPaths === 'function', signal);
-            if (signal.aborted) throw signal.reason;
-            tf.wasm.setThreadsCount(1);
-            tf.wasm.setWasmPaths({
-                'tfjs-backend-wasm.wasm': demoRuntimeUrl('tfjs-wasm-4-22-0-basic'),
-                'tfjs-backend-wasm-simd.wasm': demoRuntimeUrl('tfjs-wasm-4-22-0-simd'),
-                'tfjs-backend-wasm-threaded-simd.wasm': demoRuntimeUrl('tfjs-wasm-4-22-0-threaded-simd')
-            });
-            wasmConfigured = true;
-        }
-        // Backend initialization may outlive a canceled input; reuse it on the next try.
-        wasmReady ??= tf.setBackend('wasm').then((ready) => {
-            if (!ready) throw new Error('The browser could not start the vessel inference runtime.');
-        }).catch((error) => {
-            wasmReady = undefined;
-            throw error;
-        });
-        await waitForDemoLoad(wasmReady, signal);
-    }
-
+    const prepareBackend = createDemoTfBackend();
     let reloadModelWeights = false;
     const ensureModelLoaded = retryableDemoLoader(async (signal, reportBytes) => {
         renderWaiting('Loading the published vessel model...');
 
         await loadDemoRuntime('tfjs-4-22-0', () => typeof globalThis.tf?.loadLayersModel === 'function', signal);
-        await prepareVesselBackend(signal);
+        await prepareBackend(signal);
         const metadataUrl = modelBaseUrl + 'metadata.json';
         const modelUrl = modelBaseUrl + 'model.json?v=' + modelRevision;
         const metadataResponse = await fetch(metadataUrl, { signal });

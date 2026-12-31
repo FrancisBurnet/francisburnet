@@ -319,7 +319,7 @@
 
 <script src="../js/demo-camera.js?v=6"></script>
 <script src="../js/demo-input.js?v=12"></script>
-<script src="../js/demo-runtime.js?v=2"></script>
+<script src="../js/demo-runtime.js?v=3"></script>
 <script src="../js/demo-sample-feedback.js?v=3"></script>
 <script src="../js/demo-model-cache.js?v=4"></script>
 <script src="../js/demo-startup.js?v=2"></script>
@@ -462,9 +462,11 @@ function initializeDemo() {
         }));
     }
 
+    const prepareBackend = createDemoTfBackend();
     let reloadModelWeights = false;
     const ensureModelLoaded = retryableDemoLoader(async (signal, reportBytes) => {
         await loadDemoRuntime('tfjs-4-22-0', () => typeof globalThis.tf?.loadLayersModel === 'function', signal);
+        await prepareBackend(signal);
         if (modelEngine === 'tm') {
             await loadDemoRuntime('teachable-machine-0-8-5', () => typeof globalThis.tmImage?.CustomMobileNet === 'function', signal);
         }
