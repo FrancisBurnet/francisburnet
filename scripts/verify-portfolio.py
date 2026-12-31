@@ -2068,6 +2068,77 @@ def verify_video_inference_pacing(browser, origin):
             page.close()
 
 
+def verify_mask_portrait_camera(browser, origin):
+    for engine in ("tm", "capstone"):
+        with browser.new_page(viewport={"width": 320, "height": 720}, is_mobile=True, has_touch=True) as page:
+            query = "?engine=capstone" if engine == "capstone" else ""
+            assert page.goto(origin + "/face-mask-demo.php" + query).ok
+            iframe = page.locator("iframe.live-demo-frame")
+            iframe.scroll_into_view_if_needed()
+            frame = iframe.element_handle().content_frame()
+            expect(frame.locator(".sample-card")).to_have_count(9)
+            frame.evaluate("""async () => {
+                const buttons = document.querySelectorAll('.sample-card');
+                const images = await Promise.all([0, 3, 6].map(async index => {
+                    const image = new Image();
+                    image.src = buttons[index].dataset.src;
+                    await image.decode();
+                    return image;
+                }));
+                const test = window.maskCameraCheck = { index: 0, close: true };
+                navigator.mediaDevices.getUserMedia = async () => {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = 480;
+                    canvas.height = 854;
+                    const ctx = canvas.getContext('2d');
+                    const stream = canvas.captureStream(12);
+                    test.track = stream.getVideoTracks()[0];
+                    const draw = () => {
+                        const size = test.close ? 480 : 230;
+                        ctx.fillStyle = '#657474';
+                        ctx.fillRect(0, 0, canvas.width, canvas.height);
+                        ctx.drawImage(images[test.index], (canvas.width - size) / 2,
+                                      test.close ? (canvas.height - size) / 2 : 420, size, size);
+                    };
+                    draw();
+                    const timer = setInterval(() => test.track.readyState === 'live' ? draw() : clearInterval(timer), 80);
+                    return stream;
+                };
+            }""")
+            readout = frame.get_by_role("button", name="Read current camera prediction")
+            start = frame.locator("#startBtn")
+            start.tap()
+            expect(readout).to_be_visible(timeout=90_000)
+
+            preview = frame.locator("#viewer video").evaluate("""video => {
+                const {width, height} = video.getBoundingClientRect();
+                return {width, height, cameraWidth: video.videoWidth, cameraHeight: video.videoHeight};
+            }""")
+            assert preview["cameraHeight"] > preview["cameraWidth"] and preview["width"] > 0, preview
+            assert isclose(preview["width"], preview["height"], abs_tol=1), preview
+
+            incorrect = frame.locator(".prediction").filter(has_text="Mask Worn Incorrect")
+            if engine == "tm":
+                expect(incorrect).to_contain_text("Less than 0.1% confidence")
+            for index, label in (
+                (0, "With Mask"), (2, "Mask Worn Incorrect"), (1, "Without Mask"), (2, "Mask Worn Incorrect"),
+            ):
+                frame.evaluate("(index) => { maskCameraCheck.index = index; }", index)
+                row = frame.locator(".prediction").filter(has_text=label)
+                expect(row).to_have_text(re.compile(r"(?:[7-9]\d|100)\.\d% confidence$"))
+                readout.press("Enter")
+                expect(frame.get_by_role("status")).to_contain_text("Top result: " + label)
+            if engine == "tm":
+                frame.evaluate("maskCameraCheck.close = false")
+                expect(incorrect).to_contain_text("Less than 0.1% confidence")
+                frame.evaluate("maskCameraCheck.close = true")
+                expect(incorrect).to_have_text(re.compile(r"(?:[7-9]\d|100)\.\d% confidence$"))
+            frame.locator("#stopBtn").press("Enter")
+            assert frame.evaluate("maskCameraCheck.track.readyState") == "ended"
+            expect(start).to_be_focused()
+        print(f"PASS mask {engine}: square portrait preview, camera scores update in all three classes, camera releases on Stop")
+
+
 def verify_still_image_recovery(browser, origin):
     for path in DEMO_PATHS:
         page = browser.new_page(viewport={"width": 320, "height": 844}, has_touch=True)
@@ -4164,8 +4235,17 @@ def verify_mask_comparison(page, origin):
             frame.locator(".sample-card").nth(sample).click()
             expect(status).to_contain_text("Top result: " + label)
             rows = frame.locator("#label-container .prediction").all_inner_texts()
-            scores = [float(re.search(r"([\d.]+)%", row)[1]) for row in rows]
-            assert len(scores) == 3 and isclose(sum(scores), 100, abs_tol=0.2), (title, scores)
+            assert len(rows) == 3, (title, rows)
+            bounds = []
+            for row in rows:
+                if row.endswith("Less than 0.1% confidence"):
+                    bounds.append((0, 0.1))
+                else:
+                    score = float(re.search(r"(\d+\.\d)% confidence$", row)[1])
+                    assert 0 <= score <= 100, (title, row)
+                    bounds.append((max(0, score - 0.05), min(100, score + 0.05)))
+            assert sum(low for low, _ in bounds) <= 100.000001, (title, rows)
+            assert sum(high for _, high in bounds) >= 99.999999, (title, rows)
         summary.focus()
         page.keyboard.press("Enter")
         expect(page.locator("details[data-demo-disclosure] iframe[src]")).to_have_count(0)
@@ -4369,6 +4449,7 @@ def main():
             verify_vessel_backend_fallback(browser, origin)
             verify_mask_backend_fallback(browser, origin)
             verify_video_inference_pacing(browser, origin)
+            verify_mask_portrait_camera(browser, origin)
             verify_video_uploads(browser, origin)
         browser.close()
 
