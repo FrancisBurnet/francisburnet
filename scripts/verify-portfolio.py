@@ -1801,6 +1801,43 @@ def verify_vessel_backend_fallback(browser, origin):
     print("PASS all vessel samples retain the top label on WebGL and exact displayed CPU scores on WASM; fallback is lazy and can retry")
 
 
+def verify_mask_backend_fallback(browser, origin):
+    binary = re.compile(r"asset=tfjs-wasm-4-22-0-(?:basic|simd|threaded-simd)$")
+    for engine in ("tm", "optimized", "capstone"):
+        results = {}
+        for mode in ("cpu", "wasm"):
+            with browser.new_page(viewport={"width": 390, "height": 844}, has_touch=True) as page:
+                page.add_init_script(DISABLE_DEMO_WEBGL)
+                if mode == "cpu":
+                    page.add_init_script("Object.defineProperty(window, 'WebAssembly', {value: undefined})")
+                requests = []
+                binaries = []
+                page.on("request", lambda request: requests.append(request.url))
+                page.on("response", lambda response: binaries.append(response) if binary.search(response.url) else None)
+                assert page.goto(origin + "/assets/demos/session-10-maskdetector.html?engine=" + engine).ok
+                assert not any("/demo-runtime.php?" in url or "/assets/models/" in url for url in requests)
+                status = page.get_by_role("status")
+                samples = page.locator(".sample-card")
+                expect(samples).to_have_count(9)
+                if engine == "tm" and mode == "wasm":
+                    page.route(binary, lambda route: route.fulfill(status=503, body="WASM unavailable"))
+                    samples.first.press("Enter")
+                    expect(status).to_contain_text("could not start the inference runtime")
+                    assert not any("/assets/models/" in url for url in requests)
+                    page.unroute(binary)
+                for sample in samples.all():
+                    sample.press("Enter")
+                    expect(status).to_have_text(RESULT, timeout=120_000)
+                    scores = page.locator("#label-container .prediction").all_text_contents()
+                    assert len(scores) == 3 and all("% confidence" in score for score in scores), (engine, mode, scores)
+                    results.setdefault(mode, []).append(scores)
+                assert page.evaluate("tf.getBackend()") == mode
+                assert sum(response.ok for response in binaries) == (mode == "wasm"), [response.status for response in binaries]
+                assert any(response.status == 503 for response in binaries) == (engine == "tm" and mode == "wasm")
+        assert results["cpu"] == results["wasm"], engine
+        print(f"PASS mask {engine}: nine samples match displayed CPU scores on WebAssembly")
+
+
 def verify_video_inference_pacing(browser, origin):
     camera = """({ interval, fallback }) => {
         const test = window.framePacingCheck = { draws: [], produced: 0 };
@@ -1831,7 +1868,7 @@ def verify_video_inference_pacing(browser, origin):
     mask = "session-10-maskdetector.html?engine=tm"
     for route, interval, fallback, disable_webgl in (
         (driving, 250, False, False), (vessel, 250, False, False), (vessel, 250, False, True),
-        (mask, 250, False, False), (mask, 16, False, False), (mask, 16, True, False),
+        (mask, 250, False, False), (mask, 250, False, True), (mask, 16, False, False), (mask, 16, True, False),
     ):
         page = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
         try:
@@ -3962,6 +3999,7 @@ def main():
             verify_camera_stop_cancels_model(browser, origin)
             verify_demo_recovery(browser, origin)
             verify_vessel_backend_fallback(browser, origin)
+            verify_mask_backend_fallback(browser, origin)
             verify_video_inference_pacing(browser, origin)
             verify_video_uploads(browser, origin)
         browser.close()
