@@ -1626,6 +1626,82 @@ def verify_demo_startup_fallback(browser, origin):
     print("PASS keyboard-accessible demo fallbacks with JavaScript disabled, helpers blocked, or WASM unavailable")
 
 
+def verify_embed_delivery_recovery(browser, origin):
+    for path, filename, outage in (
+        ("/autonomous-driving-demo.php", "autonomous-driving-classifier.html", "abort"),
+        ("/vessel-demo.php", "automating-port-operations-detector.html", "503"),
+        ("/face-mask-demo.php", "session-10-maskdetector.html", "timeout"),
+        ("/session-10-mask-test.php", "session-10-maskdetector.html", "503"),
+    ):
+        page = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+        comparison = path == "/session-10-mask-test.php"
+        frame_route = re.compile(r"/assets/demos/" + re.escape(filename) + r"\?")
+        attempts = []
+        held = []
+        try:
+            page.add_init_script("""(() => {
+                const schedule = window.setTimeout;
+                window.setTimeout = (callback, delay, ...args) =>
+                    schedule(callback, delay === 20000 ? 1500 : delay, ...args);
+            })()""")
+
+            def fail_once(route):
+                attempts.append(route.request.url)
+                if len(attempts) > 1:
+                    route.continue_()
+                elif outage == "abort":
+                    route.abort()
+                elif outage == "503":
+                    route.fulfill(status=503, content_type="text/html", body="<title>Demo temporarily unavailable</title>")
+                else:
+                    held.append(route)
+
+            page.route(frame_route, fail_once)
+            response = page.goto(origin + path, wait_until="domcontentloaded")
+            assert response.ok
+            scope = page.locator("details[data-demo-disclosure]").first if comparison else page.locator("main")
+            iframe = scope.locator("iframe.live-demo-frame")
+            if comparison:
+                scope.locator("summary").press("Enter")
+            else:
+                iframe.evaluate("el => { if (!el.hidden) el.scrollIntoView({block:'center'}); }")
+            status = scope.get_by_role("status", include_hidden=True)
+            # WebKit may leave a blocked frame blank without a load event.
+            failure = {
+                "timeout": "took too long to load",
+                "503": "could not load",
+                "abort": re.compile(r"could not load|took too long to load"),
+            }[outage]
+            expect(status).to_contain_text(failure, timeout=10_000)
+            expect(iframe).to_be_hidden()
+            expect(scope.locator("iframe.live-demo-frame[src]")).to_have_count(0)
+            for route in held:
+                route.abort()
+            standalone = scope.get_by_role("link", name=re.compile("standalone"))
+            expect(standalone).to_be_visible()
+            assert urlsplit(standalone.get_attribute("href")).path.endswith("/" + filename)
+            retry = scope.get_by_role("button", name="Retry embedded demo")
+            retry.press("Enter")
+            expect(status).to_have_text("Embedded demo ready.", timeout=15_000)
+            expect(status).to_be_focused()
+            expect(retry).to_be_hidden()
+            expect(iframe.content_frame.get_by_role("button", name="Try a built-in sample")).to_be_visible()
+            assert len(attempts) == 2
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            if comparison:
+                scope.locator("summary").press("Enter")
+                expect(iframe).to_be_hidden()
+                expect(scope.locator("iframe.live-demo-frame[src]")).to_have_count(0)
+                expect(status).to_be_empty()
+                scope.locator("summary").press("Enter")
+                expect(iframe.content_frame.locator("#uploadBtn")).to_be_visible()
+                expect(status).to_be_empty()
+                assert len(attempts) == 3
+        finally:
+            page.close()
+    print("PASS embedded frame abort, HTTP outage, timeout, keyboard retry, and comparison reopening")
+
+
 def verify_sample_thumbnail_failure(browser, origin):
     page = browser.new_page(viewport={"width": 390, "height": 844})
     try:
@@ -2461,6 +2537,7 @@ def main():
         verify_demo_entry(browser, origin)
         verify_demo_landscape(browser, origin)
         verify_demo_startup_fallback(browser, origin)
+        verify_embed_delivery_recovery(browser, origin)
         verify_demos(page, origin)
         verify_mask_model_choice(browser, origin)
         if args.comparison:

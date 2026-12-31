@@ -36,4 +36,4 @@ $demoFrameUrl = $demoAssetUrl . (str_contains($demoAssetUrl, '?') ? '&' : '?') .
         allow="camera 'self'"
     ></iframe>
 </main>
-<script src="assets/js/demo-frame.js?v=2" defer></script>
+<script src="assets/js/demo-frame.js?v=3" defer></script>

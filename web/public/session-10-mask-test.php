@@ -45,5 +45,5 @@ require_once __DIR__ . '/../includes/nav.php';
         </details>
     <?php endforeach; ?>
 </main>
-<script src="assets/js/demo-frame.js?v=2" defer></script>
+<script src="assets/js/demo-frame.js?v=3" defer></script>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

@@ -185,4 +185,4 @@ $capstoneDemoEmbedUrl = $teachableMachineDemoUrl . '?' . http_build_query([
         </div>
     </div>
 </section>
-<script src="assets/js/demo-frame.js?v=2" defer></script>
+<script src="assets/js/demo-frame.js?v=3" defer></script>
