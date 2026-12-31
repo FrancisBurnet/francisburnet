@@ -52,7 +52,7 @@ $walkthrough = [
         'artifacts' => [
             ['label' => 'EfficientNetB0 History', 'path' => $capstoneRoot . '/outputs/plots/efficientnetb0_training_history.png', 'summary' => 'Saved training history for the EfficientNetB0 run.'],
             ['label' => 'ResNet50 History', 'path' => $capstoneRoot . '/outputs/plots/resnet50_training_history.png', 'summary' => 'Saved training history for the ResNet50 run.'],
-            ['label' => 'Model Comparison', 'path' => $capstoneRoot . '/outputs/plots/model_comparison.png', 'summary' => 'Saved test-accuracy comparison across the two transfer models.'],
+            ['label' => 'Model Comparison', 'path' => $capstoneRoot . '/outputs/plots/model_comparison.png', 'summary' => 'Saved test-accuracy comparison across the two transfer models.', 'resultsLink' => 'Read the model scores as a table'],
         ],
     ],
     [

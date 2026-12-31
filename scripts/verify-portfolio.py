@@ -3155,6 +3155,7 @@ def verify_capstone_model_scores(browser, origin):
             (5, "Bike rental demand: held-out scores", "model_metrics", ["Model", "RMSE", "MAE", "R-squared"], "same 80:20 split"),
             (6, "Adult Census income: held-out scores", "model_metrics", ["Model", "Accuracy", "F1"], "Only the training split was oversampled"),
             (8, "Movie recommendations: five-fold rating errors", "model_cv_results", ["Model", "Mean RMSE", "Lowest-fold RMSE"], "same five rating folds"),
+            (10, "Face mask detection: course test scores", "model_comparison", ["Model", "Test accuracy", "Test loss"], "not the exported browser models"),
         ):
             url = origin + f"/capstone-session-{number}.php"
             assert page.goto(url).ok
@@ -3162,7 +3163,10 @@ def verify_capstone_model_scores(browser, origin):
                 description = page.locator('meta[name="description"]').get_attribute("content")
                 assert "accuracy and F1" in description and "ROC-AUC" not in description
                 expect(page.locator('meta[property="og:description"]')).to_have_attribute("content", description)
-            page.get_by_role("navigation", name="On this page").get_by_role("link", name="Results").press("Enter")
+            if number == 10:
+                page.get_by_role("link", name="Read the model scores as a table").press("Enter")
+            else:
+                page.get_by_role("navigation", name="On this page").get_by_role("link", name="Results").press("Enter")
             results = page.get_by_role("region", name="Outputs And Results")
             expect(results).to_be_focused()
             expect(results).to_contain_text(context)
@@ -3171,7 +3175,8 @@ def verify_capstone_model_scores(browser, origin):
             assert page.evaluate("document.documentElement.scrollWidth === 320")
             source = results.get_by_role("link", name="View source metrics CSV")
             params = parse_qs(urlsplit(source.get_attribute("href")).query)
-            path = f"Incremental Capstones/Machine Learning Using Python/Capstone Session {number}/outputs/session_{number}_{file}.csv"
+            track = "Deep Learning Specialization" if number == 10 else "Machine Learning Using Python"
+            path = f"Incremental Capstones/{track}/Capstone Session {number}/outputs/session_{number}_{file}.csv"
             assert params.get("path") == [path]
             reply = page.request.get(origin + "/artifact.php?" + urlencode({"path": path}))
             assert reply.ok
@@ -3180,12 +3185,15 @@ def verify_capstone_model_scores(browser, origin):
                 expected = [[r["model"], f'{float(r["rmse"]):.2f}', f'{float(r["mae"]):.2f}', f'{float(r["r2"]):.3f}'] for r in records]
             elif number == 6:
                 expected = [[r["model"], f'{float(r["accuracy"]):.2%}', f'{float(r["f1_score"]):.3f}'] for r in records]
-            else:
+            elif number == 8:
                 models = {r["model"] for r in records}
                 scores = {model: [float(r["rmse"]) for r in records if r["model"] == model] for model in models}
                 assert len(models) == 3 and all(len(folds) == 5 for folds in scores.values())
                 expected = [[model, f"{mean(folds):.3f}", f"{min(folds):.3f}"]
                             for model, folds in sorted(scores.items(), key=lambda item: mean(item[1]))]
+            else:
+                expected = [[r["model"], f'{float(r["test_accuracy"]):.2%}', f'{float(r["test_loss"]):.4f}']
+                            for r in sorted(records, key=lambda row: float(row["test_accuracy"]), reverse=True)]
             actual = [row.locator('th[scope="row"], td').all_text_contents() for row in table.locator("tbody tr").all()]
             assert actual == expected, (number, actual, expected)
             source.press("Enter")
@@ -3194,7 +3202,38 @@ def verify_capstone_model_scores(browser, origin):
             expect(results).to_be_focused()
     finally:
         page.close()
-    print("PASS bike, census, and movie model tables match saved CSV scores and support keyboard artifact round trips")
+    print("PASS bike, census, movie, and face mask model tables match saved CSV scores and support keyboard artifact round trips")
+
+
+def verify_churn_confusion_counts(browser, origin):
+    url = origin + "/capstone-session-9.php"
+    page = browser.new_page(viewport={"width": 320, "height": 844}, java_script_enabled=False)
+    try:
+        assert page.goto(url).ok
+        page.get_by_role("link", name="Read the churn counts as a table").press("Enter")
+        results = page.get_by_role("region", name="Outputs And Results")
+        expect(results).to_be_focused()
+        table = results.get_by_role("table", name="Bank customer churn: held-out confusion matrix")
+        assert table.locator('thead th[scope="col"]').all_text_contents() == [
+            "Actual outcome", "Predicted stayed", "Predicted left",
+        ]
+        assert table.locator('tbody th[scope="row"]').all_text_contents() == ["Stayed", "Left"]
+        source = results.get_by_role("link", name="View source churn summary JSON")
+        path = "Incremental Capstones/Deep Learning Specialization/Capstone Session 9/outputs/session_9_summary.json"
+        assert parse_qs(urlsplit(source.get_attribute("href")).query).get("path") == [path]
+        reply = page.request.get(origin + "/artifact.php?" + urlencode({"path": path}))
+        assert reply.ok
+        stayed, left = reply.json()["confusion_matrix"]
+        assert table.locator("tbody td").all_text_contents() == [f"{count:,}" for count in stayed + left]
+        expect(results).to_contain_text(f"detected {left[1]:,} of {sum(left):,} customers who left and missed {left[0]:,}")
+        assert page.evaluate("document.documentElement.scrollWidth === 320")
+        source.press("Enter")
+        page.get_by_role("link", name=re.compile(r"^Back to Capstone")).press("Enter")
+        expect(page).to_have_url(url + "#outputs-and-results")
+        expect(results).to_be_focused()
+    finally:
+        page.close()
+    print("PASS churn confusion matrix matches the saved test counts and supports keyboard artifact round trips")
 
 
 def verify_project_index(browser, origin):
@@ -3380,6 +3419,7 @@ def main():
         verify_certificate_previews(browser, origin)
         verify_portfolio_descriptions(page, origin)
         verify_capstone_model_scores(browser, origin)
+        verify_churn_confusion_counts(browser, origin)
         verify_project_index(browser, origin)
         verify_navigation_and_prototypes(page, origin)
         verify_first_party_fonts(browser, origin)

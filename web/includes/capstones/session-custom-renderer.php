@@ -201,6 +201,9 @@ foreach ($extraAssetLinks as $asset) {
                                         <span class="artifact-label mb-2">Associated Artifact</span>
                                         <h4 class="h6"><?php echo htmlspecialchars((string) ($artifact['label'] ?? basename((string) $artifact['path'])), ENT_QUOTES, 'UTF-8'); ?></h4>
                                         <p class="mb-3"><?php echo htmlspecialchars((string) ($artifact['summary'] ?? 'Open the staged artifact for this walkthrough section.'), ENT_QUOTES, 'UTF-8'); ?></p>
+                                        <?php if (isset($artifact['resultsLink'])): ?>
+                                            <p class="mb-3"><a href="#outputs-and-results"><?php echo htmlspecialchars($artifact['resultsLink'], ENT_QUOTES, 'UTF-8'); ?></a></p>
+                                        <?php endif; ?>
                                         <?php $path = (string) $artifact['path']; ?>
                                         <?php if (preg_match('/\.(png|jpe?g|webp|gif|svg)$/i', $path) === 1): ?>
                                             <img class="img-fluid rounded border mb-3" src="<?php echo htmlspecialchars(project_artifact_url($path), ENT_QUOTES, 'UTF-8'); ?>" alt="<?php echo htmlspecialchars((string) ($artifact['label'] ?? basename($path)), ENT_QUOTES, 'UTF-8'); ?>" loading="lazy" decoding="async">
@@ -388,6 +391,9 @@ foreach ($extraAssetLinks as $asset) {
 <section id="outputs-and-results" class="content-card p-4 p-lg-5" tabindex="-1" aria-labelledby="outputs-and-results-heading">
     <h2 id="outputs-and-results-heading" class="section-title">Outputs And Results</h2>
     <?php require __DIR__ . '/model-score-table.php'; ?>
+    <?php if ($capstoneProject['key'] === 'capstone-session-9'): ?>
+        <?php require __DIR__ . '/churn-confusion-table.php'; ?>
+    <?php endif; ?>
     <div class="row g-3 mt-1">
         <div class="col-lg-6">
             <div class="evidence-card p-3">

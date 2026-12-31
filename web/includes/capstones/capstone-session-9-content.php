@@ -43,7 +43,7 @@ $walkthrough = [
         'code' => "model = tf.keras.Sequential([tf.keras.layers.Input(shape=(X_train_processed.shape[1],)), tf.keras.layers.Dense(6, activation='relu'), tf.keras.layers.Dense(1, activation='sigmoid')])\nmodel.compile(optimizer='adam', loss='binary_crossentropy', metrics=['accuracy'])",
         'artifacts' => [
             ['label' => 'Training History', 'path' => $capstoneRoot . '/outputs/plots/training_history.png', 'summary' => 'Saved accuracy and loss curves across epochs.'],
-            ['label' => 'Confusion Matrix', 'path' => $capstoneRoot . '/outputs/plots/confusion_matrix.png', 'summary' => 'Saved confusion-matrix heatmap for the held-out test set.'],
+            ['label' => 'Confusion Matrix', 'path' => $capstoneRoot . '/outputs/plots/confusion_matrix.png', 'summary' => 'Saved confusion-matrix heatmap for the held-out test set.', 'resultsLink' => 'Read the churn counts as a table'],
         ],
     ],
     [
