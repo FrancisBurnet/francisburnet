@@ -576,22 +576,33 @@ function initializeDemo() {
         return new ort.Tensor('float32', floatData, [1, canvas.height, canvas.width, 3]);
     }
 
+    let reloadModelBytes = false;
     async function fetchDrivingModel(url, signal, reportBytes) {
         // Keep one versioned model in the browser even when static responses have no cache lifetime.
         const cache = await window.caches?.open(modelCacheName).catch(() => null);
-        const cached = await cache?.match(url).catch(() => null);
-        if (cached) return cached.arrayBuffer();
+        const cached = reloadModelBytes ? null : await cache?.match(url).catch(() => null);
+        if (signal.aborted) throw signal.reason;
+        try {
+            if (cached) return { bytes: await cached.arrayBuffer(), cache };
 
-        const response = await fetch(url, { signal });
-        if (!response.ok) throw new Error('The autonomous-driving model could not be downloaded.');
-        if (!cache) return trackDemoModelDownload(response, reportBytes).arrayBuffer();
+            const response = await fetch(url, { signal, cache: reloadModelBytes ? 'reload' : 'default' });
+            if (!response.ok) throw new Error('The autonomous-driving model could not be downloaded.');
+            const bytes = await trackDemoModelDownload(response, reportBytes).arrayBuffer();
+            return { bytes, cache, response };
+        } catch (error) {
+            if (!signal.aborted) {
+                reloadModelBytes = true;
+                await cache?.delete(url).catch(() => {});
+            }
+            throw error;
+        }
+    }
 
-        const storing = cache.put(url, response.clone()).then(async () => {
-            const current = new URL(url, location.href).href;
-            await Promise.all((await cache.keys()).filter((key) => key.url !== current).map((key) => cache.delete(key)));
-        }).catch(() => {});
-        const [bytes] = await Promise.all([trackDemoModelDownload(response, reportBytes).arrayBuffer(), storing]);
-        return bytes;
+    async function storeDrivingModel(url, { cache, bytes, response }) {
+        if (!cache || response?.status !== 200 || response.redirected) return;
+        await cache.put(url, new Response(bytes, { headers: { 'Content-Type': 'application/octet-stream' } }));
+        const current = new URL(url, location.href).href;
+        await Promise.all((await cache.keys()).filter((key) => key.url !== current).map((key) => cache.delete(key)));
     }
 
     let ort;
@@ -626,13 +637,13 @@ function initializeDemo() {
                 throw new Error('The browser inference library did not load.', { cause: error });
             }
         }
-        const bytes = await fetchDrivingModel(modelUrl, signal, reportBytes);
+        const modelDownload = await fetchDrivingModel(modelUrl, signal, reportBytes);
         // ONNX initialization is not abortable; serialize it and release a canceled result.
         const initialize = sessionInitialization.then(async () => {
             if (signal.aborted) throw signal.reason;
             ort.env.wasm.wasmBinary = wasm;
             try {
-                const loaded = await ort.InferenceSession.create(bytes, { executionProviders: ['wasm'] });
+                const loaded = await ort.InferenceSession.create(modelDownload.bytes, { executionProviders: ['wasm'] });
                 if (signal.aborted) {
                     await loaded.release();
                     throw signal.reason;
@@ -641,6 +652,13 @@ function initializeDemo() {
                 modelMetadata = metadata;
                 inputName = metadata.inputName || 'input_image';
                 outputName = metadata.outputName || loaded.outputNames[0];
+                storeDrivingModel(modelUrl, modelDownload).catch(() => {});
+            } catch (error) {
+                if (!signal.aborted) {
+                    reloadModelBytes = true;
+                    await modelDownload.cache?.delete(modelUrl).catch(() => {});
+                }
+                throw error;
             } finally {
                 ort.env.wasm.wasmBinary = undefined;
             }

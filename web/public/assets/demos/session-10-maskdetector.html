@@ -321,7 +321,7 @@
 <script src="../js/demo-input.js?v=7"></script>
 <script src="../js/demo-runtime.js?v=2"></script>
 <script src="../js/demo-sample-feedback.js?v=3"></script>
-<script src="../js/demo-model-cache.js?v=3"></script>
+<script src="../js/demo-model-cache.js?v=4"></script>
 <script src="../js/demo-startup.js?v=2"></script>
 <script>
 function initializeDemo() {
@@ -461,6 +461,7 @@ function initializeDemo() {
         }));
     }
 
+    let reloadModelWeights = false;
     const ensureModelLoaded = retryableDemoLoader(async (signal, reportBytes) => {
         await loadDemoRuntime('tfjs-4-22-0', () => typeof globalThis.tf?.loadLayersModel === 'function', signal);
         if (modelEngine === 'tm') {
@@ -485,8 +486,17 @@ function initializeDemo() {
                 throw new Error('The published model metadata is incomplete or unsupported.');
             }
         }
-        const weights = cachedDemoWeights(baseUrl, modelConfig.revision, signal, reportBytes);
-        const loaded = await tf.loadLayersModel(modelURL, weights.options);
+        const weights = cachedDemoWeights(baseUrl, modelConfig.revision, signal, reportBytes, reloadModelWeights);
+        let loaded;
+        try {
+            loaded = await tf.loadLayersModel(modelURL, weights.options);
+        } catch (error) {
+            if (!signal.aborted) {
+                reloadModelWeights = true;
+                await weights.discardFailedLoad();
+            }
+            throw error;
+        }
         if (signal.aborted) {
             loaded.dispose();
             throw signal.reason;
