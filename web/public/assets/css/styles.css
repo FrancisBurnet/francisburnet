@@ -184,10 +184,23 @@ summary:focus-visible,
 }
 
 .header-page-tagline {
-    color: rgba(255, 255, 255, 0.7);
-    font-size: 0.9rem;
-    letter-spacing: 0.04em;
+    min-inline-size: 0;
+    max-inline-size: 34ch;
+    color: #fff;
+    font-size: 1.25rem;
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: 0;
+    overflow-wrap: anywhere;
+    text-align: center;
+    text-wrap: balance;
     text-transform: uppercase;
+}
+
+@media (min-width: 992px) {
+    .header-page-tagline {
+        font-size: 1.5rem;
+    }
 }
 
 .nav-brand-logo {
