@@ -318,7 +318,7 @@
 </main>
 
 <script src="../js/demo-camera.js?v=5"></script>
-<script src="../js/demo-input.js?v=10"></script>
+<script src="../js/demo-input.js?v=11"></script>
 <script src="../js/demo-runtime.js?v=2"></script>
 <script src="../js/demo-sample-feedback.js?v=3"></script>
 <script src="../js/demo-model-cache.js?v=4"></script>
@@ -567,7 +567,7 @@ function initializeDemo() {
             : 'No predictions were returned for the selected image.';
     }
 
-    async function predictStillImage(src, alt, selectedSample, statusMessage, errorPrefix) {
+    async function predictStillImage(src, alt, selectedSample, statusMessage, errorPrefix, file) {
         stopWebcam();
         if (selectedSample) setActiveSample(selectedSample);
         else selectUpload(uploadBtn);
@@ -579,7 +579,7 @@ function initializeDemo() {
         labelContainer.textContent = 'Waiting for a prediction.';
         statusEl.textContent = 'Preparing ' + alt + '...';
         try {
-            await loadDemoImage(image, src);
+            await loadDemoImage(image, src, file);
             if (stillImage !== image) return;
             viewer.appendChild(image);
         } catch (error) {
@@ -605,7 +605,7 @@ function initializeDemo() {
         if (!file) return;
         const objectUrl = URL.createObjectURL(file);
         try {
-            await predictStillImage(objectUrl, 'Uploaded sample', '', 'Prediction complete for uploaded image.', 'Could not run uploaded image inference');
+            await predictStillImage(objectUrl, 'Uploaded sample', '', 'Prediction complete for uploaded image.', 'Could not run uploaded image inference', file);
         } finally {
             URL.revokeObjectURL(objectUrl);
         }
